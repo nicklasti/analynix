@@ -88,7 +88,7 @@ def overview(request):
         "grades": stock.colorized_grades(),
         "chart": chart_series(stock),
         "ai": ai_for_display(analysis),
-        "news": recent_news(stock.stock_news),
+        "news": recent_news(stock.stock_news, ticker=stock.name, company=stock.company_name),
         "edgar_link_8k": edgar.format(quote(ticker), "8-K"),
         "edgar_link_10q": edgar.format(quote(ticker), "10-Q"),
         "edgar_link_10k": edgar.format(quote(ticker), "10-K"),

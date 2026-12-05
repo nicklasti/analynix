@@ -114,7 +114,7 @@ class ViewTests(TestCase):
         today = date.today()
         StockInfo.objects.filter(name="GOOD").update(
             stock_news=[
-                {"Article": "Fresh story", "Source": "Reuters", "Link": "https://r/1", "Date": today.isoformat() + "T09:00", "Image": "https://img/1.jpg"},
+                {"Article": "Fresh story", "Source": "Reuters", "Link": "https://r/1", "Date": today.isoformat() + "T09:00", "Image": "https://img/1.jpg", "Via": "Yahoo"},
                 {"Article": "Story without picture", "Source": "AP", "Link": "https://a/1", "Date": (today - timedelta(days=2)).isoformat()},
                 {"Article": "Stale story", "Source": "AP", "Link": "https://a/2", "Date": (today - timedelta(days=30)).isoformat()},
             ]

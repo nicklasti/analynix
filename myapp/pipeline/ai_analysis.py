@@ -116,7 +116,7 @@ def stock_payload(stock):
         "recent_analyst_ratings": stock.analyst_ratings if isinstance(stock.analyst_ratings, list) else [],
         "headlines_past_week": [
             {"title": item.get("Article"), "source": item.get("Source"), "date": (item.get("Date") or "")[:10]}
-            for item in recent_news(news)[:AI_HEADLINES]
+            for item in recent_news(news, ticker=stock.name, company=stock.company_name)[:AI_HEADLINES]
         ],
     }
 

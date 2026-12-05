@@ -11,6 +11,7 @@ week of news (NEWS_DAYS) instead of only the latest handful.
 """
 
 import logging
+import re
 import time
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -129,11 +130,58 @@ def safe_link(link):
 # --- Yahoo Finance --------------------------------------------------------------
 
 
-def fetch_yahoo_news(ticker, count=YAHOO_HEADLINES):
-    """Headlines from Yahoo Finance, with thumbnails where Yahoo has one."""
+def fetch_yahoo_news(ticker, company="", count=YAHOO_HEADLINES):
+    """Headlines from Yahoo Finance about this company, with thumbnails where Yahoo has one.
+
+    Yahoo's feed for a stock mixes in general market stories (Bitcoin, ETFs, other
+    companies), so only stories that name the company or ticker are kept.
+    """
     import yfinance as yf  # slow import; only needed here
 
-    return [item for item in (parse_yahoo_item(raw) for raw in yf.Ticker(ticker).get_news(count=count) or []) if item]
+    keep = []
+    for raw in yf.Ticker(ticker).get_news(count=count) or []:
+        item = parse_yahoo_item(raw)
+        if item and mentions_company(f"{item['Article']} {_yahoo_summary(raw)}", ticker, company):
+            keep.append(item)
+    return keep
+
+
+# First words of company names too common to identify the company on their own.
+GENERIC_FIRST_WORDS = {
+    "american", "bank", "china", "community", "eastern", "federal", "first", "general", "global",
+    "great", "international", "national", "new", "northern", "pacific", "royal", "southern",
+    "the", "united", "western",
+}
+
+
+def company_keywords(ticker, company):
+    """Words that show a headline is about this company: its ticker and the start of its name."""
+    words = [w for w in re.split(r"[^A-Za-z0-9&'-]+", company or "") if w]
+    if words and words[0].lower() == "the":
+        words = words[1:]
+    keywords = []
+    if words:
+        name = words[0]
+        if (name.lower() in GENERIC_FIRST_WORDS or len(name) < 3) and len(words) > 1:
+            name = f"{words[0]} {words[1]}"
+        keywords.append(name.lower())
+    return keywords, ticker if len(ticker) >= 2 else None
+
+
+def mentions_company(text, ticker, company):
+    """Whether text names the company (case-insensitive) or its ticker (as a whole word)."""
+    names, symbol = company_keywords(ticker, company)
+    lowered = text.lower()
+    if any(re.search(rf"(?<![a-z0-9]){re.escape(name)}(?![a-z0-9])", lowered) for name in names):
+        return True
+    return bool(symbol and re.search(rf"(?<![A-Za-z0-9]){re.escape(symbol)}(?![A-Za-z0-9])", text))
+
+
+def _yahoo_summary(raw):
+    content = raw.get("content") if isinstance(raw, dict) and isinstance(raw.get("content"), dict) else raw
+    if not isinstance(content, dict):
+        return ""
+    return clean_text(content.get("summary") or content.get("description") or "")
 
 
 def parse_yahoo_item(raw):
@@ -156,6 +204,7 @@ def parse_yahoo_item(raw):
         "Link": link,
         "Date": _iso(published),
         "Image": _thumbnail(content.get("thumbnail")),
+        "Via": "Yahoo",
     }
 
 
@@ -225,11 +274,23 @@ def merge_news(saved, fresh, today=None, days=NEWS_DAYS, limit=MAX_HEADLINES):
     return sorted(stories.values(), key=lambda item: item["Date"], reverse=True)[:limit]
 
 
-def recent_news(saved, days=NEWS_DAYS):
-    """The saved headlines from the past `days` days, newest first (for the stock page)."""
+def recent_news(saved, days=NEWS_DAYS, ticker="", company=""):
+    """The saved headlines from the past `days` days, newest first (for the stock page).
+
+    Given the ticker and company, Yahoo stories saved before Yahoo's feed was filtered
+    (Dec 5, 2026: they have a picture but no "Via") that don't name the company are left out.
+    """
     if not isinstance(saved, list):
         return []
-    return merge_news(saved, [], days=days)
+    items = merge_news(saved, [], days=days)
+    if ticker:
+        items = [
+            item
+            for item in items
+            if not (item.get("Image") and not item.get("Via"))
+            or mentions_company(item.get("Article", ""), ticker, company)
+        ]
+    return items
 
 
 # --- The nightly job ---------------------------------------------------------------
@@ -243,7 +304,11 @@ def update_news(tickers=None, limit=None, delay=None):
 
     delay = settings.SCRAPE_DELAY_SECONDS if delay is None else delay
     # Biggest companies first: the most looked-at pages are fresh soonest.
-    names = tickers or list(StockInfo.objects.order_by(F("mkt_cap").desc(nulls_last=True), "name").values_list("name", flat=True))
+    stocks = StockInfo.objects.order_by(F("mkt_cap").desc(nulls_last=True), "name")
+    if tickers:
+        stocks = stocks.filter(name__in=tickers)
+    companies = dict(stocks.values_list("name", "company_name"))
+    names = list(companies)
     if limit:
         names = names[:limit]
     updated, failed, finviz_failed, yahoo_failed = 0, 0, 0, 0
@@ -264,7 +329,7 @@ def update_news(tickers=None, limit=None, delay=None):
             if page["profile"]:
                 changes["profile"] = page["profile"]
         try:
-            fresh += fetch_yahoo_news(ticker)
+            fresh += fetch_yahoo_news(ticker, companies.get(ticker, ""))
         except Exception as error:
             log.warning("Yahoo news failed for %s: %s", ticker, error)
             yahoo_failed += 1

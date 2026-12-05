@@ -13,7 +13,7 @@ from myapp.pipeline.ai_analysis import PROMPT_VERSION, parse_grade, run_ai_analy
 from myapp.pipeline.formatting import human_format, parse_number, percent
 from myapp.pipeline.fundamentals import all_industries, fetch_screener_pages, stock_fields, with_block_retries
 from myapp.pipeline.ebitda import is_quarter, ttm_growth
-from myapp.pipeline.news import merge_news, parse_yahoo_item, safe_link, update_news
+from myapp.pipeline.news import mentions_company, merge_news, parse_yahoo_item, recent_news, safe_link, update_news
 
 # Two rows as the finviz screener returned them (Nov 2026).
 HERSHEY = {
@@ -198,6 +198,33 @@ class NewsMergeTests(SimpleTestCase):
         self.assertEqual(item["Image"], "https://s.yimg.com/small.jpg")
         self.assertEqual(item["Date"], "2026-12-04T10:30")  # New York time
         self.assertIsNone(parse_yahoo_item({"content": {"title": "No link"}}))
+
+
+class NewsRelevanceTests(SimpleTestCase):
+    def test_mentions_company(self):
+        self.assertTrue(mentions_company("Apple's Biggest Cash Cow Faces New Threat", "AAPL", "Apple Inc"))
+        self.assertTrue(mentions_company("Is AAPL a buy?", "AAPL", "Apple Inc"))
+        self.assertFalse(mentions_company("Bitcoin falls below $50,000", "AAPL", "Apple Inc"))
+        self.assertFalse(mentions_company("Pineapple prices jump", "AAPL", "Apple Inc"))  # whole words only
+        self.assertTrue(mentions_company("Hershey raises prices", "HSY", "The Hershey Company"))
+        # A generic first word needs the second one too.
+        self.assertTrue(mentions_company("General Motors recalls trucks", "GM", "General Motors Company"))
+        self.assertFalse(mentions_company("General Electric beats", "GM", "General Motors Company"))
+        # Short tickers only count in capitals, as a whole word.
+        self.assertFalse(mentions_company("a deal is done", "A", "Agilent Technologies Inc"))
+
+    def test_old_unfiltered_yahoo_stories_are_hidden(self):
+        from datetime import date
+
+        today = date.today().isoformat()
+        saved = [
+            {"Article": "Bitcoin slides", "Source": "TheStreet", "Date": today, "Image": "https://i/1"},  # old Yahoo, off topic
+            {"Article": "Apple unveils glasses", "Source": "Reuters", "Date": today, "Image": "https://i/2"},
+            {"Article": "3 stocks to buy now", "Source": "Motley Fool", "Date": today},  # finviz: kept
+            {"Article": "Market wrap", "Source": "Yahoo", "Date": today, "Image": "https://i/3", "Via": "Yahoo"},  # filtered when fetched
+        ]
+        titles = [item["Article"] for item in recent_news(saved, ticker="AAPL", company="Apple Inc")]
+        self.assertEqual(sorted(titles), ["3 stocks to buy now", "Apple unveils glasses", "Market wrap"])
 
 
 class UpdateNewsTests(TestCase):
