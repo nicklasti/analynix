@@ -131,7 +131,12 @@ class StockInfo(models.Model):
     gpt_analysis = models.JSONField(default=dict)
 
     class Meta:
-        indexes = [models.Index(fields=["overall_grade", "overall_grade_num"])]
+        indexes = [
+            models.Index(fields=["overall_grade", "overall_grade_num"]),
+            # The short-squeeze list sorts by days to cover. Without an index SQLite reads
+            # every row, price history included, which took ~30 s on the server.
+            models.Index(fields=["-dtc", "name"], name="myapp_stockinfo_dtc_idx"),
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.company_name})"
