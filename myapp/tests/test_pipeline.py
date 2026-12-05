@@ -401,6 +401,23 @@ class UpdateAllTests(SimpleTestCase):
             marker.with_name("started.txt").write_text(datetime.now(UTC).isoformat())
             self.assertIn("update_fundamentals", self.run_update_all(marker, if_older_than=6))
 
+    def test_a_restart_carries_on_from_the_step_it_was_on(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as folder:
+            marker = Path(folder) / "last_full_update.txt"
+            marker.write_text(f"{(datetime.now(UTC) - timedelta(days=7)).isoformat()} v{DATA_VERSION}")
+            started = marker.with_name("started.txt")
+            started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\ndone 1\ndone 2\n")
+            steps = self.run_update_all(marker, if_older_than=6)
+            self.assertEqual(steps, ["update_news", "ai_analysis", "update_ebitda", "grade_stocks"])
+            self.assertIn("done 6", started.read_text())
+            # The weekly run (no --if-older-than) always starts from the top.
+            started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\n")
+            marker.write_text(f"{(datetime.now(UTC) - timedelta(days=7)).isoformat()} v{DATA_VERSION}")
+            self.assertEqual(self.run_update_all(marker)[0], "update_fundamentals")
+
     def test_runs_after_a_release_that_needs_fresh_data(self):
         import tempfile
         from pathlib import Path

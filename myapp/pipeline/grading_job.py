@@ -21,6 +21,8 @@ from .formatting import MISSING, human_format, percent
 
 log = logging.getLogger(__name__)
 
+SAVE_BATCH = 500
+
 # Everything grading reads; skips the large price-history and news fields.
 INPUT_FIELDS = (
     "name",
@@ -119,8 +121,10 @@ def regrade_all():
         stock.mkt_share_float = share
         stock.mkt_share = percent(share)
 
-    with transaction.atomic():
-        StockInfo.objects.bulk_update(stocks, OUTPUT_FIELDS, batch_size=500)
+    # One short transaction per batch, so the site's own writes (live prices) never wait long.
+    for start in range(0, len(stocks), SAVE_BATCH):
+        with transaction.atomic():
+            StockInfo.objects.bulk_update(stocks[start : start + SAVE_BATCH], OUTPUT_FIELDS)
 
     counts = Counter(result.overall_grade for result in results.values())
     used_ai = sum(result.ai_grade_used for result in results.values())

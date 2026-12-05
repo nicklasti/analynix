@@ -31,5 +31,17 @@ class LiveQuoteTests(TestCase):
             data = self.client.get("/api/quote", {"text": "LIVE"}).json()
         self.assertEqual(data["price"], 10.0)
 
+    def test_busy_database_returns_the_stored_price_instead_of_an_error(self):
+        from django.db import OperationalError
+
+        with (
+            mock.patch("django.db.models.query.QuerySet.update", side_effect=OperationalError("database is locked")),
+            mock.patch("myapp.pipeline.quotes.fetch_quote", return_value=12.0) as fetch,
+        ):
+            response = self.client.get("/api/quote", {"text": "LIVE"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["price"], 10.0)
+        fetch.assert_not_called()
+
     def test_unknown_ticker(self):
         self.assertEqual(self.client.get("/api/quote", {"text": "NOPE"}).status_code, 404)

@@ -9,6 +9,7 @@ are viewing it. Ratios and grades are not touched; they have their own schedule.
 import logging
 from datetime import timedelta
 
+from django.db import OperationalError
 from django.db.models import Q
 from django.utils import timezone
 
@@ -39,7 +40,12 @@ def current_price(stock):
 
     # Claim the refresh, so visitors arriving at the same moment don't all ask Yahoo.
     stale = Q(price_updated_at__isnull=True) | Q(price_updated_at__lt=now - QUOTE_MAX_AGE)
-    claimed = StockInfo.objects.filter(pk=stock.pk).filter(stale).update(price_updated_at=now)
+    try:
+        claimed = StockInfo.objects.filter(pk=stock.pk).filter(stale).update(price_updated_at=now)
+    except OperationalError as error:
+        # A data-update job is writing ("database is locked"): the stored price will do.
+        log.info("Live quote for %s skipped: %s", stock.name, error)
+        return stock.stock_price, stock.price_updated_at or now
     if not claimed:
         stock.refresh_from_db(fields=["stock_price", "price_updated_at"])
         return stock.stock_price, stock.price_updated_at
@@ -47,5 +53,8 @@ def current_price(stock):
     price = fetch_quote(stock.name)
     if price is None:
         return stock.stock_price, stock.price_updated_at or now
-    StockInfo.objects.filter(pk=stock.pk).update(stock_price=price, price_updated_at=now)
+    try:
+        StockInfo.objects.filter(pk=stock.pk).update(stock_price=price, price_updated_at=now)
+    except OperationalError as error:
+        log.info("Couldn't save the live quote for %s: %s", stock.name, error)
     return price, now

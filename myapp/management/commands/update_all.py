@@ -13,6 +13,11 @@ from django.core.management.base import BaseCommand
 DATA_VERSION = 2
 
 
+# A server start resumes an update that started this recently, skipping the steps
+# it already finished; an older one starts over.
+RESUME_WITHIN = timedelta(days=2)
+
+
 def finished_marker():
     """A file next to the database recording when a full update last finished
     ("<ISO time> v<DATA_VERSION>"; older files hold just the time)."""
@@ -20,7 +25,8 @@ def finished_marker():
 
 
 def started_marker():
-    """A file next to the database recording when the latest full update started."""
+    """A file next to the database recording when the latest full update started
+    ("<ISO time> v<DATA_VERSION>"), then one line per finished step ("done <number>")."""
     return finished_marker().with_name("last_full_update_started.txt")
 
 
@@ -28,7 +34,8 @@ def read_marker(path):
     """(time, data version) from a marker file, or (None, 0) if there's none."""
     if not path.exists():
         return None, 0
-    when, _, version = path.read_text().strip().partition(" v")
+    first_line = (path.read_text().strip().splitlines() or [""])[0]
+    when, _, version = first_line.partition(" v")
     return datetime.fromisoformat(when), int(version or 1)
 
 
@@ -71,7 +78,9 @@ class Command(BaseCommand):
             self.stdout.write(f"Skipping: the last full update finished {finished:%Y-%m-%d %H:%M} UTC.")
             return
 
-        started_marker().write_text(datetime.now(UTC).isoformat())
+        done = self.steps_already_done(resume=options["if_older_than"] is not None)
+        if not done:
+            started_marker().write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\n")
         started = time.monotonic()
         steps = [("update_fundamentals", {"min_market_cap": options["min_market_cap"]})]
         if not options["skip_prices"]:
@@ -88,10 +97,30 @@ class Command(BaseCommand):
         # EBITDA last: it takes hours, and last week's numbers are fine in the meantime.
         if not options["skip_ebitda"]:
             steps += [("update_ebitda", {}), ("grade_stocks", {})]
-        for name, kwargs in steps:
+        for number, (name, kwargs) in enumerate(steps):
+            if number in done:
+                self.stdout.write(f"--- {name}: already done before the restart")
+                continue
             self.stdout.write(f"--- {name}")
             call_command(name, **{k: v for k, v in kwargs.items() if v is not None})
+            with started_marker().open("a") as marker:
+                marker.write(f"done {number}\n")
 
         finished_marker().write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}")
         minutes = (time.monotonic() - started) / 60
         self.stdout.write(self.style.SUCCESS(f"Everything refreshed in {minutes:.0f} minutes."))
+
+    @staticmethod
+    def steps_already_done(resume):
+        """Step numbers an interrupted update (from the last RESUME_WITHIN) finished
+        before a restart, so a server start carries on from there. Empty otherwise."""
+        if not resume:
+            return set()
+        started, version = read_marker(started_marker())
+        finished, _ = read_marker(finished_marker())
+        if started is None or version != DATA_VERSION or datetime.now(UTC) - started > RESUME_WITHIN:
+            return set()
+        if finished is not None and finished >= started:
+            return set()
+        lines = started_marker().read_text().splitlines()[1:]
+        return {int(line.split()[1]) for line in lines if line.startswith("done ")}
