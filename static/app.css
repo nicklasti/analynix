@@ -5,10 +5,19 @@
 html,
 body {
     max-width: 100%;
-    overflow-x: hidden;
+    /* "clip", not "hidden": hidden turns <body> into its own scroll box, and with
+       overscroll-behavior below the mouse wheel then couldn't scroll desktop pages. */
+    overflow-x: clip;
+}
+@supports not (overflow-x: clip) {
+    html {
+        overflow-x: hidden;
+    }
+}
+html {
+    overscroll-behavior-y: none;
 }
 body {
-    overscroll-behavior: none;
     touch-action: manipulation; /* no double-tap zoom delay on buttons */
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
@@ -529,4 +538,70 @@ a.news-item:active .news-title {
     .news-title {
         font-size: 14px;
     }
+}
+
+/* ---- Home page on computers ------------------------------------------------
+   Logo, search and every button fit on one screen (the logo used to be twice
+   the page width). Phones keep the layout above. */
+@media (min-width: 768px) {
+    .enterbox {
+        max-width: 100%;
+        height: auto;
+        padding-top: 0 !important;
+    }
+    .landing-logo {
+        margin-top: 0 !important;
+    }
+    .landing-logo .container {
+        margin: 0 auto !important;
+        padding: 0 !important;
+    }
+    .landing-logo img {
+        display: block;
+        width: auto;
+        height: auto;
+        max-width: min(520px, 70vw);
+        max-height: 24vh;
+        margin: 7vh auto 3vh !important;
+        padding: 0 !important;
+    }
+    .landing-search {
+        margin-top: 0 !important;
+    }
+    .landing-search input[name="text"] {
+        height: 42px;
+        min-width: 220px;
+        font-size: 18px;
+    }
+    .landing-search .btn {
+        height: 42px;
+    }
+    .enterbox a .btn {
+        min-width: 200px;
+    }
+    .landing-spacer {
+        display: none;
+    }
+    .landing-footer,
+    .landing-footer .row,
+    .landing-footer .col-12 {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    .landing-footer {
+        margin-top: 5vh !important;
+    }
+}
+
+/* "random stock" on the home page: outlined like the other buttons, in the site's blue. */
+.btn-outline-random {
+    color: #7c9cec;
+    background: transparent;
+    border-color: #7c9cec;
+}
+.btn-outline-random:hover,
+.btn-outline-random:focus {
+    color: #fff;
+    background: #7c9cec;
+    border-color: #7c9cec;
 }

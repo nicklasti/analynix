@@ -11,6 +11,7 @@ urlpatterns = [
     path("beststocks", views.beststocks, name="beststocks"),
     path("worststocks", views.worststocks, name="worststocks"),
     path("shortsqueeze", views.shortsqueeze, name="shortsqueeze"),
+    path("random", views.random_stock, name="random_stock"),
     path("api/quote", views.live_quote, name="live_quote"),
     path("ads.txt", views.ads_txt, name="ads_txt"),
     path("manifest.webmanifest", views.manifest, name="manifest"),

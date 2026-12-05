@@ -11,14 +11,14 @@
 
     <div class="container-fluid enterbox mt-sm-0 pt-sm-5">
 
-        <div class="row mt-sm-5">
+        <div class="row mt-sm-5 landing-logo">
             <div class = "container d-flex justify-content-center align-items-center pt-lg-5 mt-5 mb-lg-5">
             <img src="{% static 'long_logo_2.svg' %}" width="200%" class="mt-5 ml-lg-5 pr-lg-5 mb-sm-5" height="200%">
             </div>
         </div>
 
 
-        <div class="row mt-5">
+        <div class="row mt-5 landing-search">
             <div class = "container d-flex justify-content-center align-items-center">
                 <form id="registerForm" method="GET" action="overview">
                     <div class="input-group">
@@ -30,6 +30,12 @@
                 </form>
             </div>
         </div>
+        <div class="row mt-3">
+            <div class = "container d-flex justify-content-center align-items-center">
+                <a href="./random" rel="nofollow"><button type="button" class="btn btn-outline-random">random stock</button></a>
+            </div>
+        </div>
+
         <div class="row mt-3">
             <div class = "container d-flex justify-content-center align-items-center">
                 <a href="./beststocks"><button type="button" class="btn btn-outline-success">top rated stocks</button></a>
@@ -56,13 +62,13 @@
 
     </div>
 </div>
-<div class="row pt-sm-5">
+<div class="row pt-sm-5 landing-spacer">
 </div>
-<div class="row pt-sm-5">
+<div class="row pt-sm-5 landing-spacer">
 </div>
-<div class="row pb-sm-5">
+<div class="row pb-sm-5 landing-spacer">
 </div>
-    <div class="pt-sm-5 mt-sm-5">
+    <div class="pt-sm-5 mt-sm-5 landing-footer">
         <div class="row pt-sm-5 mt-sm-5">
             <div class="col-12 text-center align-text-bottom pt-5 mt-5">
                 <p><span class="bolded" style="color:white">Disclaimer:</span><span style="color: white;">&nbspNot financial advice</span><span style="color: white;">&nbsp;&middot;&nbsp;</span><a href="./privacy">Privacy policy</a></p>

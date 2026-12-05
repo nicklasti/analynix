@@ -141,6 +141,18 @@ class ViewTests(TestCase):
             self.assertLess(content.rindex("</body>"), content.rindex("</html>"), url)
             self.assertEqual(content.count("</body>"), 1, url)
 
+    def test_random_stock_goes_to_a_rated_stock(self):
+        StockInfo.objects.create(name="NOGRADE", overall_grade="N/A")
+        seen = set()
+        for _ in range(30):
+            response = self.client.get("/random")
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response["Cache-Control"], "no-store")
+            seen.add(response["Location"].split("text=")[1])
+        self.assertNotIn("NOGRADE", seen)
+        self.assertGreater(len(seen), 1)
+        self.assertContains(self.client.get("/"), 'href="./random"')
+
     def test_unknown_ticker_is_404(self):
         response = self.client.get("/overview", {"text": "NOPE"})
         self.assertEqual(response.status_code, 404)

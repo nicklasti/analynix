@@ -2,14 +2,16 @@
 
 import json
 import math
+import random
 from urllib.parse import quote
 
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
-from .grading import LOW_GRADES, TOP_GRADES
+from .grading import LOW_GRADES, NO_GRADE, TOP_GRADES
 from .models import StockInfo, grade_button
 from .pipeline.news import recent_news
 from .pipeline.quotes import current_price
@@ -113,6 +115,16 @@ def live_quote(request):
     price, as_of = current_price(stock)
     response = JsonResponse({"ticker": stock.name, "price": price, "as_of": as_of.isoformat() if as_of else None})
     response["Cache-Control"] = "no-store"
+    return response
+
+
+def random_stock(request):
+    """A random rated stock's page (the "random stock" button on the home page)."""
+    tickers = list(StockInfo.objects.exclude(overall_grade=NO_GRADE).values_list("name", flat=True))
+    if not tickers:
+        return redirect("index")
+    response = redirect(f"{reverse('overview')}?text={quote(random.choice(tickers))}")
+    response["Cache-Control"] = "no-store"  # a new pick every time
     return response
 
 
