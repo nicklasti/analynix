@@ -44,3 +44,34 @@
     // Coming back with the Back button shows the old page from memory: hide the bar.
     window.addEventListener("pageshow", stop);
 })();
+
+// Ad slots stay folded away (see app.css) until AdSense marks the ad as filled, so
+// visitors never see an empty box while an ad loads or when there's none to show.
+(function () {
+    function check(ins) {
+        var slot = ins.closest(".ad-slot");
+        if (slot) {
+            slot.classList.toggle("ad-filled", ins.getAttribute("data-ad-status") === "filled");
+        }
+    }
+
+    function watch() {
+        var ads = document.querySelectorAll(".ad-slot ins.adsbygoogle");
+        if (!ads.length || !window.MutationObserver) {
+            return;
+        }
+        var observer = new MutationObserver(function (changes) {
+            changes.forEach(function (change) { check(change.target); });
+        });
+        Array.prototype.forEach.call(ads, function (ins) {
+            check(ins);
+            observer.observe(ins, { attributes: true, attributeFilter: ["data-ad-status"] });
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", watch);
+    } else {
+        watch();
+    }
+})();

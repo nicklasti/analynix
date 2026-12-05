@@ -92,8 +92,9 @@ requires is at `/privacy`. Ads only show once the site runs on your own domain
 **Sites** in AdSense, and AdSense's **Privacy & messaging** consent message is turned on
 for visitors in the EU and UK.
 
-While AdSense has no ad for a slot (for example before the site is approved), the slot
-is hidden (`static/app.css`), so pages don't start with a blank gap.
+Ad slots take no space until AdSense has actually filled them; then they fade open
+(`static/app.css`, `static/app.js`). So a page never starts with a blank gap, whether
+the ad is still loading or there is none (for example before the site is approved).
 
 ## Home screen app
 

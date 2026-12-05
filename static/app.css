@@ -276,16 +276,23 @@ body {
    AdSense leaves an empty box when it has no ad to show (for example while the
    site is still being reviewed). Hide those, as Google recommends, so pages
    don't start with a big blank gap. */
+/* Ad slots take no space until AdSense has actually put an ad in them (app.js adds
+   .ad-filled), so a page never opens with a blank box at the top. max-height rather
+   than height: AdSense sets "height: auto !important" on the boxes around an ad. */
 .ad-slot {
     margin: 0 8px;
     text-align: center;
     overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+}
+.ad-slot.ad-filled {
+    max-height: 800px;
+    opacity: 1;
+    transition: max-height 0.4s ease, opacity 0.4s ease;
 }
 ins.adsbygoogle[data-ad-status="unfilled"] {
     display: none !important;
-}
-.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
-    display: none;
 }
 
 /* ---- Loading bar ----------------------------------------------------------
