@@ -41,3 +41,21 @@ jobs:
       - run: flyctl deploy --remote-only --ha=false
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+  # After a deploy (or instead of one, for "[no deploy]" pushes): is the site up?
+  status:
+    needs: [test, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl status --app nixreenz
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - run: |
+          for url in https://nixreenr.com/about https://nixreenr.com/shortsqueeze "https://nixreenr.com/overview?text=AAPL"; do
+            curl -s -o /dev/null -w "$url %{http_code} %{time_total}s\n" --max-time 30 "$url" || echo "$url failed"
+          done
+      - run: flyctl logs --app nixreenz --no-tail | tail -n 150
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
