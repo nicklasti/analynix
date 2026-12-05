@@ -8,6 +8,10 @@
 app = "nixreenz"
 primary_region = "ewr"  # the volume and the machine must be in the same region
 
+# The site and the data jobs share 1 GB; swap keeps a busy moment from killing a
+# web worker mid-request (that showed up as pages that wouldn't load).
+swap_size_mb = 1024
+
 [env]
   DATABASE_PATH = "/data/db.sqlite3"
   # Every address the site is served under, comma-separated.
@@ -36,10 +40,6 @@ primary_region = "ewr"  # the volume and the machine must be in the same region
     # check would otherwise arrive addressed to the machine's private IP.
     [http_service.checks.headers]
       Host = "nixreenz.fly.dev"
-
-# The site and the data jobs share 1 GB; swap keeps a busy moment from killing a
-# web worker mid-request (that showed up as pages that wouldn't load).
-swap_size_mb = 1024
 
 [[vm]]
   memory = "1gb"
