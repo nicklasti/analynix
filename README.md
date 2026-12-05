@@ -129,6 +129,14 @@ machine from the previous setup; remove it with `fly machine destroy <id>`.
 the DNS records it prints in Cloudflare (a CNAME to `nixreenz.fly.dev`). With
 Cloudflare's proxy on, set SSL/TLS to "Full (strict)".
 
+## Checking on the server
+
+Every push to `v2` runs `.github/workflows/deploy.yml`: the tests, the deploy (skipped
+when the commit message says `[no deploy]`), then a **status** job that prints the
+machine's state, how long three pages take to load, and the server's recent logs
+(data-update progress, errors). Read it under the commit's checks on GitHub. The
+**Server status** workflow does the same by hand from the Actions tab.
+
 ## What changed from the original
 
 **Grading**
