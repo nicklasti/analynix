@@ -65,7 +65,7 @@ jobs:
           done
       - name: Data update markers and running jobs
         run: |
-          flyctl ssh console --app nixreenz -C "sh -c 'for f in /data/last_full_update*.txt; do echo == \$f; cat \$f; echo; done; ps -eo pid,etime,args | grep [m]anage.py'" || echo "ssh failed"
+          flyctl ssh console --app nixreenz -C "sh -c 'for f in /data/last_full_update*.txt; do echo == \$f; cat \$f; echo; done; grep -a manage.py /proc/[0-9]*/cmdline | tr \\\\0 \\  || echo no jobs running'" || echo "ssh failed"
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       - run: flyctl logs --app nixreenz --no-tail | grep -v 'Consul Health Check' | tail -n 200
