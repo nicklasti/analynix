@@ -262,3 +262,271 @@ body {
         line-height: 1.25;
     }
 }
+
+/* ---- Ads ------------------------------------------------------------------
+   AdSense leaves an empty box when it has no ad to show (for example while the
+   site is still being reviewed). Hide those, as Google recommends, so pages
+   don't start with a big blank gap. */
+.ad-slot {
+    margin: 0 8px;
+    text-align: center;
+    overflow: hidden;
+}
+ins.adsbygoogle[data-ad-status="unfilled"] {
+    display: none !important;
+}
+.ad-slot:has(ins.adsbygoogle[data-ad-status="unfilled"]) {
+    display: none;
+}
+
+/* ---- Loading bar ----------------------------------------------------------
+   Shown as soon as a link is tapped. The home-screen app has no browser
+   progress bar, so without it a tap looks like it did nothing. */
+#nav-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2147483002;
+    width: 0;
+    height: 3px;
+    background: #7c9cec;
+    box-shadow: 0 0 8px #7c9cec;
+    opacity: 0;
+    pointer-events: none;
+}
+#nav-progress.active {
+    width: 92%;
+    opacity: 1;
+    transition: width 10s cubic-bezier(0.08, 0.8, 0.2, 1), opacity 0.1s;
+}
+@media (display-mode: standalone) {
+    #nav-progress {
+        top: env(safe-area-inset-top);
+    }
+}
+
+/* ---- Price chart (stock page) ------------------------------------------- */
+.price-chart-card {
+    margin: 14px 0 18px;
+    padding: 12px 12px 10px;
+    background: #1a262d;
+    border-radius: 18px;
+}
+.price-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-height: 44px;
+    padding: 0 4px 6px;
+}
+.price-chart-value {
+    color: #fff;
+    font-size: 22px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+.price-chart-change {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.price-chart {
+    height: 260px;
+    touch-action: pan-y; /* swiping up/down still scrolls the page */
+}
+@media (min-width: 768px) {
+    .price-chart {
+        height: 320px;
+    }
+}
+.price-chart-ranges {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: 8px;
+}
+.price-chart-ranges button {
+    flex: 1 1 0;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: rgb(179, 197, 210);
+    font-size: 13px;
+    font-weight: bold;
+}
+.price-chart-ranges button.active {
+    background: #293b45;
+    color: #fff;
+}
+
+/* ---- AI analyst and news cards (stock page) ------------------------------ */
+.info-card {
+    margin: 14px 8px;
+    padding: 20px 22px;
+    background: #293b45;
+    border-radius: 24px;
+    color: #fff;
+}
+.info-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 6px;
+}
+.info-card-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: bold;
+    color: #7c9cec;
+}
+.info-card-meta {
+    margin: 0 0 12px;
+    color: rgb(179, 197, 210);
+    font-size: 13px;
+}
+.info-card-disclaimer {
+    margin: 14px 0 0;
+    color: rgb(140, 160, 175);
+    font-size: 12px;
+}
+.ai-grade {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: rgb(179, 197, 210);
+    font-size: 13px;
+}
+.ai-bottom-line {
+    margin: 6px 0 16px;
+    padding: 14px 16px;
+    background: #1f2d35;
+    border-left: 4px solid #f1da55;
+    border-radius: 12px;
+}
+.ai-bottom-line h3,
+.ai-subtitle,
+.swot-box h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 0.02em;
+}
+.ai-bottom-line h3 {
+    color: #f1da55;
+}
+.ai-bottom-line p,
+.ai-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+}
+.ai-subtitle {
+    margin-top: 16px;
+    color: #f1da55;
+}
+.swot-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 16px;
+}
+@media (max-width: 575.98px) {
+    .info-card {
+        margin: 12px 6px;
+        padding: 16px 14px;
+        border-radius: 18px;
+    }
+    .swot-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.swot-box {
+    padding: 12px 14px;
+    background: #1f2d35;
+    border-radius: 12px;
+    border-top: 3px solid;
+}
+.swot-box ul {
+    margin: 0;
+    padding-left: 18px;
+}
+.swot-box li,
+.swot-box p {
+    margin: 0 0 4px;
+    font-size: 14px;
+    line-height: 1.45;
+}
+.swot-strengths { border-color: #5cb85c; }
+.swot-strengths h3 { color: #5cb85c; }
+.swot-weaknesses { border-color: #d9534f; }
+.swot-weaknesses h3 { color: #ef7a76; }
+.swot-opportunities { border-color: #7c9cec; }
+.swot-opportunities h3 { color: #7c9cec; }
+.swot-threats { border-color: #f0ad4e; }
+.swot-threats h3 { color: #f0ad4e; }
+
+.news-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.news-list li + li {
+    border-top: 1px solid rgba(179, 197, 210, 0.12);
+}
+.news-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 0;
+    color: #fff;
+    text-decoration: none;
+}
+a.news-item:hover .news-title,
+a.news-item:active .news-title {
+    color: #7c9cec;
+}
+.news-thumb {
+    flex: none;
+    width: 96px;
+    height: 72px;
+    object-fit: cover;
+    border-radius: 10px;
+    background: #1f2d35;
+}
+.news-thumb-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #7c9cec;
+    font-size: 26px;
+    font-weight: bold;
+}
+.news-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.news-title {
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.news-meta {
+    color: rgb(179, 197, 210);
+    font-size: 12px;
+}
+@media (max-width: 575.98px) {
+    .news-thumb {
+        width: 80px;
+        height: 60px;
+    }
+    .news-title {
+        font-size: 14px;
+    }
+}

@@ -4,7 +4,6 @@ import json
 import math
 from urllib.parse import quote
 
-import plotly.graph_objects as go
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse, JsonResponse
@@ -12,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .grading import LOW_GRADES, TOP_GRADES
 from .models import StockInfo, grade_button
+from .pipeline.news import recent_news
 from .pipeline.quotes import current_price
 
 STOCKS_PER_PAGE = 100
@@ -82,16 +82,13 @@ def overview(request):
     # Only show AI analyses from the current pipeline (they have an "as_of" date).
     # The 2023 ones discuss the old, miscalculated grades, so they'd contradict the page.
     analysis = stock.gpt_analysis if stock.ai_grade_counts else {}
-    # Headlines from the old pipeline have no date (and are from 2023), so skip them too.
-    news = [item for item in stock.stock_news or [] if isinstance(item, dict) and item.get("Date")]
     edgar = "https://www.sec.gov/edgar/search/#/q={}&filter_forms={}"
     context = {
         "stock": stock,
         "grades": stock.colorized_grades(),
-        "chart": price_chart(stock),
-        "analysis": analysis,
-        "ai_model": analysis.get("model", ""),
-        "news": news,
+        "chart": chart_series(stock),
+        "ai": ai_for_display(analysis),
+        "news": recent_news(stock.stock_news),
         "edgar_link_8k": edgar.format(quote(ticker), "8-K"),
         "edgar_link_10q": edgar.format(quote(ticker), "10-Q"),
         "edgar_link_10k": edgar.format(quote(ticker), "10-K"),
@@ -163,41 +160,69 @@ def _price_series(stock):
     return [day for day, _ in pairs], [price for _, price in pairs]
 
 
-def price_chart(stock):
-    """The interactive price chart as an HTML snippet ("" when there's no price history)."""
+# Daily closes for the last DAILY_YEARS years; before that one close a week is plenty
+# for the chart and keeps the page small.
+DAILY_YEARS = 5
+
+
+def chart_series(stock):
+    """[[date, close], ...] for the price chart, oldest first ([] when there's no history)."""
     dates, prices = _price_series(stock)
     if not prices:
-        return ""
-    figure = go.Figure(data=[go.Scatter(x=dates, y=prices, mode="lines", line_color="#7c9cec")])
-    figure.update_xaxes(
-        rangeslider_visible=True,
-        rangeselector=dict(
-            buttons=[
-                dict(count=1, label="1m", step="month", stepmode="backward"),
-                dict(count=6, label="6m", step="month", stepmode="backward"),
-                dict(count=1, label="YTD", step="year", stepmode="todate"),
-                dict(count=1, label="1y", step="year", stepmode="backward"),
-                dict(step="all"),
-            ],
-            font_color="black",
-        ),
-        showline=True,
-        linewidth=2,
-        linecolor="#293b45",
-        gridcolor="#293b45",
-    )
-    figure.update_yaxes(autorange=True, showline=True, linewidth=2, linecolor="#293b45", gridcolor="#293b45")
-    figure.update_layout(
-        plot_bgcolor="#1f2d35",
-        paper_bgcolor="#1f2d35",
-        font_color="white",
-        title_font_color="white",
-        margin=dict(l=40, r=40, t=40, b=40),
-    )
-    # Load plotly.js from its CDN instead of inlining ~4 MB of JavaScript in every page,
-    # and let the chart resize with the screen (phones, rotating).
-    return figure.to_html(
-        full_html=False,
-        include_plotlyjs="cdn",
-        config={"displayModeBar": False, "responsive": True},
-    )
+        return []
+    cutoff = f"{int(dates[-1][:4]) - DAILY_YEARS}{dates[-1][4:]}"
+    series = []
+    for index, (day, price) in enumerate(zip(dates, prices)):
+        if day < cutoff and index % 5:
+            continue
+        series.append([day, price])
+    return series
+
+
+SWOT_PARTS = (
+    ("strengths", "Strengths"),
+    ("weaknesses", "Weaknesses"),
+    ("opportunities", "Opportunities"),
+    ("threats", "Threats"),
+)
+
+
+def _as_list(value):
+    """A list of non-empty strings, from a list or a single string."""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
+def ai_for_display(analysis):
+    """The AI write-up in the shape the stock page shows ({} when there is none).
+
+    Write-ups from before December 2026 have two combined SWOT fields
+    ("sando", "weakt") and call the thesis "assesment"; they're shown as they are
+    until the next run replaces them.
+    """
+    if not analysis or not analysis.get("grade"):
+        return {}
+    swot = []
+    for key, label in SWOT_PARTS:
+        items = _as_list(analysis.get(key))
+        if items:
+            swot.append({"key": key, "label": label, "items": items})
+    if not swot:
+        legacy = (("strengths", "Strengths & opportunities", "sando"), ("weaknesses", "Weaknesses & threats", "weakt"))
+        swot = [
+            {"key": key, "label": label, "items": _as_list(analysis.get(field))}
+            for key, label, field in legacy
+            if _as_list(analysis.get(field))
+        ]
+    return {
+        "bottom_line": analysis.get("bottom_line", ""),
+        "metrics": analysis.get("metrics", ""),
+        "swot": swot,
+        "thesis": analysis.get("thesis") or analysis.get("assesment", ""),
+        "news": analysis.get("news", ""),
+        "updated": analysis.get("update_time", ""),
+        "model": analysis.get("model", ""),
+    }

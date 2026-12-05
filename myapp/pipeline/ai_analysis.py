@@ -7,31 +7,61 @@ conversation and the sentence filters that tried to clean up its replies.
 import json
 import logging
 import re
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import date, timedelta
 
 from django.conf import settings
-from django.db.models.fields.json import KT
 
 from myapp.grading import GRADES, METRICS, NO_GRADE
 from myapp.models import StockInfo
 
 from .formatting import display_timestamp
+from .news import recent_news
 
 log = logging.getLogger(__name__)
 
+# Bump when the prompt or the reply format changes: every stock is then
+# re-analysed on the next run, even if its write-up is less than a week old.
+PROMPT_VERSION = 2
+
 SYSTEM_PROMPT = (
-    "You are an equity research assistant writing short notes for retail investors on a "
-    "stock-screening website. Write in a neutral third-person voice (never 'I' or 'you'). "
-    "Use only the data provided and do not invent facts. Each metric comes with the "
-    "industry median and a letter grade for how the stock ranks against its industry. "
-    "Reply with a JSON object with these string keys: "
-    '"metrics" (2-4 sentences on what the numbers say compared with the industry), '
-    '"news" (2-4 sentences summarising the headlines, or saying there are none), '
-    '"strengths" (2-3 sentences on strengths and opportunities), '
-    '"weaknesses" (2-3 sentences on weaknesses and threats), '
-    '"thesis" (3-5 sentences giving an overall investment view), '
-    '"grade" (exactly one of: ' + ", ".join(GRADES) + ")."
+    "You are a stock analyst writing for beginner investors on a stock-screening website. "
+    "Write the way a smart friend would explain it: short sentences, everyday words, no jargon "
+    "(if a finance term is unavoidable, explain it in a few words). No filler or hype: never use "
+    "phrases like 'it is important to note', 'robust', 'well-positioned', 'navigate', 'landscape' "
+    "or 'overall'. Be direct and specific, and use numbers where they help. Third person only "
+    "(never 'I' or 'you').\n\n"
+    "You are given the company's profile, its numbers next to the median of similar companies "
+    "with a letter grade for each (how it ranks against them), extra statistics, recent analyst "
+    "rating changes and the past week's headlines. Combine these with what you know about the "
+    "company: its products, customers, competitors, market position and industry trends. Do not "
+    "invent recent events or numbers; recent events must come from the headlines given.\n\n"
+    "Reply with a JSON object with these keys:\n"
+    '"bottom_line": 1-2 sentences. Say plainly whether the stock looks strong, mixed or weak right '
+    "now and the single biggest reason.\n"
+    '"metrics": 2-3 sentences on what the numbers mean in plain words, e.g. growing faster or '
+    "slower than similar companies, more or less profitable, cheap or expensive for what it earns.\n"
+    '"strengths": 2-3 points (an array of strings) about what the company itself does well today: '
+    "its business, products, brand, market share, finances.\n"
+    '"weaknesses": 2-3 points about the company\'s own problems today.\n'
+    '"opportunities": 2-3 points about outside trends or upcoming events that could help it.\n'
+    '"threats": 2-3 points about outside risks that could hurt it: competitors, regulation, the '
+    "economy, industry changes.\n"
+    "Every point must be specific to this company and at most 20 words. Do not repeat the same "
+    "idea in two places, and do not just restate the grades.\n"
+    '"thesis": 2-3 sentences: why someone might buy it, why someone might avoid it, and what to '
+    "watch.\n"
+    '"news": 1-3 sentences on what the past week\'s headlines mean for the stock, or "No major '
+    'news this week." if nothing stands out.\n'
+    '"grade": how attractive the stock is as an investment now, weighing quality, growth, price '
+    "and risk. Use the full range; C is average. Exactly one of: " + ", ".join(GRADES) + "."
 )
+
+# Headlines sent to the model (newest first); more would add cost but little insight.
+AI_HEADLINES = 15
+
+# Requests to OpenAI at a time. One at a time took most of a day for every stock.
+AI_WORKERS = 8
 
 # For each metric: the StockInfo field with the stock's value and the one with the industry median.
 METRIC_DISPLAY_FIELDS = {
@@ -43,6 +73,7 @@ METRIC_DISPLAY_FIELDS = {
     "profit_margin": ("profit_margin", "avg_profit_margin"),
     "pe": ("pe", "avg_pe"),
     "fwdpe": ("fwdpe", "avg_fwdpe"),
+    "peg": ("peg", "avg_peg"),
     "eps": ("eps", "avg_eps"),
     "ps": ("ps", "avg_ps"),
     "pb": ("pb", "avg_pb"),
@@ -75,16 +106,39 @@ def stock_payload(stock):
         "company": stock.company_name,
         "sector": stock.sector,
         "industry": stock.industry,
+        "profile": (stock.profile or "")[:1500],
         "price": stock.stock_price,
         "market_cap": stock.mkt_cap_short,
         "beta": stock.beta,
         "short_float": stock.short_float,
         "metrics": metrics,
-        "headlines": [
-            {"title": item.get("Article"), "source": item.get("Source"), "date": item.get("Date")}
-            for item in news
+        "more_statistics": stock.key_facts if isinstance(stock.key_facts, dict) else {},
+        "recent_analyst_ratings": stock.analyst_ratings if isinstance(stock.analyst_ratings, list) else [],
+        "headlines_past_week": [
+            {"title": item.get("Article"), "source": item.get("Source"), "date": (item.get("Date") or "")[:10]}
+            for item in recent_news(news)[:AI_HEADLINES]
         ],
     }
+
+
+def _text(value):
+    return " ".join(str(value or "").split())
+
+
+def _points(value):
+    """A list of short strings, whether the model sent a list or one string."""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [_text(item) for item in value if _text(item)][:4]
+
+
+def needs_analysis(analysis, cutoff):
+    """Whether a stock's write-up is missing, older than `cutoff`, or from an older prompt."""
+    if not isinstance(analysis, dict) or not analysis.get("as_of"):
+        return True
+    return analysis["as_of"] < cutoff or analysis.get("version", 1) < PROMPT_VERSION
 
 
 def analyze_stock(client, model, stock):
@@ -103,81 +157,101 @@ def analyze_stock(client, model, stock):
     reply = json.loads(response.choices[0].message.content or "{}")
     usage = getattr(response, "usage", None)
     tokens = (getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0)
-    # Keys match what the overview template already shows (including "assesment").
     analysis = {
-        "metrics": str(reply.get("metrics", "")),
-        "news": str(reply.get("news", "")),
-        "sando": str(reply.get("strengths", "")),
-        "weakt": str(reply.get("weaknesses", "")),
-        "assesment": str(reply.get("thesis", "")),
+        "bottom_line": _text(reply.get("bottom_line")),
+        "metrics": _text(reply.get("metrics")),
+        "strengths": _points(reply.get("strengths")),
+        "weaknesses": _points(reply.get("weaknesses")),
+        "opportunities": _points(reply.get("opportunities")),
+        "threats": _points(reply.get("threats")),
+        "thesis": _text(reply.get("thesis")),
+        "news": _text(reply.get("news")),
         "grade": parse_grade(reply.get("grade")),
         "update_time": display_timestamp(),
         "as_of": date.today().isoformat(),
         "model": model,
+        "version": PROMPT_VERSION,
     }
     return analysis, tokens
 
 
-def run_ai_analysis(tickers=None, limit=None, max_age_days=7):
-    """Analyse each graded stock whose AI analysis is missing or older than max_age_days.
+def stocks_to_analyse(tickers=None, max_age_days=7):
+    """Tickers that need a (new) write-up, in the order to do them.
 
-    Stocks that have gone longest without an analysis go first, so when the
-    credits run out partway, the next run carries on with the ones that were
-    missed instead of starting from "A" again.
+    Stocks with no write-up go first, then the largest companies (the most looked
+    at), so if the credits run out partway the gaps are where few people look.
+    Stocks without an overall grade (preferred shares and the like) are skipped.
+    """
+    if tickers:
+        return sorted(tickers)
+    cutoff = (date.today() - timedelta(days=max_age_days)).isoformat()
+    rows = StockInfo.objects.exclude(overall_grade=NO_GRADE).values_list("name", "mkt_cap", "gpt_analysis")
+    todo = [
+        (bool(isinstance(analysis, dict) and analysis.get("as_of")), -(mkt_cap or 0), name)
+        for name, mkt_cap, analysis in rows
+        if needs_analysis(analysis, cutoff)
+    ]
+    return [name for *_, name in sorted(todo)]
+
+
+def _out_of_credits(error):
+    return bool(
+        {getattr(error, "type", None), getattr(error, "code", None)} & {"insufficient_quota", "credit_balance_exhausted"}
+    )
+
+
+def run_ai_analysis(tickers=None, limit=None, max_age_days=7, workers=AI_WORKERS):
+    """Write up each graded stock whose write-up is missing, older than max_age_days
+    or from an older prompt (see PROMPT_VERSION). Several requests run at once.
     """
     if not settings.OPENAI_API_KEY:
         log.warning("OPENAI_API_KEY is not set; skipping the AI analysis")
         return {"analysed": 0, "failed": 0, "skipped": "no OPENAI_API_KEY"}
-    from openai import OpenAI, RateLimitError  # only needed here
+    from openai import OpenAI  # only needed here
 
-    client = OpenAI(api_key=settings.OPENAI_API_KEY, max_retries=3, timeout=120)
+    client = OpenAI(api_key=settings.OPENAI_API_KEY, max_retries=4, timeout=120)
     model = settings.OPENAI_MODEL
-    cutoff = (date.today() - timedelta(days=max_age_days)).isoformat()
+    names = stocks_to_analyse(tickers, max_age_days)
+    if limit:
+        names = names[:limit]
+    log.info("AI analysis: %d stocks to do", len(names))
 
-    stocks = StockInfo.objects.defer("prices", "dates")
-    if tickers:
-        stocks = stocks.filter(name__in=tickers).order_by("name")
-    else:
-        # Never analysed (no date) first, then the oldest analyses. Stocks without
-        # an overall grade (preferred shares and the like) are skipped.
-        stocks = stocks.exclude(overall_grade=NO_GRADE).order_by(
-            KT("gpt_analysis__as_of").asc(nulls_first=True), "name"
-        )
-    analysed = failed = input_tokens = output_tokens = 0
-    for stock in stocks.iterator(chunk_size=200):
-        if limit and analysed >= limit:
-            break
-        as_of = (stock.gpt_analysis or {}).get("as_of", "") if isinstance(stock.gpt_analysis, dict) else ""
-        if not tickers and as_of >= cutoff:
-            continue  # analysed recently
+    summary = {"analysed": 0, "failed": 0, "input_tokens": 0, "output_tokens": 0}
+
+    def collect(future, name):
         try:
-            analysis, (used_in, used_out) = analyze_stock(client, model, stock)
-        except RateLimitError as error:
-            out_of_credits = {getattr(error, "type", None), getattr(error, "code", None)} & {
-                "insufficient_quota",
-                "credit_balance_exhausted",
-            }
-            if out_of_credits:
+            analysis, (used_in, used_out) = future.result()
+        except Exception as error:
+            if _out_of_credits(error):
+                summary["skipped"] = "the OpenAI account has no credits (add some at platform.openai.com)"
+            else:
+                log.warning("AI analysis failed for %s: %s", name, error)
+            summary["failed"] += 1
+            return
+        StockInfo.objects.filter(name=name).update(gpt_analysis=analysis)
+        summary["analysed"] += 1
+        summary["input_tokens"] += used_in
+        summary["output_tokens"] += used_out
+        if summary["analysed"] % 100 == 0:
+            log.info("AI analysis: %d of %d stocks done", summary["analysed"], len(names))
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        pending = {}
+        for name in names:
+            if summary.get("skipped"):
                 # Every further request would fail the same way.
                 log.error("OpenAI account has no credits left; stopping the AI analysis")
-                return {
-                    "analysed": analysed,
-                    "failed": failed + 1,
-                    "input_tokens": input_tokens,
-                    "output_tokens": output_tokens,
-                    "skipped": "the OpenAI account has no credits (add some at platform.openai.com)",
-                }
-            log.warning("AI analysis failed for %s: %s", stock.name, error)
-            failed += 1
-            continue
-        except Exception as error:
-            log.warning("AI analysis failed for %s: %s", stock.name, error)
-            failed += 1
-            continue
-        StockInfo.objects.filter(name=stock.name).update(gpt_analysis=analysis)
-        analysed += 1
-        input_tokens += used_in
-        output_tokens += used_out
-        if analysed % 50 == 0:
-            log.info("AI analysis: %d stocks done", analysed)
-    return {"analysed": analysed, "failed": failed, "input_tokens": input_tokens, "output_tokens": output_tokens}
+                break
+            # Read in this thread; the workers only talk to OpenAI.
+            stock = StockInfo.objects.defer("prices", "dates").filter(name=name).first()
+            if stock is None:
+                continue  # removed since the list was made
+            pending[pool.submit(analyze_stock, client, model, stock)] = name
+            if len(pending) >= workers * 2:
+                done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in done:
+                    collect(future, pending.pop(future))
+        for future in list(pending):
+            collect(future, pending.pop(future))
+    return summary
+

@@ -35,6 +35,7 @@ INPUT_FIELDS = (
     "profit_margin_float",
     "pe_float",
     "fwdpe_float",
+    "peg_float",
     "eps_float",
     "ps_float",
     "pb_float",
@@ -54,6 +55,7 @@ OUTPUT_FIELDS = [m.grade_field for m in METRICS] + [
     "avg_profit_margin",
     "avg_pe",
     "avg_fwdpe",
+    "avg_peg",
     "avg_eps",
     "avg_ps",
     "avg_pb",
@@ -105,6 +107,7 @@ def regrade_all():
         stock.avg_profit_margin = percent(peers.get("profit_margin"))
         stock.avg_pe = _rounded(peers.get("pe"))
         stock.avg_fwdpe = _rounded(peers.get("fwdpe"))
+        stock.avg_peg = _rounded(peers.get("peg"))
         stock.avg_eps = _rounded(peers.get("eps"))
         stock.avg_ps = _rounded(peers.get("ps"))
         stock.avg_pb = _rounded(peers.get("pb"))

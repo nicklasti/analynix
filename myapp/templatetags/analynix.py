@@ -40,3 +40,20 @@ def dollars(value):
 def or_na(value):
     """None / empty / the old 'default' placeholder -> 'N/A'."""
     return "N/A" if value in (None, "", "default") else value
+
+
+@register.filter
+def news_date(value):
+    """'2026-12-04T15:30' or '2026-12-04' -> 'Today', 'Yesterday' or 'Dec 4'."""
+    from datetime import date, timedelta
+
+    try:
+        day = date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return value
+    today = date.today()
+    if day == today:
+        return "Today"
+    if day == today - timedelta(days=1):
+        return "Yesterday"
+    return f"{day:%b} {day.day}"

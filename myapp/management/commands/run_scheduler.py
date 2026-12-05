@@ -17,8 +17,9 @@ log = logging.getLogger(__name__)
 # (weekdays with Monday = 0, hour, minute in UTC, commands run one after another)
 SCHEDULE = [
     # Weeknights after the US market closes (5:30 pm New York time in winter):
-    # closing prices for the charts, then fresh headlines.
-    ((0, 1, 2, 3, 4), 22, 30, ("update_prices", "update_news")),
+    # closing prices for the charts, fresh headlines, then AI write-ups for any
+    # stock that doesn't have one from the past week (usually none, so it's cheap).
+    ((0, 1, 2, 3, 4), 22, 30, ("update_prices", "update_news", "ai_analysis")),
     # Saturday 1 am New York time: fundamentals, prices, grades, EBITDA, headlines, AI.
     ((5,), 6, 0, ("update_all",)),
 ]
@@ -34,7 +35,7 @@ def next_run(now, weekdays, hour, minute):
 
 
 class Command(BaseCommand):
-    help = "Prices and headlines on weeknights, everything on Saturdays, forever."
+    help = "Prices, headlines and missing AI write-ups on weeknights, everything on Saturdays, forever."
 
     def handle(self, *args, **options):
         while True:

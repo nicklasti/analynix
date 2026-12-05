@@ -38,6 +38,7 @@ def full_stock(name, rank, industry="Banks", sector="Financial", **overrides):
         "profit_margin": rank / 100,
         "pe": 100 - rank,
         "fwdpe": 100 - rank,
+        "peg": 100 - rank,
         "eps": float(rank),
         "ps": 100 - rank,
         "pb": 100 - rank,
@@ -199,6 +200,7 @@ class InputTests(SimpleTestCase):
             profit_margin_float=0.1,
             pe_float=20.0,
             fwdpe_float=18.0,
+            peg_float=1.5,
             eps_float=2.0,
             ps_float=3.0,
             pb_float=4.0,
@@ -213,8 +215,9 @@ class InputTests(SimpleTestCase):
         self.assertEqual(metric_values(self.row(eps_float=-1.5))["eps"], -1.5)  # EPS itself still counts
 
     def test_non_positive_ratios_are_missing(self):
-        values = metric_values(self.row(fwdpe_float=0.0, ps_float=-1.0))
+        values = metric_values(self.row(fwdpe_float=0.0, ps_float=-1.0, peg_float=-0.4))
         self.assertIsNone(values["fwdpe"])
+        self.assertIsNone(values["peg"])
         self.assertIsNone(values["ps"])
 
     def test_only_current_ai_grades_count(self):

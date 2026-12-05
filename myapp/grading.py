@@ -1,7 +1,7 @@
 """
 The Analynix grading scheme.
 
-Every stock gets a letter grade (A+ down to F-) for the eleven METRICS below,
+Every stock gets a letter grade (A+ down to F-) for the twelve METRICS below,
 plus an overall grade. Grades are relative: a stock is compared with similar
 companies, not judged against fixed thresholds.
 
@@ -15,7 +15,7 @@ Metric grades
    with its whole sector instead (or with every stock, if the sector is also
    too small).
 2. Percentile: the share of those peers the stock beats, with ties counted as
-   half, so 50 means exactly in the middle. For P/E, forward P/E, P/S and P/B
+   half, so 50 means exactly in the middle. For P/E, forward P/E, PEG, P/S and P/B
    lower is better, so "beating" a peer means being cheaper than it.
 3. Letter: the percentile becomes a letter through GRADE_CUTOFFS, a bell curve
    centred on C: about 3% of stocks get an A+, 14% a C and 3% an F-.
@@ -75,7 +75,7 @@ LOW_GRADES = GRADES[GRADES.index("D") :]
 # group for it; smaller industries are compared within their sector.
 MIN_PEERS = 10
 
-# A stock needs at least this many graded metrics (of 11) to get an overall grade,
+# A stock needs at least this many graded metrics (of 12) to get an overall grade,
 # which leaves out preferred shares and companies with almost no data.
 MIN_METRICS = 4
 
@@ -97,6 +97,7 @@ METRICS = (
     Metric("profit_margin", "profit_margin_grade", "Profit margin (TTM)", True),
     Metric("pe", "pe_grade", "P/E (TTM)", False),
     Metric("fwdpe", "fwdpe_grade", "P/E (Fwd)", False),
+    Metric("peg", "peg_grade", "PEG (Fwd)", False),
     Metric("eps", "eps_grade", "EPS (TTM)", True),
     Metric("ps", "ps_grade", "P/S (TTM)", False),
     Metric("pb", "pb_grade", "P/B (MRQ)", False),
@@ -256,6 +257,7 @@ def metric_values(stock):
         "profit_margin": stock.profit_margin_float,
         "pe": _positive(stock.pe_float),
         "fwdpe": _positive(stock.fwdpe_float),
+        "peg": _positive(stock.peg_float),
         "eps": stock.eps_float,
         "ps": _positive(stock.ps_float),
         "pb": _positive(stock.pb_float),

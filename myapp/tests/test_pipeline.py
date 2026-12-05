@@ -7,12 +7,13 @@ from unittest import mock
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from myapp.management.commands.run_scheduler import SCHEDULE, next_run
+from myapp.management.commands.update_all import DATA_VERSION
 from myapp.models import StockInfo
-from myapp.pipeline.ai_analysis import parse_grade, run_ai_analysis
+from myapp.pipeline.ai_analysis import PROMPT_VERSION, parse_grade, run_ai_analysis
 from myapp.pipeline.formatting import human_format, parse_number, percent
 from myapp.pipeline.fundamentals import all_industries, fetch_screener_pages, stock_fields, with_block_retries
 from myapp.pipeline.ebitda import is_quarter, ttm_growth
-from myapp.pipeline.news import safe_link
+from myapp.pipeline.news import merge_news, parse_yahoo_item, safe_link, update_news
 
 # Two rows as the finviz screener returned them (Nov 2026).
 HERSHEY = {
@@ -23,6 +24,7 @@ HERSHEY = {
     "Market Cap": 3.546e10,
     "P/E": 22.76,
     "Fwd P/E": 18.67,
+    "PEG": 2.59,
     "P/S": 2.89,
     "P/B": 7.27,
     "EPS": 7.75,
@@ -43,7 +45,7 @@ HERSHEY = {
 SOW_GOOD = dict(
     HERSHEY,
     Ticker="SOWG",
-    **{"P/E": math.nan, "Fwd P/E": math.nan, "P/B": math.nan, "EPS": -28.3, "Book/sh": "-0.27", "Income": "-21.86M"},
+    **{"P/E": math.nan, "Fwd P/E": math.nan, "PEG": math.nan, "P/B": math.nan, "EPS": -28.3, "Book/sh": "-0.27", "Income": "-21.86M"},
 )
 
 
@@ -77,10 +79,12 @@ class FundamentalsTests(SimpleTestCase):
         self.assertEqual(fields["book_value"], "3.55B")  # 24.26 per share x 146M shares
         self.assertAlmostEqual(fields["short_float_float"], 0.066)
         self.assertEqual(fields["dtc"], 6.36)
+        self.assertEqual((fields["peg_float"], fields["peg"]), (2.59, "2.59"))
 
     def test_missing_values_are_none_not_zero(self):
         fields = stock_fields(SOW_GOOD)
         self.assertIsNone(fields["pe_float"])
+        self.assertIsNone(fields["peg_float"])
         self.assertEqual(fields["pe"], "N/A")
         self.assertIsNone(fields["pb_float"])
         self.assertEqual(fields["bvps"], -0.27)  # negative book value, so no P/B grade
@@ -147,6 +151,81 @@ class NewsLinkTests(SimpleTestCase):
         self.assertEqual(safe_link(""), "")
 
 
+class NewsMergeTests(SimpleTestCase):
+    def test_keeps_a_rolling_week_one_copy_per_story_newest_first(self):
+        today = date(2026, 12, 5)
+        saved = [
+            {"Article": "Old story", "Source": "AP", "Date": "2026-11-20T09:00"},  # over a week old
+            {"Article": "Chip demand surges!", "Source": "Reuters", "Link": "https://r/1", "Date": "2026-12-01T10:00"},
+            {"Article": "Undated", "Source": "X"},
+        ]
+        fresh = [
+            {"Article": "chip demand surges", "Source": "Yahoo", "Link": "https://y/1", "Date": "2026-12-01T10:05", "Image": "https://img/1"},
+            {"Article": "New story", "Source": "CNBC", "Link": "https://c/1", "Date": "2026-12-04T16:00"},
+        ]
+        merged = merge_news(saved, fresh, today=today)
+        self.assertEqual([item["Article"] for item in merged], ["New story", "chip demand surges"])
+        self.assertEqual(merged[1]["Image"], "https://img/1")
+
+    def test_keeps_the_saved_copys_missing_picture(self):
+        today = date(2026, 12, 5)
+        saved = [{"Article": "A", "Source": "AP", "Link": "https://a", "Date": "2026-12-04"}]
+        fresh = [{"Article": "A", "Source": "AP", "Link": "https://a", "Date": "2026-12-04", "Image": "https://img"}]
+        self.assertEqual(merge_news(saved, fresh, today=today)[0]["Image"], "https://img")
+
+    def test_yahoo_item(self):
+        raw = {
+            "id": "x",
+            "content": {
+                "title": "Apple  unveils a thing",
+                "pubDate": "2026-12-04T15:30:00Z",
+                "provider": {"displayName": "Reuters"},
+                "canonicalUrl": {"url": "https://finance.yahoo.com/news/a.html"},
+                "clickThroughUrl": None,
+                "thumbnail": {
+                    "originalUrl": "https://s.yimg.com/orig.jpg",
+                    "resolutions": [
+                        {"url": "https://s.yimg.com/orig.jpg", "tag": "original"},
+                        {"url": "https://s.yimg.com/small.jpg", "tag": "170x128"},
+                    ],
+                },
+            },
+        }
+        item = parse_yahoo_item(raw)
+        self.assertEqual(item["Article"], "Apple unveils a thing")
+        self.assertEqual(item["Source"], "Reuters")
+        self.assertEqual(item["Link"], "https://finance.yahoo.com/news/a.html")
+        self.assertEqual(item["Image"], "https://s.yimg.com/small.jpg")
+        self.assertEqual(item["Date"], "2026-12-04T10:30")  # New York time
+        self.assertIsNone(parse_yahoo_item({"content": {"title": "No link"}}))
+
+
+class UpdateNewsTests(TestCase):
+    def test_saves_headlines_profile_and_ratings_and_survives_a_yahoo_failure(self):
+        today = date.today().isoformat()
+        StockInfo.objects.create(
+            name="HSY", stock_news=[{"Article": "Earlier story", "Source": "AP", "Date": today + "T08:00"}]
+        )
+        page = {
+            "headlines": [{"Article": "Cocoa prices fall", "Source": "Reuters", "Link": "https://r", "Date": today + "T09:00"}],
+            "ratings": [{"date": today, "firm": "Barclays", "action": "Upgrade", "rating": "Buy", "price_target": "$200"}],
+            "facts": {"ROE": "40%"},
+            "profile": "Hershey makes chocolate.",
+        }
+        with (
+            mock.patch("myapp.pipeline.news.fetch_finviz_page", return_value=page),
+            mock.patch("myapp.pipeline.news.fetch_yahoo_news", side_effect=RuntimeError("Yahoo is down")),
+            mock.patch("myapp.pipeline.news.time.sleep"),
+        ):
+            summary = update_news(delay=0)
+        self.assertEqual(summary["updated"], 1)
+        stock = StockInfo.objects.get(name="HSY")
+        self.assertEqual([item["Article"] for item in stock.stock_news], ["Cocoa prices fall", "Earlier story"])
+        self.assertEqual(stock.profile, "Hershey makes chocolate.")
+        self.assertEqual(stock.analyst_ratings[0]["firm"], "Barclays")
+        self.assertEqual(stock.key_facts, {"ROE": "40%"})
+
+
 class BlockRetryTests(SimpleTestCase):
     def test_waits_and_retries_while_blocked(self):
         class Blocked(Exception):
@@ -183,20 +262,44 @@ class AnalyzeStockTests(SimpleTestCase):
         from myapp.models import StockInfo
         from myapp.pipeline.ai_analysis import analyze_stock
 
-        reply = {"metrics": "m", "news": "n", "strengths": "s", "weaknesses": "w", "thesis": "t", "grade": "b plus"}
+        reply = {
+            "bottom_line": "Looks  mixed.",
+            "metrics": "m",
+            "news": "n",
+            "strengths": ["Strong brand", "  "],
+            "weaknesses": "One weakness",
+            "opportunities": ["o1", "o2"],
+            "threats": ["t1"],
+            "thesis": "t",
+            "grade": "b plus",
+        }
         response = SimpleNamespace(
             choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(reply)))],
             usage=SimpleNamespace(prompt_tokens=900, completion_tokens=300),
         )
         client = mock.Mock()
         client.chat.completions.create.return_value = response
-        stock = StockInfo(name="HSY", company_name="Hershey Company", overall_grade="B-", pe="22.76", pe_grade="C+")
+        stock = StockInfo(
+            name="HSY",
+            company_name="Hershey Company",
+            overall_grade="B-",
+            pe="22.76",
+            pe_grade="C+",
+            profile="Hershey makes chocolate.",
+            analyst_ratings=[{"date": "2026-12-01", "firm": "Barclays", "action": "Upgrade", "rating": "Hold -> Buy"}],
+            stock_news=[{"Article": "Cocoa prices fall", "Source": "Reuters", "Date": date.today().isoformat()}],
+        )
 
         analysis, tokens = analyze_stock(client, "test-model", stock)
 
         self.assertEqual(tokens, (900, 300))
         self.assertEqual(analysis["grade"], "B+")
-        self.assertEqual((analysis["sando"], analysis["weakt"], analysis["assesment"]), ("s", "w", "t"))
+        self.assertEqual(analysis["bottom_line"], "Looks mixed.")
+        self.assertEqual(analysis["strengths"], ["Strong brand"])
+        self.assertEqual(analysis["weaknesses"], ["One weakness"])  # a lone string becomes a list
+        self.assertEqual((analysis["opportunities"], analysis["threats"]), (["o1", "o2"], ["t1"]))
+        self.assertEqual(analysis["thesis"], "t")
+        self.assertEqual(analysis["version"], PROMPT_VERSION)
         self.assertEqual(analysis["model"], "test-model")
         self.assertTrue(analysis["as_of"])  # marks it as current, so its grade counts
         sent = client.chat.completions.create.call_args.kwargs
@@ -204,6 +307,9 @@ class AnalyzeStockTests(SimpleTestCase):
         payload = sent["messages"][1]["content"]
         self.assertIn('"P/E (TTM)": {"value": "22.76"', payload)
         self.assertNotIn("overall", payload.lower())  # the model never sees the overall rating
+        self.assertIn("Hershey makes chocolate.", payload)
+        self.assertIn("Barclays", payload)
+        self.assertIn("Cocoa prices fall", payload)
 
 
 @override_settings(OPENAI_API_KEY="test-key", OPENAI_MODEL="test-model")
@@ -211,15 +317,20 @@ class RunAiAnalysisTests(TestCase):
     def test_stalest_first_and_ungraded_skipped(self):
         today = date.today()
 
-        def stock(name, grade, days_ago=None):
-            analysis = {"grade": "B", "as_of": (today - timedelta(days=days_ago)).isoformat()} if days_ago else {}
-            StockInfo.objects.create(name=name, overall_grade=grade, gpt_analysis=analysis)
+        def stock(name, grade, days_ago=None, mkt_cap=None, version=PROMPT_VERSION):
+            analysis = (
+                {"grade": "B", "as_of": (today - timedelta(days=days_ago)).isoformat(), "version": version}
+                if days_ago
+                else {}
+            )
+            StockInfo.objects.create(name=name, overall_grade=grade, gpt_analysis=analysis, mkt_cap=mkt_cap)
 
-        stock("AAA", "B", days_ago=10)
+        stock("AAA", "B", days_ago=10, mkt_cap=1e12)
         stock("BBB", "C")  # never analysed: goes first
-        stock("CCC", "A", days_ago=40)
+        stock("CCC", "A", days_ago=40, mkt_cap=5e12)  # biggest company of the rest
         stock("DDD", "N/A")  # no overall grade: skipped
         stock("EEE", "B", days_ago=2)  # analysed this week: skipped
+        stock("FFF", "B", days_ago=2, mkt_cap=1e9, version=1)  # this week, but from the old prompt
 
         reply = {"metrics": "m", "news": "n", "strengths": "s", "weaknesses": "w", "thesis": "t", "grade": "B"}
         client = mock.Mock()
@@ -228,11 +339,11 @@ class RunAiAnalysisTests(TestCase):
             usage=SimpleNamespace(prompt_tokens=800, completion_tokens=500),
         )
         with mock.patch("openai.OpenAI", return_value=client):
-            summary = run_ai_analysis()
+            summary = run_ai_analysis(workers=1)
 
         sent = [json.loads(c.kwargs["messages"][1]["content"])["ticker"] for c in client.chat.completions.create.call_args_list]
-        self.assertEqual(sent, ["BBB", "CCC", "AAA"])
-        self.assertEqual((summary["analysed"], summary["input_tokens"], summary["output_tokens"]), (3, 2400, 1500))
+        self.assertEqual(sent, ["BBB", "CCC", "AAA", "FFF"])
+        self.assertEqual((summary["analysed"], summary["input_tokens"], summary["output_tokens"]), (4, 3200, 2000))
         self.assertEqual(StockInfo.objects.get(name="BBB").gpt_analysis["as_of"], today.isoformat())
 
 
@@ -264,6 +375,7 @@ class UpdateAllTests(SimpleTestCase):
 
         with (
             mock.patch("myapp.management.commands.update_all.finished_marker", return_value=marker),
+            mock.patch("myapp.management.commands.update_all.started_marker", return_value=marker.with_name("started.txt")),
             mock.patch("myapp.management.commands.update_all.call_command") as step,
             override_settings(OPENAI_API_KEY="test-key"),
         ):
@@ -276,8 +388,28 @@ class UpdateAllTests(SimpleTestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             marker = Path(folder) / "last_full_update.txt"
-            marker.write_text(datetime.now(UTC).isoformat())
+            marker.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}")
             self.assertEqual(self.run_update_all(marker, if_older_than=6), [])
+
+    def test_resumes_an_update_a_restart_cut_short(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as folder:
+            marker = Path(folder) / "last_full_update.txt"
+            marker.write_text(f"{(datetime.now(UTC) - timedelta(days=2)).isoformat()} v{DATA_VERSION}")
+            marker.with_name("started.txt").write_text(datetime.now(UTC).isoformat())
+            self.assertIn("update_fundamentals", self.run_update_all(marker, if_older_than=6))
+
+    def test_runs_after_a_release_that_needs_fresh_data(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as folder:
+            marker = Path(folder) / "last_full_update.txt"
+            marker.write_text(datetime.now(UTC).isoformat())  # old format: data version 1
+            self.assertIn("ai_analysis", self.run_update_all(marker, if_older_than=6))
+            self.assertTrue(marker.read_text().endswith(f" v{DATA_VERSION}"))
 
     def test_runs_every_step_then_records_that_it_finished(self):
         import tempfile
@@ -288,6 +420,6 @@ class UpdateAllTests(SimpleTestCase):
             steps = self.run_update_all(marker, if_older_than=6)  # no marker yet: e.g. cut short by a restart
             self.assertEqual(
                 steps,
-                ["update_fundamentals", "update_prices", "grade_stocks", "update_ebitda", "grade_stocks", "update_news", "ai_analysis"],
+                ["update_fundamentals", "update_prices", "grade_stocks", "update_news", "ai_analysis", "update_ebitda", "grade_stocks"],
             )
             self.assertTrue(marker.exists())

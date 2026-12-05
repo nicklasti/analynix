@@ -4,49 +4,17 @@
 <html lang="en">
 
 <head>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6980384461148480"
-        crossorigin="anonymous"></script>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    
-    <meta property="og:title" content="AI-Powered Stock Analytics and Screener" />
-    <meta property="og:image" content="{% static 'preview.png' %}" />
-
-    <title>Nixreenr</title>
-    <link rel="shortcut icon" type="image/svg" href="{% static 'logo.svg' %}"/>
-    {% include "pwa/head.html" %}
-
-    <meta name="description" content="This is an equity research webpage developed by Nick Lastihenos with the purpose of making investing more accessible by providing a fast, yet thoroughly curated perspective on how equities are priced.">
-    <meta name="author" content="Nick Lastihenos">
-
-    <link href="{% static 'bootstrap.min.css' %}" rel="stylesheet">
-    <link href="{% static 'style13.css' %}" rel="stylesheet">
-    <link href="{% static 'app.css' %}" rel="stylesheet">
-
+    {% include "partials/head.html" %}
 </head>
 
 <body>
 
     {% include "partials/nav.html" %}
 
-    <div class="align-content-center justify-content-center text-center">
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6980384461148480"
-        crossorigin="anonymous"></script>
-        <!-- longnskinny -->
-        <ins class="adsbygoogle"
-            style="display:block"
-            data-ad-client="ca-pub-6980384461148480"
-            data-ad-slot="5253134901"
-            data-ad-format="auto"
-            data-full-width-responsive="true"></ins>
-        <script>
-            (adsbygoogle = window.adsbygoogle || []).push({});
-        </script>
-    </div>
+    {% include "partials/ad.html" %}
 
 <div class="container-fluid align-items-center justify-content-center pt-1 pb-1 pr-1  mt-1 mt-sm-1">
-    <div class="row d-flex pt-5 justify-content-between align-items-start pb-3  mt-1 mt-sm-1 pt-3 pb-3 pr-3" style="background-color: #293b45;border-top-right-radius: 35px; border-bottom-right-radius: 35px;">
+    <div class="row d-flex justify-content-between align-items-start mt-1 mt-sm-1 pt-2 pb-3 pr-3" style="background-color: #293b45;border-top-right-radius: 35px; border-bottom-right-radius: 35px;">
     <div class="col-12 col-sm-6 text-left pt-3 pl-3 align-items-start" style="background-color:#1f2d35; border-top-right-radius: 35px; border-bottom-right-radius: 35px;">
         <div class="card-text-white bg-dark">
             <div class="card-body p-2">
@@ -60,9 +28,19 @@
                     <a target="_blank" rel="noopener noreferrer" class="btn btn-custom btn-sm" href="{{edgar_link_8k}}" role="button">8-K</a>
                     <a target="_blank" rel="noopener noreferrer" class="btn btn-custom btn-sm" href="{{edgar_link_10q}}" role="button">10-Q</a>
                     <a target="_blank" rel="noopener noreferrer" class="btn btn-custom btn-sm" href="{{edgar_link_10k}}" role="button">10-K</a>
-                    {% autoescape off %}
-                    {{chart}}
-                    {% endautoescape %}
+                    {% if chart %}
+                    <div class="price-chart-card">
+                        <div class="price-chart-head">
+                            <span class="price-chart-value" id="chart-value">${{stock.stock_price|floatformat:2}}</span>
+                            <span class="price-chart-change" id="chart-change"></span>
+                        </div>
+                        <div id="price-chart" class="price-chart" role="img" aria-label="{{stock.name}} price chart"></div>
+                        <div id="chart-ranges" class="price-chart-ranges" role="group" aria-label="Chart time range"></div>
+                    </div>
+                    {{ chart|json_script:"chart-data" }}
+                    <script src="{% static 'vendor/lightweight-charts-4.2.3.js' %}" defer></script>
+                    <script src="{% static 'stock-chart.js' %}" defer></script>
+                    {% endif %}
                     <h5 class="card-title">Company Size</h5>
                     <table class="table">
                         <thead>
@@ -221,6 +199,12 @@
                     <td style="color: rgb(179, 197, 210)">{{grades.fwdpe_grade|safe}}</td>
                 </tr>
                 <tr>
+                    <td style="color: rgb(179, 197, 210)"><span title="P/E divided by the expected yearly EPS growth over the next 5 years. Around 1 or below can mean the price is reasonable for the growth expected; lower is better." style="cursor: help;">PEG (Fwd)</span></td>
+                    <td style="color: rgb(179, 197, 210)">{{stock.peg|or_na}}</td>
+                    <td style="color: rgb(179, 197, 210)">{{stock.avg_peg|or_na}}{{stock.peer_groups|peer_note:"peg"}}</td>
+                    <td style="color: rgb(179, 197, 210)">{{grades.peg_grade|safe}}</td>
+                </tr>
+                <tr>
                     <td style="color: rgb(179, 197, 210)">EPS (TTM)</td>
                     <td style="color: rgb(179, 197, 210)">{{stock.eps}}</td>
                     <td style="color: rgb(179, 197, 210)">{{stock.avg_eps|or_na}}{{stock.peer_groups|peer_note:"eps"}}</td>
@@ -240,25 +224,6 @@
                 </tr>
             </tbody>
         </table>
-        <style>
-        .center {
-            margin: 0;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            -ms-transform: translate(-50%, -50%);
-            transform: translate(-50%, -50%);
-          }
-          </style>
-        {% if analysis.metrics %}
-        <table class="table table text-left">
-            <tbody>
-                <tr class="text-left">
-                    <td><span class="bolded" style="color:#f1da55">Quantitative Grade Overview: </span>{{analysis.metrics}}</td>
-                </tr>
-            </tbody>
-        </table>
-        {% endif %}
         <div class="row pt-3">
             <div class="col-12 pl-5 pr-5 text-center justify-content-center">
                 <h6 class="bolded text-center align-content-center" style="color:#7c9cec; background-color: #1f2d35; border-radius: 35px;"><br><br>Stock Rating:&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp{{grades.overall_grade}}{% if stock.overall_grade_num %}<br><span style="color: rgb(179, 197, 210); font-weight: normal;">Better than {{stock.overall_grade_num|floatformat:0}}% of rated stocks</span>{% endif %}<br><br><span class="bolded" style="color:#d9534f">Disclaimer:</span><span style="color: white;">&nbspNot financial advice<br><br><br><br></span></h6>
@@ -266,74 +231,10 @@
             </div>
         </div>
     </div>
-    {% if analysis.assesment %}
-    <table class="table">
-        <th scope="col" style="border-top: none;" class="p-3 pl-4"><span class="bolded" style="color:#f1da55;border:none;">Investment Thesis: </span><span style="font-weight:normal ;">{{analysis.assesment}}</span></th>
-    </table>
-    {% endif %}
+
 </div>
 
-<div class="container-flex align-items-center justify-content-center mb-1 mb-sm-1">
-    <div class="row d-flex justify-content-between align-items-center mt-3 mb-1 mb-sm-1 pt-sm-3 pt-2 pb-sm-3 pb-2" style="background-color: #293b45;border-top-left-radius: 35px; border-bottom-left-radius: 35px;">
-    <div class="col-12 col-sm-12 text-left pl-3 pr-3" style="background-color:#293b45; border-top-left-radius: 35px; border-bottom-left-radius: 35px;">
-        <div class="card-text-white bg-dark">
-            <div class="card-body">
-                <div class="darktheme" style="background-color:#293b45;">
-                    <div class="text-left pl-3">
-                    <h6><span class="bolded">{{stock.name}} Summary Analysis </span>{% if ai_model %}({{ai_model}}){% endif %}</h6>
-                    {% if analysis.update_time %}
-                    <h6 style="color: rgb(179, 197, 210)">Last Updated {{analysis.update_time}}</h6>
-                    {% endif %}
-                    </div>
-                    {% if analysis.grade %}
-                    <table class="table">
-                        <tbody>
-                        <tr>
-                            <td><span class="bolded" style="color:#5cb85c">Strengths and Opportunities: </span>{{analysis.sando}}</td>
-                        </tr>
-                        <tr>
-                            <td><span class="bolded" style="color:#d9534f">Weaknesses and Threats: </span>{{analysis.weakt}}</td>
-                        </tr>
-                        <tr>
-                            <td><span class="bolded">Grade:&nbsp&nbsp</span>{{grades.gpt_grade}}</td>
-                        </tr>
-                        </tbody>
-                    </table>
-                    {% else %}
-                    <p class="pl-3" style="color: rgb(179, 197, 210)">No AI analysis for this stock yet.</p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-12 col-sm-12 text-left mb-2" style="background-color:#1f2d35; border-top-left-radius: 35px; border-bottom-left-radius: 35px;">
-        <div class="card-text-white bg-dark">
-            <div class="card-body pb-2 pb-sm-2 mt-1 mt-sm-1">
-                <div class="darktheme pt-sm-3 pt-3">
-                    <h6 class="bolded pl-3";>{{stock.name}} News Feed</h6>
-                    {% if analysis.news %}
-                    <h6 class="pt-2 pb-3 pl-3 pr-3"><span class="bolded" style="color:#f1da55;">Weekly Summary: </span><span style="line-height: 1.35;">{{analysis.news}}</span></h6>
-                    {% endif %}
-                    <table class="table table-hover">
-                        <tbody>
-                        {% for item in news %}
-                        <tr>
-                            <td><span class="bolded">{% if item.Link %}<a href="{{item.Link}}" target="_blank" rel="noopener noreferrer">{{item.Article}}</a>{% else %}{{item.Article}}{% endif %}</span></td>
-                            <td>{{item.Source}}{% if item.Date %}<br><span style="color: rgb(179, 197, 210);">{{item.Date}}</span>{% endif %}</td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td style="color: rgb(179, 197, 210)">No recent headlines.</td>
-                            <td></td>
-                        </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+{% include "partials/ai_and_news.html" %}
 
 <script>
 // Keep the price current: refresh it when the page opens and every minute while it's open.
@@ -349,6 +250,7 @@
             .then(function (data) {
                 if (data && typeof data.price === "number") {
                     price.textContent = "$" + data.price.toFixed(2);
+                    document.dispatchEvent(new CustomEvent("livequote", { detail: data }));
                     if (data.as_of) {
                         price.title = "Price as of " + new Date(data.as_of).toLocaleTimeString();
                     }

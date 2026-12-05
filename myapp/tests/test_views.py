@@ -49,14 +49,97 @@ class ViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "GOOD Inc")
         self.assertContains(response, '<button class="btn btn-success">A+</button>', html=True)
-        self.assertContains(response, "plotly")
+        self.assertContains(response, 'id="chart-data"')
         # The profit-margin median is labelled as a sector median; the others aren't.
         self.assertContains(response, ">(sector)</span>", count=1)
 
     def test_overview_of_old_row_without_ai_analysis(self):
         response = self.client.get("/overview", {"text": "OLD"})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "plotly")
+        self.assertContains(response, 'id="chart-data"')
+
+    def test_chart_data_is_compact_json(self):
+        response = self.client.get("/overview", {"text": "GOOD"})
+        self.assertEqual(response.context["chart"], [["2026-11-06", 10.0], ["2026-11-09", 11.5], ["2026-11-10", 12.25]])
+        self.assertNotContains(response, "plotly")
+
+    def test_old_prices_are_thinned_to_weekly(self):
+        from myapp.views import chart_series
+
+        dates = [f"{year}-06-{day:02d}" for year in (2015, 2026) for day in range(1, 11)]
+        stock = StockInfo(name="X", prices=[float(i) for i in range(20)], dates=dates)
+        days = [day for day, _ in chart_series(stock)]
+        self.assertEqual([d for d in days if d.startswith("2015")], ["2015-06-01", "2015-06-06"])
+        self.assertEqual(len([d for d in days if d.startswith("2026")]), 10)
+
+    def test_ai_write_up_with_four_part_swot(self):
+        StockInfo.objects.filter(name="GOOD").update(
+            gpt_analysis={
+                "bottom_line": "Strong, mainly because profits keep growing.",
+                "metrics": "Grows faster than other banks.",
+                "strengths": ["Big deposit base", "Low costs"],
+                "weaknesses": ["Few branches outside Ohio"],
+                "opportunities": ["Rate cuts could lift lending"],
+                "threats": ["Fintech competition"],
+                "thesis": "Buy for steady growth; watch loan losses.",
+                "news": "No major news this week.",
+                "grade": "A-",
+                "as_of": "2026-12-05",
+                "update_time": "Dec 5, 2026",
+                "version": 2,
+            }
+        )
+        response = self.client.get("/overview", {"text": "GOOD"})
+        for text in ("Bottom line", "Strong, mainly because profits keep growing.", "Opportunities", "Threats",
+                     "Fintech competition", "Investment thesis", "This week in short"):
+            self.assertContains(response, text)
+        self.assertContains(response, '<button class="btn btn-success">A-</button>', html=True)
+
+    def test_old_ai_write_up_still_shows(self):
+        StockInfo.objects.filter(name="FINE").update(
+            gpt_analysis={"sando": "Good things.", "weakt": "Bad things.", "assesment": "Hold.", "grade": "B", "as_of": "2026-11-20"}
+        )
+        response = self.client.get("/overview", {"text": "FINE"})
+        self.assertContains(response, "Strengths &amp; opportunities")
+        self.assertContains(response, "Bad things.")
+        self.assertContains(response, "Hold.")
+
+    def test_no_ai_write_up_yet(self):
+        response = self.client.get("/overview", {"text": "MEH"})
+        self.assertContains(response, "will appear after the next update")
+
+    def test_news_feed_is_the_past_week_with_thumbnails(self):
+        from datetime import date, timedelta
+
+        today = date.today()
+        StockInfo.objects.filter(name="GOOD").update(
+            stock_news=[
+                {"Article": "Fresh story", "Source": "Reuters", "Link": "https://r/1", "Date": today.isoformat() + "T09:00", "Image": "https://img/1.jpg"},
+                {"Article": "Story without picture", "Source": "AP", "Link": "https://a/1", "Date": (today - timedelta(days=2)).isoformat()},
+                {"Article": "Stale story", "Source": "AP", "Link": "https://a/2", "Date": (today - timedelta(days=30)).isoformat()},
+            ]
+        )
+        response = self.client.get("/overview", {"text": "GOOD"})
+        self.assertContains(response, "Fresh story")
+        self.assertContains(response, 'src="https://img/1.jpg"')
+        self.assertContains(response, "Story without picture")
+        self.assertNotContains(response, "Stale story")
+        self.assertContains(response, "Today")
+
+    def test_peg_row(self):
+        StockInfo.objects.filter(name="GOOD").update(peg="1.20", peg_float=1.2, avg_peg=1.8, peg_grade="B+")
+        response = self.client.get("/overview", {"text": "GOOD"})
+        self.assertContains(response, "PEG (Fwd)")
+        self.assertContains(response, "1.20")
+        self.assertContains(response, '<button class="btn btn-warning">B+</button>', html=True)
+
+    def test_every_page_has_one_ad_loader_and_the_loading_bar(self):
+        for url in ("/", "/overview?text=GOOD", "/beststocks", "/worststocks", "/shortsqueeze", "/about", "/privacy"):
+            content = self.client.get(url).content.decode()
+            self.assertEqual(content.count("adsbygoogle.js"), 1, url)
+            self.assertIn("app.js", content, url)
+            self.assertLess(content.rindex("</body>"), content.rindex("</html>"), url)
+            self.assertEqual(content.count("</body>"), 1, url)
 
     def test_unknown_ticker_is_404(self):
         response = self.client.get("/overview", {"text": "NOPE"})

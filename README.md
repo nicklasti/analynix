@@ -32,10 +32,10 @@ Mac `.venv` is a link to `.venv.nosync` and the database lives in `data.nosync/`
 | `manage.py update_prices` | Yahoo Finance: full daily price history | ~20-40 min |
 | `manage.py grade_stocks` | recompute every grade (see below) | seconds |
 | `manage.py update_ebitda` | finviz income statements: TTM EBITDA growth | ~3.5 hours |
-| `manage.py update_news` | finviz: latest 6 headlines per stock | ~4-5 hours |
-| `manage.py ai_analysis` | OpenAI write-up and grade, then regrade (needs `OPENAI_API_KEY`) | ~4 hours, ~$10 |
-| `manage.py update_all` | all of the above, in order | |
-| `manage.py run_scheduler` | prices + headlines on weeknights, `update_all` on Saturdays | runs forever |
+| `manage.py update_news` | finviz + Yahoo headlines (kept for a rolling week, with thumbnails), plus the company profile, analyst ratings and extra stats the AI reads | ~3 hours |
+| `manage.py ai_analysis` | OpenAI write-up (bottom line, 4-part SWOT, thesis) and grade, 8 requests at a time, then regrade (needs `OPENAI_API_KEY`) | ~1 hour, ~$10-15 |
+| `manage.py update_all` | fundamentals, prices, grades, news, AI, EBITDA, grades | |
+| `manage.py run_scheduler` | prices, headlines and missing AI write-ups on weeknights, `update_all` on Saturdays | runs forever |
 
 `update_prices`, `update_news` and `ai_analysis` accept tickers, e.g.
 `manage.py update_prices AAPL MSFT`. `update_fundamentals --min-market-cap "+Small (over $300mln)"`
@@ -48,25 +48,30 @@ limits the universe to larger companies.
 | Stock price on a stock page | live: refreshed from Yahoo when someone opens the page, at most once a minute, and shared with everyone (`/api/quote`) |
 | Price history (charts) | weeknights 22:30 UTC, after the US market closes |
 | Headlines | weeknights, right after the prices |
-| Fundamentals, ratios, EBITDA growth, grades, AI write-ups | Saturdays from 06:00 UTC (`update_all`, about 12 hours) |
+| AI write-ups for stocks without a current one | weeknights, after the headlines (usually none, so it costs little) |
+| Fundamentals, ratios, EBITDA growth, grades, AI write-ups | Saturdays from 06:00 UTC (`update_all`, about 8 hours) |
 
 When the server starts it also runs `update_all` if none has finished in the last six
-days, so a restart or deploy in the middle of an update picks it up again.
+days, if the last one was cut short by a restart or deploy, or if the code's
+`DATA_VERSION` (in `update_all.py`) is newer than the data. Bump `DATA_VERSION` when a
+release needs every stock refreshed right away. Bump `PROMPT_VERSION` in
+`pipeline/ai_analysis.py` when the AI prompt changes, so every write-up is redone.
 
 ## How grading works
 
 The rules live in [`myapp/grading.py`](myapp/grading.py), which is plain Python with tests in
 [`myapp/tests/test_grading.py`](myapp/tests/test_grading.py).
 
-1. Each stock is compared with its industry on eleven metrics: revenue (TTM), revenue
+1. Each stock is compared with its industry on twelve metrics: revenue (TTM), revenue
    growth (TTM), EBITDA growth (TTM), EPS growth (Fwd), earnings (TTM), profit margin
-   (TTM), P/E (TTM), P/E (Fwd), EPS (TTM), P/S (TTM) and P/B (MRQ). TTM = last 12 months,
+   (TTM), P/E (TTM), P/E (Fwd), PEG (Fwd: P/E divided by the expected yearly EPS growth
+   over five years), EPS (TTM), P/S (TTM) and P/B (MRQ). TTM = last 12 months,
    Fwd = analysts' estimate for next year, MRQ = most recent quarter. If fewer than 10
    stocks in the industry report a metric, it is compared with its sector instead (the
    site marks those medians "(sector)"). There is no forward EBITDA growth or forward
    P/B: no free source publishes those forecasts.
 2. Its percentile for each metric is the share of peers it beats (lower is better for
-   the four valuation ratios). Ratios are only graded when positive, so a loss-making
+   the five valuation ratios). Ratios are only graded when positive, so a loss-making
    company gets N/A for P/E; its losses already count through earnings, margin and EPS.
    Missing numbers are skipped, not counted as zero or as an F-.
 3. Percentiles become letters on a symmetric bell curve: top 3% A+, middle 14% C,
@@ -86,14 +91,18 @@ requires is at `/privacy`. Ads only show once the site runs on your own domain
 **Sites** in AdSense, and AdSense's **Privacy & messaging** consent message is turned on
 for visitors in the EU and UK.
 
+While AdSense has no ad for a slot (for example before the site is approved), the slot
+is hidden (`static/app.css`), so pages don't start with a blank gap.
+
 ## Home screen app
 
 The site is a progressive web app: `templates/pwa/` has the manifest, the service
 worker (it only shows an offline message; pages always load fresh) and the popup that
-offers "Add to Home Screen" on a visitor's first visit. Chrome, Edge and Samsung
+offers "Add to Home Screen": a small card, at most once per visit, that fades after a
+few seconds or as soon as the visitor scrolls. Chrome, Edge and Samsung
 Internet get a one-tap install button; iPhones and iPads get the two taps (Share, then
 Add to Home Screen), since Safari has no install button for websites. "Not now" hides
-the popup for two weeks. Icons are in `static/icons/`.
+the popup for a month. Icons are in `static/icons/`.
 
 ## Deploying to fly.io
 

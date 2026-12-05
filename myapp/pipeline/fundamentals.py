@@ -37,6 +37,7 @@ COLUMNS = {
     6: "Market Cap",
     7: "P/E",
     8: "Fwd P/E",
+    9: "PEG",  # P/E divided by analysts' 5-year EPS growth estimate
     10: "P/S",
     11: "P/B",
     16: "EPS",
@@ -157,6 +158,7 @@ def stock_fields(row):
     number = {name: parse_number(row.get(name)) for name in COLUMNS.values() if name not in ("Ticker", "Company", "Sector", "Industry")}
     pe, fwdpe = positive(number["P/E"]), positive(number["Fwd P/E"])
     ps, pb = positive(number["P/S"]), positive(number["P/B"])
+    peg = positive(number["PEG"])
     bvps, shares_out = number["Book/sh"], number["Outstanding"]
     book_value = bvps * shares_out if bvps is not None and shares_out else None
     return {
@@ -181,6 +183,8 @@ def stock_fields(row):
         "pe": ratio(pe),
         "fwdpe_float": fwdpe,
         "fwdpe": ratio(fwdpe),
+        "peg_float": peg,
+        "peg": ratio(peg),
         "eps_float": number["EPS"],
         "eps": ratio(number["EPS"]),
         "ps_float": ps,

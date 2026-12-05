@@ -37,6 +37,10 @@ primary_region = "ewr"  # the volume and the machine must be in the same region
     [http_service.checks.headers]
       Host = "nixreenz.fly.dev"
 
+# The site and the data jobs share 1 GB; swap keeps a busy moment from killing a
+# web worker mid-request (that showed up as pages that wouldn't load).
+swap_size_mb = 1024
+
 [[vm]]
   memory = "1gb"
   cpu_kind = "shared"

@@ -66,6 +66,8 @@ class StockInfo(models.Model):
     pe_float = models.FloatField(null=True, blank=True)
     fwdpe = models.TextField(default="default")
     fwdpe_float = models.FloatField(null=True, blank=True)
+    peg = models.TextField(default="N/A")
+    peg_float = models.FloatField(null=True, blank=True)  # P/E / 5-year EPS growth estimate
     eps = models.TextField(default="default")
     eps_float = models.FloatField(null=True, blank=True)
     ps = models.TextField(default="default")
@@ -91,6 +93,7 @@ class StockInfo(models.Model):
     avg_profit_margin = models.TextField(default="default")
     avg_pe = models.FloatField(null=True, blank=True)
     avg_fwdpe = models.FloatField(null=True, blank=True)
+    avg_peg = models.FloatField(null=True, blank=True)
     avg_eps = models.FloatField(null=True, blank=True)
     avg_ps = models.FloatField(null=True, blank=True)
     avg_pb = models.FloatField(null=True, blank=True)
@@ -108,6 +111,7 @@ class StockInfo(models.Model):
     profit_margin_grade = models.TextField(default="default")
     pe_grade = models.TextField(default="default")
     fwdpe_grade = models.TextField(default="default")
+    peg_grade = models.TextField(default="N/A")
     eps_grade = models.TextField(default="default")
     ps_grade = models.TextField(default="default")
     pb_grade = models.TextField(default="default")
@@ -117,8 +121,13 @@ class StockInfo(models.Model):
     # median shown next to it) compares against. Small industries use their sector.
     peer_groups = models.JSONField(default=dict, blank=True)
 
-    # News headlines and the AI analyst's write-up
+    # News headlines (a rolling week; see pipeline/news.py) and the AI analyst's write-up
     stock_news = models.JSONField(default=dict)
+    # From the finviz quote page, for the AI analyst: what the company does, recent
+    # analyst rating changes and a few more statistics.
+    profile = models.TextField(default="", blank=True)
+    analyst_ratings = models.JSONField(default=list, blank=True)
+    key_facts = models.JSONField(default=dict, blank=True)
     gpt_analysis = models.JSONField(default=dict)
 
     class Meta:

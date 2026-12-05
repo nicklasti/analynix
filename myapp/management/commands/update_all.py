@@ -7,15 +7,47 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 
+# Bump when a release needs every stock refreshed right away (a new metric, a new
+# AI prompt): the next server start then runs a full update even if one finished
+# recently. 2 = PEG ratio, news with company profiles, new AI write-ups (Dec 2026).
+DATA_VERSION = 2
+
+
 def finished_marker():
-    """A file next to the database recording when a full update last finished."""
+    """A file next to the database recording when a full update last finished
+    ("<ISO time> v<DATA_VERSION>"; older files hold just the time)."""
     return Path(settings.DATABASES["default"]["NAME"]).with_name("last_full_update.txt")
+
+
+def started_marker():
+    """A file next to the database recording when the latest full update started."""
+    return finished_marker().with_name("last_full_update_started.txt")
+
+
+def read_marker(path):
+    """(time, data version) from a marker file, or (None, 0) if there's none."""
+    if not path.exists():
+        return None, 0
+    when, _, version = path.read_text().strip().partition(" v")
+    return datetime.fromisoformat(when), int(version or 1)
+
+
+def needs_full_update(max_age_days):
+    """Whether a server start should run a full update: none finished in the last
+    max_age_days, the last one was cut short, or it predates DATA_VERSION."""
+    finished, version = read_marker(finished_marker())
+    started, _ = read_marker(started_marker())
+    if finished is None or version < DATA_VERSION:
+        return True
+    if started is not None and started > finished:
+        return True  # a restart or redeploy interrupted it
+    return datetime.now(UTC) - finished >= timedelta(days=max_age_days)
 
 
 class Command(BaseCommand):
     help = (
-        "Refresh everything in order: fundamentals, prices, grades, EBITDA growth, news, "
-        "AI analysis (if OPENAI_API_KEY is set), regrading after each slow step."
+        "Refresh everything in order: fundamentals, prices, grades, news, AI analysis "
+        "(if OPENAI_API_KEY is set), EBITDA growth, regrading after each slow step."
     )
 
     def add_arguments(self, parser):
@@ -28,34 +60,38 @@ class Command(BaseCommand):
             "--if-older-than",
             type=float,
             metavar="DAYS",
-            help="Only run if no full update has finished in this many days (used when the server starts, "
-            "so a restart in the middle of an update picks it up again).",
+            help="Only run if no full update has finished in this many days, the last one was cut short, or "
+            "it predates DATA_VERSION (used when the server starts, so a restart in the middle of an "
+            "update picks it up again).",
         )
 
     def handle(self, *args, **options):
-        marker = finished_marker()
-        if options["if_older_than"] is not None and marker.exists():
-            finished = datetime.fromisoformat(marker.read_text().strip())
-            if datetime.now(UTC) - finished < timedelta(days=options["if_older_than"]):
-                self.stdout.write(f"Skipping: the last full update finished {finished:%Y-%m-%d %H:%M} UTC.")
-                return
+        if options["if_older_than"] is not None and not needs_full_update(options["if_older_than"]):
+            finished, _ = read_marker(finished_marker())
+            self.stdout.write(f"Skipping: the last full update finished {finished:%Y-%m-%d %H:%M} UTC.")
+            return
 
+        started_marker().write_text(datetime.now(UTC).isoformat())
         started = time.monotonic()
         steps = [("update_fundamentals", {"min_market_cap": options["min_market_cap"]})]
         if not options["skip_prices"]:
             steps.append(("update_prices", {}))
         # Grade early so the site has current grades while the slow steps run.
         steps.append(("grade_stocks", {}))
-        if not options["skip_ebitda"]:
-            steps += [("update_ebitda", {}), ("grade_stocks", {})]
+        # News first: it also fetches the company profiles and analyst ratings the AI reads.
         if not options["skip_news"]:
             steps.append(("update_news", {}))
         if not options["skip_ai"] and settings.OPENAI_API_KEY:
-            steps.append(("ai_analysis", {}))  # regrades itself, so the AI grades count
+            # Redo write-ups from last Saturday too (a 7-day limit would skip them until the
+            # week after). Regrades itself, so the AI grades count.
+            steps.append(("ai_analysis", {"max_age_days": 6}))
+        # EBITDA last: it takes hours, and last week's numbers are fine in the meantime.
+        if not options["skip_ebitda"]:
+            steps += [("update_ebitda", {}), ("grade_stocks", {})]
         for name, kwargs in steps:
             self.stdout.write(f"--- {name}")
             call_command(name, **{k: v for k, v in kwargs.items() if v is not None})
 
-        marker.write_text(datetime.now(UTC).isoformat())
+        finished_marker().write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}")
         minutes = (time.monotonic() - started) / 60
         self.stdout.write(self.style.SUCCESS(f"Everything refreshed in {minutes:.0f} minutes."))

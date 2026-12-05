@@ -1,9 +1,9 @@
 {% load static %}
 <div id="install-prompt" class="install-prompt" role="dialog" aria-labelledby="install-prompt-title" hidden>
-    <img src="{% static 'icons/icon-192.png' %}" alt="" width="52" height="52" class="install-prompt-icon">
+    <img src="{% static 'icons/icon-192.png' %}" alt="" width="40" height="40" class="install-prompt-icon">
     <div class="install-prompt-text">
         <p id="install-prompt-title" class="install-prompt-title">Switch to the web app?</p>
-        <p class="install-prompt-body">No download needed. Add it to your home screen for a cleaner, full-screen view.</p>
+        <p class="install-prompt-body">No download needed: add it to your home screen.</p>
         <p class="install-prompt-ios" hidden>
             Tap
             <svg width="16" height="20" viewBox="0 0 16 20" aria-label="Share" role="img" class="install-prompt-share"><path d="M8 1v11M4 5l4-4 4 4M3 8H1v11h14V8h-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -23,11 +23,12 @@
         transform: translateX(-50%);
         z-index: 2147483000;
         width: calc(100% - 32px);
-        max-width: 460px;
+        max-width: 420px;
         display: flex;
-        gap: 14px;
+        gap: 12px;
         align-items: flex-start;
-        padding: 18px;
+        padding: 12px 14px;
+        transition: opacity 0.4s;
         background: #293b45;
         color: #fff;
         border-radius: 15px;
@@ -35,9 +36,10 @@
         font-family: verdana, sans-serif;
     }
     .install-prompt[hidden], .install-prompt [hidden] { display: none !important; }
-    .install-prompt-icon { border-radius: 12px; flex: none; }
-    .install-prompt-title { margin: 0 0 4px; font-weight: bold; }
-    .install-prompt-body, .install-prompt-ios { margin: 0 0 12px; color: rgb(179, 197, 210); font-size: 14px; line-height: 1.4; }
+    .install-prompt.fading { opacity: 0; }
+    .install-prompt-icon { border-radius: 10px; flex: none; }
+    .install-prompt-title { margin: 0 0 2px; font-weight: bold; font-size: 15px; }
+    .install-prompt-body, .install-prompt-ios { margin: 0 0 8px; color: rgb(179, 197, 210); font-size: 13px; line-height: 1.35; }
     .install-prompt-ios { color: #fff; }
     .install-prompt-share { vertical-align: -3px; color: #7c9cec; }
     .install-prompt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -56,12 +58,17 @@
         return; // already running as the home-screen app
     }
 
-    // "Not now" hides the popup for two weeks.
+    // "Not now" hides the popup for a month. Otherwise it shows once per visit (not on
+    // every page) and fades away by itself, so it never sits on top of the links.
     var KEY = "installPromptDismissedAt";
-    var WAIT = 14 * 24 * 60 * 60 * 1000;
+    var WAIT = 30 * 24 * 60 * 60 * 1000;
+    var SHOW_FOR = 9000;
     try {
         var dismissedAt = Number(localStorage.getItem(KEY) || 0);
         if (dismissedAt && Date.now() - dismissedAt < WAIT) {
+            return;
+        }
+        if (sessionStorage.getItem("installPromptShown")) {
             return;
         }
     } catch (error) {}
@@ -94,6 +101,18 @@
     function show() {
         prompt.hidden = false;
         place();
+        try { sessionStorage.setItem("installPromptShown", "1"); } catch (error) {}
+        setTimeout(function () {
+            prompt.classList.add("fading");
+            setTimeout(function () { hide(false); }, 400);
+        }, SHOW_FOR);
+        // Scrolling the page means they're busy reading: get out of the way.
+        window.addEventListener("scroll", function onScroll() {
+            if (window.scrollY > 200) {
+                window.removeEventListener("scroll", onScroll);
+                hide(false);
+            }
+        }, { passive: true });
     }
     function hide(remember) {
         prompt.hidden = true;
