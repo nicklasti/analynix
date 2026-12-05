@@ -4,8 +4,6 @@ name: Server status
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 * * * *"  # hourly while a big data refresh is being watched; remove after
 
 jobs:
   status:
