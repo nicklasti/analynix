@@ -52,7 +52,8 @@ limits the universe to larger companies.
 | Fundamentals, ratios, EBITDA growth, grades, AI write-ups | Saturdays from 06:00 UTC (`update_all`, about 8 hours) |
 
 When the server starts it also runs `update_all` if none has finished in the last six
-days, if the last one was cut short by a restart or deploy, or if the code's
+days, if the last one was cut short by a restart or deploy (it then carries on from the
+step it was on, if that run started in the last two days), or if the code's
 `DATA_VERSION` (in `update_all.py`) is newer than the data. Bump `DATA_VERSION` when a
 release needs every stock refreshed right away. Bump `PROMPT_VERSION` in
 `pipeline/ai_analysis.py` when the AI prompt changes, so every write-up is redone.
