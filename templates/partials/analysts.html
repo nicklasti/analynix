@@ -1,0 +1,39 @@
+{% load analynix %}
+{% if targets %}
+<section class="info-card" aria-labelledby="analysts-title">
+    <div class="info-card-head">
+        <h2 id="analysts-title" class="info-card-title">Analyst Price Targets</h2>
+    </div>
+    <div class="stat-grid">
+        {% if targets.target %}
+        <div class="stat"><span class="stat-label">Average target</span><span class="stat-value">${{targets.target|floatformat:2}}</span></div>
+        <div class="stat"><span class="stat-label">vs current price</span><span class="stat-value {% if targets.upside >= 0 %}fin-pos{% else %}fin-neg{% endif %}">{% if targets.upside >= 0 %}+{% endif %}{{targets.upside|floatformat:1}}%</span></div>
+        {% endif %}
+        {% if targets.label %}
+        <div class="stat"><span class="stat-label" title="Average analyst rating: 1 = strong buy, 3 = hold, 5 = strong sell">Consensus</span><span class="stat-value">{{targets.label}} <small>({{targets.recommendation|floatformat:2}})</small></span></div>
+        {% endif %}
+    </div>
+    {% if targets.ratings %}
+    <h3 class="ai-subtitle">Recent rating changes</h3>
+    <div class="table-scroll scroll-box">
+        <table class="data-table">
+            <thead>
+                <tr><th scope="col">Date</th><th scope="col">Firm</th><th scope="col">Action</th><th scope="col">Rating</th><th scope="col">Price target</th></tr>
+            </thead>
+            <tbody>
+                {% for rating in targets.ratings %}
+                <tr>
+                    <td class="nowrap">{{rating.date|news_date}}</td>
+                    <td>{{rating.firm}}</td>
+                    <td class="{% if rating.action == 'Upgrade' %}fin-pos{% elif rating.action == 'Downgrade' %}fin-neg{% endif %}">{{rating.action}}</td>
+                    <td>{{rating.rating}}</td>
+                    <td class="nowrap">{{rating.price_target|default:"–"}}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <p class="info-card-disclaimer">From finviz. Targets are analysts' guesses at the price in about a year.</p>
+</section>
+{% endif %}

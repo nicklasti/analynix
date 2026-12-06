@@ -57,3 +57,103 @@ def news_date(value):
     if day == today - timedelta(days=1):
         return "Yesterday"
     return f"{day:%b} {day.day}"
+
+
+# Company logos by ticker (free, no key). A logo that fails to load turns into a
+# letter tile, so a missing one never leaves a broken image.
+LOGO_URL = "https://financialmodelingprep.com/image-stock/{}.png"
+
+
+@register.simple_tag
+def logo(ticker, size=20):
+    """A small company logo for `ticker`, `size` pixels square."""
+    ticker = str(ticker or "")
+    letter = (ticker[:1] or "?").upper()
+    return format_html(
+        '<img class="co-logo" src="{}" alt="" width="{}" height="{}" loading="lazy" decoding="async" '
+        'referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),'
+        '{{className:\'co-logo co-logo-empty\',textContent:\'{}\'}}))" style="width:{}px;height:{}px">',
+        LOGO_URL.format(ticker.replace(".", "-")),
+        size,
+        size,
+        letter if letter.isalnum() else "?",
+        size,
+        size,
+    )
+
+
+@register.filter
+def money(value):
+    """A dollar amount in short form: 391035000000 -> '$391.04B', -5e6 -> '-$5.00M'."""
+    if value in (None, ""):
+        return "–"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return value
+    sign = "-" if number < 0 else ""
+    number = abs(number)
+    for limit, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if number >= limit:
+            return f"{sign}${number / limit:.2f}{suffix}"
+    return f"{sign}${number:,.2f}"
+
+
+@register.filter
+def count_short(value):
+    """143471087 -> '143.47M' (shares)."""
+    if value in (None, ""):
+        return "–"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return value
+    for limit, suffix in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if abs(number) >= limit:
+            return f"{number / limit:.2f}{suffix}"
+    return f"{number:,.0f}"
+
+
+@register.filter
+def pct(value, digits=1):
+    """A fraction as a percentage: 0.0796 -> '7.96%' (digits=2). None -> '–'."""
+    if value in (None, ""):
+        return "–"
+    try:
+        return f"{float(value) * 100:.{int(digits)}f}%"
+    except (TypeError, ValueError):
+        return value
+
+
+@register.filter
+def signed_pct(value):
+    """A change as a fraction, with its sign: 0.137 -> '+13.7%', -0.005 -> '-0.5%'."""
+    if value in (None, ""):
+        return "–"
+    try:
+        return f"{float(value) * 100:+.1f}%"
+    except (TypeError, ValueError):
+        return value
+
+
+@register.filter
+def ordinal_rank(rank, total):
+    """'#12 of 5,063'."""
+    if not rank:
+        return ""
+    return f"#{int(rank):,} of {int(total):,}"
+
+
+@register.filter
+def get_item(mapping, key):
+    """mapping[key] in a template ('' when missing)."""
+    return mapping.get(key, "") if isinstance(mapping, dict) else ""
+
+
+@register.filter
+def index(sequence, position):
+    """sequence[position] in a template (None when out of range)."""
+    try:
+        return sequence[int(position)]
+    except (IndexError, TypeError, ValueError, KeyError):
+        return None

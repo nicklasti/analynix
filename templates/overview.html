@@ -19,7 +19,7 @@
         <div class="card-text-white bg-dark">
             <div class="card-body p-2">
                 <div class="darktheme">
-                    <h4 class="bolded">{{stock.company_name}}&nbsp&nbsp{{stock.name}}&nbsp&nbsp<span id="live-price" data-ticker="{{stock.name}}">${{stock.stock_price|floatformat:2}}</span></h4>
+                    <h4 class="bolded stock-heading">{% logo stock.name 26 %}<span>{{stock.company_name}}&nbsp&nbsp{{stock.name}}&nbsp&nbsp<span id="live-price" data-ticker="{{stock.name}}">${{stock.stock_price|floatformat:2}}</span></span></h4>
                     <h6 style="color: rgb(179, 197, 210)">Last Updated {{stock.last_update}}</h6>
                     <h6 style="color:rgb(255, 255, 255)"><span class="bolded">Sector:</span>&nbsp{{stock.sector}}&nbsp</h6>
                     <h6 style="color:rgb(255, 255, 255)"><span class="bolded">Industry:</span>&nbsp{{stock.industry}}</h6>
@@ -41,200 +41,139 @@
                     <script src="{% static 'vendor/lightweight-charts-4.2.3.js' %}" defer></script>
                     <script src="{% static 'stock-chart.js' %}" defer></script>
                     {% endif %}
-                    <h5 class="card-title">Company Size</h5>
-                    <table class="table">
-                        <thead>
-                            <tr>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Book Value</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Market Cap</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Market Share</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;"></th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>{{stock.book_value|dollars}}</td>
-                                <td>{{stock.mkt_cap_short|dollars}}</td>
-                                <td>{{stock.mkt_share|or_na}}</td>
-                                <td>&nbsp</td>
-                                <td>&nbsp</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <h5 class="card-title">Shares</h5>
-                    <table class="table" style="margin-right:auto ;">
-                        <thead>
-                            <tr>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Beta</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Average Volume</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Float</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;"></th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>{{stock.beta|or_na}}</td>
-                                <td>{{stock.avg_volume|or_na}}</td>
-                                <td>{{stock.shares_float|or_na}}</td>
-                                <td></td>
-                                <td></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <h5 class="card-title">Industry</h5>
-                    <table class="table table">
-                        <thead>
-                            <tr>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Size</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Median Market Cap</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">&nbsp</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">&nbsp</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>{{stock.ind_size|dollars}}</td>
-                                <td>{{stock.avg_mkt_cap|dollars}}</td>
-                                <td></td>
-                                <td></td>
-                                <td></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <h5 class="card-title">Short Squeeze Potential</h5>
-                    <table class="table table">
-                        <thead>
-                            <tr>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Short Float</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Days to Cover</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">&nbsp</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">&nbsp</th>
-                                <th scope="col" style="color:rgb(255, 255, 255); border-top: none;"></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>{{stock.short_float|or_na}}</td>
-                                <td>{{stock.dtc|or_na}}</td>
-                                <td></td>
-                                <td></td>
-                                <td></td>
-                            </tr>
-                        </tbody>
-                    </table>
                 </div>
             </div>
         </div>
     </div>
     <div class="col-12 col-sm-6 text-left">    
-        <table class="table table-hover text-justify">
+        <table class="table table-hover metrics-table">
             <thead>
-                <tr>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Performance Measures</th>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">{{stock.name}}</th>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Industry Median</th>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Grade</th>
+                <tr class="metric-head">
+                    <th scope="col">Performance <span class="metric-group-grade" title="Performance grade: these six measures combined, compared with every stock">{{grades.performance_grade}}</span></th>
+                    <th scope="col">{{stock.name}}</th>
+                    <th scope="col">Industry Median</th>
+                    <th scope="col">Grade</th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">Revenue (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.revenue_short|dollars}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_rev|dollars}}{{stock.peer_groups|peer_note:"revenue"}}</td>
+                    <td>Revenue (TTM)</td>
+                    <td>{{stock.revenue_short|dollars}}</td>
+                    <td>{{stock.avg_rev|dollars}}{{stock.peer_groups|peer_note:"revenue"}}</td>
                     <td>{{grades.grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">Revenue Growth (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.rev_growth|or_na}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_rev_growth|or_na}}{{stock.peer_groups|peer_note:"rev_growth"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.rev_growth_grade|safe}}</td>
+                    <td>Revenue Growth (TTM)</td>
+                    <td>{{stock.rev_growth|or_na}}</td>
+                    <td>{{stock.avg_rev_growth|or_na}}{{stock.peer_groups|peer_note:"rev_growth"}}</td>
+                    <td>{{grades.rev_growth_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">EBITDA Growth (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.ebitda_growth|or_na}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_ebitda_growth|or_na}}{{stock.peer_groups|peer_note:"ebitda_growth"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.ebitda_growth_grade|safe}}</td>
+                    <td>EBITDA Growth (TTM)</td>
+                    <td>{{stock.ebitda_growth|or_na}}</td>
+                    <td>{{stock.avg_ebitda_growth|or_na}}{{stock.peer_groups|peer_note:"ebitda_growth"}}</td>
+                    <td>{{grades.ebitda_growth_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">EPS Growth (Fwd)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.eps_growth_fwd|or_na}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_eps_growth_fwd|or_na}}{{stock.peer_groups|peer_note:"eps_growth_fwd"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.eps_growth_fwd_grade|safe}}</td>
+                    <td>EPS Growth (Fwd)</td>
+                    <td>{{stock.eps_growth_fwd|or_na}}</td>
+                    <td>{{stock.avg_eps_growth_fwd|or_na}}{{stock.peer_groups|peer_note:"eps_growth_fwd"}}</td>
+                    <td>{{grades.eps_growth_fwd_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">Earnings (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.profit_short|dollars}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_profit|dollars}}{{stock.peer_groups|peer_note:"profit"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.profit_grade|safe}}</td>
+                    <td>Earnings (TTM)</td>
+                    <td>{{stock.profit_short|dollars}}</td>
+                    <td>{{stock.avg_profit|dollars}}{{stock.peer_groups|peer_note:"profit"}}</td>
+                    <td>{{grades.profit_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">Profit Margin (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.profit_margin}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_profit_margin|or_na}}{{stock.peer_groups|peer_note:"profit_margin"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.profit_margin_grade|safe}}</td>
+                    <td>Profit Margin (TTM)</td>
+                    <td>{{stock.profit_margin}}</td>
+                    <td>{{stock.avg_profit_margin|or_na}}{{stock.peer_groups|peer_note:"profit_margin"}}</td>
+                    <td>{{grades.profit_margin_grade|safe}}</td>
                 </tr>
             </tbody>
+            {% if performance_more %}
+            {% include "partials/more_rows.html" with rows=performance_more more_id="performance-more" %}
+            {% endif %}
             <thead>
-                <tr>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Market Valuation Metrics</th>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">{{stock.name}}&nbsp&nbsp&nbsp&nbsp&nbsp</th>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Industry Median</th>
-                    <th scope="col" style="color:rgb(255, 255, 255); border-top: none;">Grade</th>
+                <tr class="metric-head">
+                    <th scope="col">Valuation <span class="metric-group-grade" title="Valuation grade: these six measures combined, compared with every stock (cheaper for what it earns is better)">{{grades.valuation_grade}}</span></th>
+                    <th scope="col">{{stock.name}}</th>
+                    <th scope="col">Industry Median</th>
+                    <th scope="col">Grade</th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">P/E (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.pe}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_pe|or_na}}{{stock.peer_groups|peer_note:"pe"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.pe_grade|safe}}</td>
+                    <td>P/E (TTM)</td>
+                    <td>{{stock.pe}}</td>
+                    <td>{{stock.avg_pe|or_na}}{{stock.peer_groups|peer_note:"pe"}}</td>
+                    <td>{{grades.pe_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">P/E (Fwd)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.fwdpe}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_fwdpe|or_na}}{{stock.peer_groups|peer_note:"fwdpe"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.fwdpe_grade|safe}}</td>
+                    <td>P/E (Fwd)</td>
+                    <td>{{stock.fwdpe}}</td>
+                    <td>{{stock.avg_fwdpe|or_na}}{{stock.peer_groups|peer_note:"fwdpe"}}</td>
+                    <td>{{grades.fwdpe_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)"><span title="P/E divided by the expected yearly EPS growth over the next 5 years. Around 1 or below can mean the price is reasonable for the growth expected; lower is better." style="cursor: help;">PEG (Fwd)</span></td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.peg|or_na}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_peg|or_na}}{{stock.peer_groups|peer_note:"peg"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.peg_grade|safe}}</td>
+                    <td><span title="P/E divided by the expected yearly EPS growth over the next 5 years. Around 1 or below can mean the price is reasonable for the growth expected; lower is better." style="cursor: help;">PEG (Fwd)</span></td>
+                    <td>{{stock.peg|or_na}}</td>
+                    <td>{{stock.avg_peg|or_na}}{{stock.peer_groups|peer_note:"peg"}}</td>
+                    <td>{{grades.peg_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">EPS (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.eps}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_eps|or_na}}{{stock.peer_groups|peer_note:"eps"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.eps_grade|safe}}</td>
+                    <td>EPS (TTM)</td>
+                    <td>{{stock.eps}}</td>
+                    <td>{{stock.avg_eps|or_na}}{{stock.peer_groups|peer_note:"eps"}}</td>
+                    <td>{{grades.eps_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">P/S (TTM)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.ps}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_ps|or_na}}{{stock.peer_groups|peer_note:"ps"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.ps_grade|safe}}</td>
+                    <td>P/S (TTM)</td>
+                    <td>{{stock.ps}}</td>
+                    <td>{{stock.avg_ps|or_na}}{{stock.peer_groups|peer_note:"ps"}}</td>
+                    <td>{{grades.ps_grade|safe}}</td>
                 </tr>
                 <tr>
-                    <td style="color: rgb(179, 197, 210)">P/B (MRQ)</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.pb}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{stock.avg_pb|or_na}}{{stock.peer_groups|peer_note:"pb"}}</td>
-                    <td style="color: rgb(179, 197, 210)">{{grades.pb_grade|safe}}</td>
+                    <td>P/B (MRQ)</td>
+                    <td>{{stock.pb}}</td>
+                    <td>{{stock.avg_pb|or_na}}{{stock.peer_groups|peer_note:"pb"}}</td>
+                    <td>{{grades.pb_grade|safe}}</td>
                 </tr>
             </tbody>
+            {% if valuation_more %}
+            {% include "partials/more_rows.html" with rows=valuation_more more_id="valuation-more" %}
+            {% endif %}
         </table>
         <div class="row pt-3">
-            <div class="col-12 pl-5 pr-5 text-center justify-content-center">
-                <h6 class="bolded text-center align-content-center" style="color:#7c9cec; background-color: #1f2d35; border-radius: 35px;"><br><br>Stock Rating:&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp{{grades.overall_grade}}{% if stock.overall_grade_num %}<br><span style="color: rgb(179, 197, 210); font-weight: normal;">Better than {{stock.overall_grade_num|floatformat:0}}% of rated stocks</span>{% endif %}<br><br><span class="bolded" style="color:#d9534f">Disclaimer:</span><span style="color: white;">&nbspNot financial advice<br><br><br><br></span></h6>
-                
+            <div class="col-12 pl-4 pr-4 text-center justify-content-center">
+                <div class="rating-box">
+                    <div class="rating-main">Stock Rating&nbsp;&nbsp;{{grades.overall_grade}}</div>
+                    {% if stock.overall_rank %}
+                    <div class="rating-rank"><strong>#{{stock.overall_rank}}</strong> of {{stock.rated_count}} rated stocks</div>
+                    {% if stock.industry_rank %}<div class="rating-rank"><strong>#{{stock.industry_rank}}</strong> of {{stock.industry_count}} in {{stock.industry}}</div>{% endif %}
+                    {% endif %}
+                    <div class="rating-parts">
+                        <span>Performance {{grades.performance_grade}}</span>
+                        <span>Valuation {{grades.valuation_grade}}</span>
+                        <span>AI {{grades.gpt_grade}}</span>
+                    </div>
+                    <div class="rating-disclaimer"><span class="bolded" style="color:#d9534f">Disclaimer:</span> Not financial advice</div>
+                </div>
             </div>
         </div>
     </div>
 
 </div>
 
-{% include "partials/ai_and_news.html" %}
+{% include "partials/ai_take.html" %}
+{% include "partials/financials.html" %}
+{% include "partials/comparables.html" %}
+{% include "partials/analysts.html" %}
+{% include "partials/ownership.html" %}
+{% include "partials/news.html" %}
+{% include "partials/shares_squeeze.html" %}
 
 <script>
 // Keep the price current: refresh it when the page opens and every minute while it's open.

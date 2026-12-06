@@ -75,3 +75,44 @@
         watch();
     }
 })();
+
+// List filters (Top/Low Rated, short squeeze): changing a filter reloads the list.
+// Empty choices are left out of the address so it stays short and shareable.
+(function () {
+    document.addEventListener("change", function (event) {
+        var form = event.target.form;
+        if (!form || !form.hasAttribute("data-auto-submit")) {
+            return;
+        }
+        Array.prototype.forEach.call(form.elements, function (field) {
+            if (field.name && !field.value) {
+                field.disabled = true;
+            }
+        });
+        form.submit();
+    });
+    // Back to a filtered list from the browser's memory: re-enable the fields.
+    window.addEventListener("pageshow", function () {
+        Array.prototype.forEach.call(document.querySelectorAll("form[data-auto-submit] [disabled]"), function (field) {
+            field.disabled = false;
+        });
+    });
+})();
+
+// "Show more" under the Performance and Valuation tables on a stock's page.
+(function () {
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest && event.target.closest(".more-toggle");
+        if (!button) {
+            return;
+        }
+        var rows = document.getElementById(button.getAttribute("aria-controls"));
+        if (!rows) {
+            return;
+        }
+        var open = button.getAttribute("aria-expanded") !== "true";
+        rows.hidden = !open;
+        button.setAttribute("aria-expanded", open ? "true" : "false");
+        button.querySelector(".more-label").textContent = open ? "Show less" : "Show more";
+    });
+})();

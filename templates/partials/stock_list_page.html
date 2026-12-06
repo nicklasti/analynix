@@ -1,0 +1,64 @@
+{% load static analynix %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+    {% include "partials/ad.html" %}
+
+<div class="container-fluid align-items-center justify-content-center">
+    <section class="section">
+        <div class="row mt-3">
+            <div class="col-md-12">
+                <h1 class="list-title">{{list_title}}</h1>
+                {% include "partials/list_filters.html" %}
+                {% include "partials/pagination.html" %}
+                <div class="table-scroll">
+                <table class="table table-hover stock-list">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Stock</th>
+                            <th scope="col" class="phone-hide">Company</th>
+                            <th scope="col" class="phone-hide">Industry</th>
+                            <th scope="col">Rating</th>
+                            <th scope="col" title="Revenue, growth, earnings and margins compared with similar companies">Perf.</th>
+                            <th scope="col" title="P/E, PEG, P/S and P/B compared with similar companies (cheaper is better)">Value</th>
+                            <th scope="col" title="The AI analyst's grade">AI</th>
+                            <th scope="col" class="phone-hide">Mkt Cap</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stock in stocks %}
+                        <tr>
+                            <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                            <td><a class="stock-link" href="./overview?text={{stock.name}}">{% logo stock.name 20 %}<span>{{stock.name}}</span></a><span class="phone-only company-under">{{stock.company_name}}</span></td>
+                            <td class="phone-hide">{{stock.company_name}}</td>
+                            <td class="phone-hide">{{stock.industry}}</td>
+                            <td>{{stock.grade_buttons.overall_grade}}</td>
+                            <td>{{stock.grade_buttons.performance_grade}}</td>
+                            <td>{{stock.grade_buttons.valuation_grade}}</td>
+                            <td>{{stock.grade_buttons.ai_grade}}</td>
+                            <td class="phone-hide">{{stock.mkt_cap_short}}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="list-empty">No stocks match these filters. <a href="{{request.path}}">Clear filters</a></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% include "partials/pagination.html" %}
+            </div>
+        </div>
+    </section>
+</div>
+
+{% include "pwa/install_prompt.html" %}
+    {% include "partials/ad.html" %}
+</body>
+</html>

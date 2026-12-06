@@ -1,0 +1,60 @@
+{% load analynix %}
+<section class="info-card" aria-labelledby="fin-title">
+    <div class="info-card-head">
+        <h2 id="fin-title" class="info-card-title">Financials</h2>
+        {% if statements %}<span class="info-card-meta">Fiscal years</span>{% endif %}
+    </div>
+    {% if statements %}
+    {% if commentary.summary %}
+    <div class="ai-bottom-line">
+        <h3>In short</h3>
+        <p>{{commentary.summary}}</p>
+    </div>
+    {% endif %}
+    {% for table in statements %}
+    <h3 class="ai-subtitle">{{table.title}}{% if table.key == "balance" %} <span class="fin-sub">latest vs a year before</span>{% endif %}</h3>
+    <div class="table-scroll">
+        <table class="fin-table">
+            <thead>
+                <tr><th scope="col"></th>{% for period in table.periods %}<th scope="col">{{period}}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for row in table.rows %}
+                <tr{% if row.derived %} class="fin-derived"{% endif %}>
+                    <th scope="row">{{row.label}}</th>
+                    {% for cell in row.cells %}<td{% if row.derived %}{% with negative=row.negative|index:forloop.counter0 %}{% if negative %} class="fin-neg"{% endif %}{% endwith %}{% endif %}>{{cell}}</td>{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if table.notes %}
+    <ul class="fin-notes">{% for note in table.notes %}<li>{{note}}</li>{% endfor %}</ul>
+    {% endif %}
+    {% endfor %}
+    {% else %}
+    <p class="info-card-meta">Financial statements for this stock will appear after the next data update.</p>
+    {% endif %}
+
+    <h3 class="ai-subtitle">Latest SEC report</h3>
+    {% if filing.url %}
+    <p class="ai-text"><a href="{{filing.url}}" target="_blank" rel="noopener noreferrer">{{filing.form}}</a> filed {{filing.date|news_date}}{% if filing.period %}, for the period ending {{filing.period|news_date}}{% endif %}.
+        <a href="{{filing.index_url}}" target="_blank" rel="noopener noreferrer" class="fin-link-quiet">All files</a></p>
+    {% if commentary.filing %}
+    <div class="ai-bottom-line">
+        <h3>What management says</h3>
+        <ul class="fin-notes">{% for note in commentary.filing %}<li>{{note}}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="info-card-meta">{% if report.updated %}No annual or quarterly report from this company on the SEC's EDGAR system (companies outside the US often file elsewhere).{% else %}The latest SEC report will be linked here after the next data update.{% endif %}</p>
+    {% endif %}
+    <div class="sec-buttons">
+        <a target="_blank" rel="noopener noreferrer" class="btn btn-custom btn-sm" href="{{edgar_link_10k}}">All 10-Ks</a>
+        <a target="_blank" rel="noopener noreferrer" class="btn btn-custom btn-sm" href="{{edgar_link_10q}}">All 10-Qs</a>
+        <a target="_blank" rel="noopener noreferrer" class="btn btn-custom btn-sm" href="{{edgar_link_8k}}">All 8-Ks</a>
+    </div>
+    {% if commentary.updated %}
+    <p class="info-card-disclaimer">Statements from Yahoo Finance. Takeaways written by AI from the statements and the report ({{commentary.updated}}); it can be wrong. Not financial advice.</p>
+    {% endif %}
+</section>

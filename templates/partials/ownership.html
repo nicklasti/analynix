@@ -1,0 +1,58 @@
+{% load analynix %}
+<section class="info-card" aria-labelledby="owners-title">
+    <div class="info-card-head">
+        <h2 id="owners-title" class="info-card-title">Insiders &amp; Funds</h2>
+    </div>
+
+    <h3 class="ai-subtitle">Insider trades</h3>
+    {% if insiders %}
+    <div class="table-scroll scroll-box">
+        <table class="data-table">
+            <thead>
+                <tr><th scope="col">Date</th><th scope="col">Insider</th><th scope="col">Trade</th><th scope="col">Shares</th><th scope="col">Price</th><th scope="col">Value</th><th scope="col">Owns after</th><th scope="col">Filing</th></tr>
+            </thead>
+            <tbody>
+                {% for trade in insiders %}
+                <tr>
+                    <td class="nowrap">{{trade.date|news_date}}</td>
+                    <td><span class="insider-name">{{trade.insider}}</span><span class="insider-role">{{trade.role}}</span></td>
+                    <td class="nowrap {% if 'Buy' in trade.type or 'Purchase' in trade.type %}fin-pos{% elif 'Sale' in trade.type %}fin-neg{% endif %}">{{trade.type}}</td>
+                    <td>{{trade.shares|count_short}}</td>
+                    <td>{% if trade.price %}${{trade.price|floatformat:2}}{% else %}–{% endif %}</td>
+                    <td>{{trade.value|money}}</td>
+                    <td>{{trade.owned|count_short}}</td>
+                    <td>{% if trade.link %}<a href="{{trade.link}}" target="_blank" rel="noopener noreferrer">SEC</a>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="info-card-meta">From SEC Form 4 filings, via finviz. "Proposed Sale" is a planned sale filed in advance (Form 144).</p>
+    {% else %}
+    <p class="info-card-meta">{% if report.updated %}No recent insider trades reported.{% else %}Insider trades will appear after the next data update.{% endif %}</p>
+    {% endif %}
+
+    {% if holders.breakdown %}
+    <div class="stat-grid">
+        {% if holders.breakdown.institutions is not None %}<div class="stat"><span class="stat-label">Held by institutions</span><span class="stat-value">{{holders.breakdown.institutions|pct:1}}</span></div>{% endif %}
+        {% if holders.breakdown.insiders is not None %}<div class="stat"><span class="stat-label">Held by insiders</span><span class="stat-value">{{holders.breakdown.insiders|pct:2}}</span></div>{% endif %}
+        {% if holders.breakdown.institution_count %}<div class="stat"><span class="stat-label">Institutions holding</span><span class="stat-value">{{holders.breakdown.institution_count|floatformat:0}}</span></div>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if holders.institutions %}
+    <h3 class="ai-subtitle">Largest institutional holders</h3>
+    {% include "partials/holders_table.html" with rows=holders.institutions %}
+    {% endif %}
+    {% if holders.funds %}
+    <h3 class="ai-subtitle">Largest fund holders</h3>
+    {% include "partials/holders_table.html" with rows=holders.funds %}
+    {% endif %}
+    {% if holders.institutions or holders.funds %}
+    <p class="info-card-meta">From the latest quarterly filings (13F and fund reports), via Yahoo Finance. "Change" is how much each one added to or cut its position since the quarter before.</p>
+    {% elif report.updated %}
+    <p class="info-card-meta">No fund holdings reported for this stock.</p>
+    {% else %}
+    <p class="info-card-meta">Fund holdings will appear after the next data update.</p>
+    {% endif %}
+</section>

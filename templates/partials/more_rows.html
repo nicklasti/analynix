@@ -1,0 +1,20 @@
+{# Extra statistics under a metrics table, hidden until "Show more" is tapped (see app.js). #}
+<tbody class="more-toggle-row">
+    <tr>
+        <td colspan="4">
+            <button type="button" class="more-toggle" aria-expanded="false" aria-controls="{{more_id}}">
+                <span class="more-arrow" aria-hidden="true">&#9662;</span> <span class="more-label">Show more</span>
+            </button>
+        </td>
+    </tr>
+</tbody>
+<tbody id="{{more_id}}" class="more-rows" hidden>
+    {% for row in rows %}
+    <tr>
+        <td>{% if row.help %}<span title="{{row.help}}" class="has-help">{{row.label}}</span>{% else %}{{row.label}}{% endif %}</td>
+        <td>{{row.value}}</td>
+        <td>{% if row.median %}{{row.median}}{% if row.level == "sector" %} <span class="peer-level" title="Fewer than 10 stocks in this industry report this number, so the median is for the whole sector.">(sector)</span>{% endif %}{% endif %}</td>
+        <td></td>
+    </tr>
+    {% endfor %}
+</tbody>

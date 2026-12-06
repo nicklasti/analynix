@@ -3,6 +3,7 @@ import json
 from django.test import TestCase, override_settings
 
 from myapp.models import StockInfo
+from myapp.pipeline.grading_job import rebuild_summary
 
 PLAIN_STATIC = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -25,6 +26,8 @@ class ViewTests(TestCase):
                 pe_grade="B",
                 ps_grade="C",
                 pb_grade="A",
+                performance_grade="B",
+                valuation_grade="A",
                 prices=[10.0, 11.5, 12.25],
                 dates=["2026-11-06", "2026-11-09", "2026-11-10"],
                 **fields,
@@ -38,6 +41,8 @@ class ViewTests(TestCase):
         # Old rows stored prices as a JSON string and may have no AI analysis.
         stock("OLD", "C+", 60.0, gpt_analysis={})
         StockInfo.objects.filter(name="OLD").update(prices=json.dumps([1.0, 2.0, 3.0]))
+        # The lists read the list table, which grading normally rebuilds.
+        rebuild_summary(list(StockInfo.objects.all()))
 
     def test_index_suggests_the_top_stock(self):
         response = self.client.get("/")
@@ -171,11 +176,13 @@ class ViewTests(TestCase):
         self.assertEqual([s.name for s in response.context["worst_stock_list"]], ["BAD", "POOR"])
 
     def test_list_columns_line_up(self):
-        # Headers are P/E, P/B, P/S; the old template filled them with P/E, P/S, P/B.
+        # Headers are Rating, Perf., Value, AI.
         content = self.client.get("/beststocks").content.decode()
         row = content[content.index("GOOD Inc") :]
+        row = row[: row.index("</tr>")]
+        self.assertLess(row.index(">A+</button>"), row.index(">B</button>"))
         self.assertLess(row.index(">B</button>"), row.index(">A</button>"))
-        self.assertLess(row.index(">A</button>"), row.index(">C</button>"))
+        self.assertLess(row.index(">A</button>"), row.index(">N/A</button>"))
 
     def test_ads_txt(self):
         response = self.client.get("/ads.txt")

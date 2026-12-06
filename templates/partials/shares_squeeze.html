@@ -1,0 +1,35 @@
+{% load analynix %}
+<section class="info-card" aria-labelledby="shares-title">
+    <div class="info-card-head">
+        <h2 id="shares-title" class="info-card-title">Shares &amp; Short Squeeze</h2>
+    </div>
+    <div class="squeeze-box{% if squeeze.verdict %} squeeze-{{squeeze.verdict.0|lower}}{% endif %}">
+        <h3>Short squeeze potential: {% if squeeze.verdict %}<strong>{{squeeze.verdict.0}}</strong>{% else %}N/A{% endif %}</h3>
+        {% if squeeze.verdict %}<p>{{squeeze.verdict.1}}</p>{% endif %}
+        <div class="stat-grid">
+            <div class="stat"><span class="stat-label" title="Shares sold short as a share of the shares available to trade">Short float</span><span class="stat-value">{{stock.short_float|or_na}}</span></div>
+            <div class="stat"><span class="stat-label" title="Shares sold short divided by shares traded on an average day">Days to cover</span><span class="stat-value">{{stock.dtc|floatformat:2|default:"N/A"}}</span></div>
+            <div class="stat"><span class="stat-label">Shares sold short</span><span class="stat-value">{{squeeze.short_interest|default:"N/A"}}</span></div>
+            <div class="stat"><span class="stat-label">Float</span><span class="stat-value">{{stock.shares_float|or_na}}</span></div>
+            {% if squeeze.rank %}<div class="stat"><span class="stat-label">Days-to-cover rank</span><span class="stat-value"><a href="./shortsqueeze">#{{squeeze.rank}}</a> <small>of {{squeeze.total}}</small></span></div>{% endif %}
+        </div>
+    </div>
+    <h3 class="ai-subtitle">Shares</h3>
+    <div class="table-scroll">
+        <table class="data-table shares-table">
+            <tbody>
+                <tr><th scope="row" title="How much the stock tends to move compared with the whole market (1 = the same)">Beta</th><td>{{stock.beta|or_na}}</td><td></td></tr>
+                {% for row in shares_rows %}
+                <tr>
+                    <th scope="row">{% if row.help %}<span class="has-help" title="{{row.help}}">{{row.label}}</span>{% else %}{{row.label}}{% endif %}</th>
+                    <td>{{row.value}}</td>
+                    <td class="shares-median">{% if row.median and row.median != "N/A" %}{{row.level|default:"industry"}} median {{row.median}}{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><th scope="row">Average volume</th><td>{{stock.avg_volume|or_na}}</td><td></td></tr>
+                <tr><th scope="row">Float</th><td>{{stock.shares_float|or_na}}</td><td></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>

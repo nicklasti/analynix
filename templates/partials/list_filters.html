@@ -1,0 +1,39 @@
+{% load analynix %}
+{# Filters above a stock list. Changing one reloads the list (see app.js); "Clear" removes them all. #}
+<details class="list-filters"{% if filters.count %} open{% endif %}>
+    <summary>Filters{% if filters.count %} <span class="filter-count">{{filters.count}}</span>{% endif %}</summary>
+    <form method="get" class="list-filters-form" data-auto-submit>
+        <label>Industry
+            <select name="industry">
+                <option value="">Any industry</option>
+                {% for industry in filters.industries %}<option value="{{industry}}"{% if filters.chosen.industry == industry %} selected{% endif %}>{{industry}}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Market cap
+            <select name="size">
+                <option value="">Any size</option>
+                {% for value, label in filters.sizes %}<option value="{{value}}"{% if filters.chosen.size == value %} selected{% endif %}>{{label}}</option>{% endfor %}
+            </select>
+        </label>
+        {% for param, label in filters.grade_params %}
+        <label>{{label}}
+            <select name="{{param}}">
+                <option value="">Any</option>
+                {% for grade in filters.grades %}{% with chosen=filters.chosen|get_item:param %}<option value="{{grade}}"{% if chosen == grade %} selected{% endif %}>{{grade}} or better</option>{% endwith %}{% endfor %}
+            </select>
+        </label>
+        {% endfor %}
+        {% if filters.short_minimums %}
+        <label>Short float
+            <select name="short">
+                <option value="">Any</option>
+                {% for minimum in filters.short_minimums %}<option value="{{minimum}}"{% if filters.chosen.short == minimum %} selected{% endif %}>{{minimum}}% or more</option>{% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        <div class="list-filters-actions">
+            <noscript><button type="submit" class="btn btn-custom btn-sm">Apply</button></noscript>
+            {% if filters.count %}<a href="{{request.path}}" class="list-filters-clear">Clear filters</a>{% endif %}
+        </div>
+    </form>
+</details>

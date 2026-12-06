@@ -43,37 +43,3 @@
     {% endif %}
     <p class="info-card-disclaimer">Written by AI from the numbers on this page, recent headlines and analyst ratings. It can be wrong. Not financial advice.</p>
 </section>
-
-<section class="info-card" aria-labelledby="news-title">
-    <div class="info-card-head">
-        <h2 id="news-title" class="info-card-title">{{stock.name}} News</h2>
-        {% if news %}<span class="info-card-meta">Past week &middot; {{news|length}} stor{{news|length|pluralize:"y,ies"}}</span>{% endif %}
-    </div>
-    {% if ai.news %}
-    <div class="ai-bottom-line">
-        <h3>This week in short</h3>
-        <p>{{ai.news}}</p>
-    </div>
-    {% endif %}
-    {% if news %}
-    <ul class="news-list">
-        {% for item in news %}
-        <li>
-            <a class="news-item" {% if item.Link %}href="{{item.Link}}" target="_blank" rel="noopener noreferrer"{% endif %}>
-                {% if item.Image %}
-                <img class="news-thumb" src="{{item.Image}}" alt="" loading="lazy" decoding="async" width="96" height="72" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'news-thumb news-thumb-empty',textContent:'{{item.Source|first|default:"N"|escapejs}}'}))">
-                {% else %}
-                <span class="news-thumb news-thumb-empty" aria-hidden="true">{{item.Source|first|default:"N"}}</span>
-                {% endif %}
-                <span class="news-body">
-                    <span class="news-title">{{item.Article}}</span>
-                    <span class="news-meta">{{item.Source}}{% if item.Date %} &middot; {{item.Date|news_date}}{% endif %}</span>
-                </span>
-            </a>
-        </li>
-        {% endfor %}
-    </ul>
-    {% else %}
-    <p class="info-card-meta">No headlines in the past week.</p>
-    {% endif %}
-</section>

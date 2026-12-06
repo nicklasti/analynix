@@ -1,0 +1,63 @@
+{% load static analynix %}
+<section class="info-card" aria-labelledby="comps-title">
+    <div class="info-card-head">
+        <h2 id="comps-title" class="info-card-title">Size &amp; Comparable Companies</h2>
+    </div>
+
+    <div class="stat-grid">
+        <div class="stat"><span class="stat-label">Market cap</span><span class="stat-value">{{stock.mkt_cap_short|dollars}}</span></div>
+        <div class="stat"><span class="stat-label">Book value</span><span class="stat-value">{{stock.book_value|dollars}}</span></div>
+        <div class="stat"><span class="stat-label" title="This company's market cap as a share of all the companies in its industry">Share of industry</span><span class="stat-value">{{stock.mkt_share|or_na}}</span></div>
+        <div class="stat"><span class="stat-label">Industry size</span><span class="stat-value">{{stock.ind_size|dollars}}</span></div>
+        <div class="stat"><span class="stat-label">Industry median cap</span><span class="stat-value">{{stock.avg_mkt_cap|dollars}}</span></div>
+        <div class="stat"><span class="stat-label">Rated in industry</span><span class="stat-value">{{stock.industry_count|default:"N/A"}}</span></div>
+    </div>
+    <p class="info-card-meta">{{stock.sector}} &middot; {{stock.industry}}</p>
+
+    {% if comparables.rows %}
+    <h3 class="ai-subtitle">Best rated in {{comparables.group}}</h3>
+    <div class="table-scroll">
+        <table class="table table-hover stock-list comps-table">
+            <thead>
+                <tr>
+                    <th scope="col">Stock</th>
+                    <th scope="col">Rating</th>
+                    <th scope="col">Perf.</th>
+                    <th scope="col">Value</th>
+                    <th scope="col">AI</th>
+                    <th scope="col">Mkt Cap</th>
+                    <th scope="col">1Y</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in comparables.rows %}
+                <tr{% if row.is_this %} class="comps-this"{% endif %}>
+                    <td>{% if row.is_this %}<span class="stock-link">{% logo row.name 20 %}<span>{{row.name}}</span></span><span class="company-under comps-name">This stock</span>{% else %}<a class="stock-link" href="./overview?text={{row.name}}">{% logo row.name 20 %}<span>{{row.name}}</span></a><span class="company-under comps-name">{{row.company_name}}</span>{% endif %}</td>
+                    <td>{{row.grade_buttons.overall_grade}}{% if row.industry_rank and comparables.scope == "industry" %}<span class="comps-rank">#{{row.industry_rank}}</span>{% endif %}</td>
+                    <td>{{row.grade_buttons.performance_grade}}</td>
+                    <td>{{row.grade_buttons.valuation_grade}}</td>
+                    <td>{{row.grade_buttons.ai_grade}}</td>
+                    <td>{{row.mkt_cap_short|dollars}}</td>
+                    <td class="{% if row.one_year is not None %}{% if row.one_year >= 0 %}fin-pos{% else %}fin-neg{% endif %}{% endif %}">{% if row.one_year is not None %}{{row.one_year|floatformat:1}}%{% else %}–{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if compare_chart|length > 1 %}
+    <h3 class="ai-subtitle">Price change compared</h3>
+    <div class="price-chart-card compare-card">
+        <div id="compare-legend" class="compare-legend"></div>
+        <div id="compare-chart" class="price-chart" role="img" aria-label="Price change of {{stock.name}} and comparable companies"></div>
+        <div id="compare-ranges" class="price-chart-ranges" role="group" aria-label="Comparison time range"></div>
+    </div>
+    <p class="info-card-meta">Each line is the % change in share price since the start of the range. Drag across the chart to read a day; tap a name to hide or show its line.</p>
+    {{ compare_chart|json_script:"compare-data" }}
+    {% if not chart %}<script src="{% static 'vendor/lightweight-charts-4.2.3.js' %}" defer></script>{% endif %}
+    <script src="{% static 'compare-chart.js' %}" defer></script>
+    {% endif %}
+    {% else %}
+    <p class="info-card-meta">No rated companies to compare with in this industry yet.</p>
+    {% endif %}
+</section>

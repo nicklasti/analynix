@@ -1,0 +1,20 @@
+{% load analynix %}
+<div class="table-scroll scroll-box">
+    <table class="data-table">
+        <thead>
+            <tr><th scope="col">Holder</th><th scope="col">% of shares</th><th scope="col">Shares</th><th scope="col">Value</th><th scope="col">Change</th><th scope="col">As of</th></tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{row.holder}}</td>
+                <td>{{row.pct_held|pct:2}}</td>
+                <td>{{row.shares|count_short}}</td>
+                <td>{{row.value|money}}</td>
+                <td class="{% if row.pct_change > 0 %}fin-pos{% elif row.pct_change < 0 %}fin-neg{% endif %}">{{row.pct_change|signed_pct}}</td>
+                <td class="nowrap">{{row.date|news_date}}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

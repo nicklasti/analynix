@@ -279,45 +279,78 @@ def filing_text(raw):
     return re.sub(r"\s+", " ", text).strip()
 
 
-MDA_START = re.compile(
-    r"(?i)(management'?s discussion and analysis of (?:financial condition|results)|operating and financial review and prospects)"
+# Where management's discussion starts and ends, by form: 10-K Item 7 (to Item 7A or 8),
+# 10-Q Item 2 (to Item 3 or 4), 20-F Item 5 (to Item 6). The table of contents matches
+# too (with the next item right after it), so the longest match is the real section.
+MDA_SECTIONS = (
+    (
+        r"item\s*7\s*[.:\-–—]?\s*management'?s\s+discussion\s+and\s+analysis",
+        r"item\s*7a\b|item\s*8\s*[.:\-–—]?\s*financial\s+statements",
+    ),
+    (
+        r"item\s*2\s*[.:\-–—]?\s*management'?s\s+discussion\s+and\s+analysis",
+        r"item\s*3\s*[.:\-–—]?\s*quantitative|item\s*4\s*[.:\-–—]?\s*controls",
+    ),
+    (
+        r"item\s*5\s*[.:\-–—]?\s*operating\s+and\s+financial\s+review",
+        r"item\s*6\s*[.:\-–—]?\s*directors",
+    ),
 )
-MDA_END = re.compile(
-    r"(?i)(item\s*7a\b|item\s*8\b|quantitative and qualitative disclosures? about market risk|item\s*6\s*\.?\s*directors|"
-    r"item\s*3\s*\.?\s*quantitative|item\s*4\s*\.?\s*controls and procedures)"
+# Some reports (big banks' 10-Qs) have no item headings; their discussion opens like this.
+MDA_OPENINGS = re.compile(
+    r"(?i)(?:the following|this) (?:is )?management'?s discussion and analysis|"
+    r"management'?s discussion and analysis of (?:the )?financial condition and results of operations "
+    r"(?:\(\S+\) )?(?:of|for) [A-Z]"
 )
 BOILERPLATE = re.compile(
     r"(?i)(forward-looking|should be read (?:together|in conjunction)|safe harbor|private securities litigation|"
-    r"see .{0,40}risk factors|this section .{0,60}(?:discusses|generally discusses)|table of contents)"
+    r"risk factors|table of contents|\bthis section\b|this item\b|form 10-[kq] \||^\W*\d+\W*$|"
+    r"refer to|incorporated (?:herein )?by reference|see (?:note|part|item))"
 )
+
+
+def mda_section(text):
+    """(start, end) of management's discussion in a filing's text, or None."""
+    best = None
+    for start_pattern, end_pattern in MDA_SECTIONS:
+        ends = [m.start() for m in re.finditer(f"(?i){end_pattern}", text)]
+        for match in re.finditer(f"(?i){start_pattern}", text):
+            end = next((e for e in ends if e > match.end()), len(text))
+            if best is None or end - match.end() > best[1] - best[0]:
+                best = (match.end(), end)
+    if best and best[1] - best[0] >= 3000:
+        return best
+    match = MDA_OPENINGS.search(text)
+    if match:
+        return match.start(), min(len(text), match.start() + 120_000)
+    return None
 
 
 def mda_excerpt(text, chars=EXCERPT_CHARS, liquidity_chars=LIQUIDITY_CHARS):
     """The start of management's discussion of results (skipping legal boilerplate),
     plus the start of its liquidity part. "" when the filing has no such section."""
-    best_start, best_length = None, 0
-    for match in MDA_START.finditer(text):
-        end = MDA_END.search(text, match.end() + 200)
-        length = (end.start() if end else len(text)) - match.end()
-        if length > best_length:
-            best_start, best_length = match.end(), length
-    if best_start is None or best_length < 2000:
+    span = mda_section(text)
+    if span is None:
         return ""
-    section = text[best_start : best_start + best_length]
-    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", section)
+    section = text[span[0] : span[1]]
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z(“\"])", section)
     kept, size = [], 0
     for sentence in sentences:
         if size >= chars:
             break
-        if len(sentence) < 25 or BOILERPLATE.search(sentence):
+        words = sentence.split()
+        if len(words) < 6 or BOILERPLATE.search(sentence):
             continue
         kept.append(sentence)
         size += len(sentence) + 1
     excerpt = " ".join(kept)[:chars]
-    liquidity = re.search(r"(?i)liquidity and capital resources", section[len(excerpt) // 2 :])
-    if liquidity:
-        start = len(excerpt) // 2 + liquidity.end()
-        excerpt += " [...] Liquidity and capital resources: " + section[start : start + liquidity_chars]
+    liquidity = list(re.finditer(r"(?i)liquidity and capital resources", section))
+    # The last mention that starts a passage of its own, not a cross-reference.
+    for match in liquidity:
+        following = section[match.end() : match.end() + liquidity_chars]
+        if len(following.split()) > 150 and not re.match(r"\W{0,3}(?:”|\")", following):
+            excerpt += " [...] Liquidity and capital resources: " + following.strip()
+            break
     return excerpt.strip()
 
 

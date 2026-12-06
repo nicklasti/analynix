@@ -1,5 +1,4 @@
-{% load static %}
-
+{% load static analynix %}
 <!DOCTYPE html>
 <html lang="en">
 
@@ -8,70 +7,6 @@
 </head>
 
 <body>
-    <style>
-        .pagination {
-  display: inline-block;
-  margin-top: 20px;
-  margin-bottom: 20px;
-}
-
-    .pagination a {
-    color: white;
-    float: left;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
-    border-radius: 0.2rem;
-    text-decoration: none;
-    transition: background-color .3s;
-    border: 1px solid #7c9cec;
-    background-color: #7c9cec;
-    margin: 0 4px;
-    }
-
-    .pagination a.active {
-    background-color: #4CAF50;
-    color: white;
-    border: 1px solid #4CAF50;
-    }
-
-    .pagination a:hover:not(.active) {
-    background-color: #0747e8;
-    border-color: #0747e8;
-    border-radius: 35px;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
-    border-radius: 0.2rem;
-    }
-
-    /* Style for pagination at top of table */
-    .table-pagination-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    }
-
-    .table-pagination-top .pagination {
-    margin-top: 0;
-    margin-bottom: 0;
-    }
-
-    /* Style for pagination at bottom of table */
-    .table-pagination-bottom {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin-top: 20px;
-    }
-
-    .current-page {
-    color:white;
-    border-radius: 35px;
-    padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
-    border-radius: 0.2rem;
-    }
-    </style>
     {% include "partials/nav.html" %}
 
     {% include "partials/ad.html" %}
@@ -80,9 +15,11 @@
     <section class="section">
         <div class="row mt-3">
             <div class="col-md-12">
-                <h6 class="bolded pl-2 pt-2 pb-2" style="color:#7c9cec;">Highest Days to Cover</h6>
+                <h1 class="list-title">Highest Days to Cover</h1>
+                <p class="list-intro">Days to cover = shares sold short &divide; shares traded on an average day. The higher it is, the longer short sellers would need to buy back, which can fuel a squeeze if the price jumps.</p>
+                {% include "partials/list_filters.html" %}
                 <div class="table-scroll">
-                <table class="table table-hover">
+                <table class="table table-hover stock-list">
                     <thead>
                         <tr>
                             <th scope="col">#</th>
@@ -99,7 +36,7 @@
                         {% for stock in stocks %}
                         <tr>
                             <td>{{ forloop.counter }}</td>
-                            <td><a href="./overview?text={{stock.name}}">{{stock.name}}</a><span class="phone-only company-under">{{stock.company_name}}</span></td>
+                            <td><a class="stock-link" href="./overview?text={{stock.name}}">{% logo stock.name 20 %}<span>{{stock.name}}</span></a><span class="phone-only company-under">{{stock.company_name}}</span></td>
                             <td class="phone-hide">{{stock.company_name}}</td>
                             <td class="phone-hide">{{stock.industry}}</td>
                             <td>{{stock.dtc|floatformat:2}}</td>
@@ -107,6 +44,8 @@
                             <td class="phone-hide">{{stock.mkt_cap_short}}</td>
                             <td>{{stock.grade_buttons.overall_grade}}</td>
                         </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="list-empty">No stocks match these filters. <a href="{{request.path}}">Clear filters</a></td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -116,9 +55,7 @@
     </section>
 </div>
 
-
 {% include "pwa/install_prompt.html" %}
-
     {% include "partials/ad.html" %}
 </body>
 </html>
