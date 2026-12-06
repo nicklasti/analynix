@@ -34,10 +34,12 @@ Mac `.venv` is a link to `.venv.nosync` and the database lives in `data.nosync/`
 | `manage.py update_ebitda` | finviz income statements: TTM EBITDA growth | ~3.5 hours |
 | `manage.py update_news` | finviz + Yahoo headlines (kept for a rolling week, with thumbnails), plus the company profile, analyst ratings and extra stats the AI reads | ~3 hours |
 | `manage.py ai_analysis` | OpenAI write-up (bottom line, 4-part SWOT, thesis) and grade, 8 requests at a time, then regrade (needs `OPENAI_API_KEY`) | ~1 hour, ~$10-15 |
-| `manage.py update_all` | fundamentals, prices, grades, news, AI, EBITDA, grades | |
+| `manage.py update_reports` | stock page extras: 4 years of financial statements and top fund holders (Yahoo), the latest 10-K/10-Q/20-F from SEC EDGAR, and AI takeaways on them (only redone when the statements or filing change). `--limit`, `--max-age-days`, `--no-ai` | ~3-4 hours; AI ~$10 the first time, then a few dollars a week |
+| `manage.py catch_up` | one-off jobs a release needs (backup the database first, then e.g. a first `update_reports`), each run once (marker in `/data`) | |
+| `manage.py update_all` | fundamentals, prices, grades, news, AI, reports, EBITDA, grades | |
 | `manage.py run_scheduler` | prices, headlines and missing AI write-ups on weeknights, `update_all` on Saturdays | runs forever |
 
-`update_prices`, `update_news` and `ai_analysis` accept tickers, e.g.
+`update_prices`, `update_news`, `ai_analysis` and `update_reports` accept tickers, e.g.
 `manage.py update_prices AAPL MSFT`. `update_fundamentals --min-market-cap "+Small (over $300mln)"`
 limits the universe to larger companies.
 

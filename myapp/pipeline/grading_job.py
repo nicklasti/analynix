@@ -164,7 +164,7 @@ def rebuild_summary(stocks):
             sector=stock.sector,
             industry=stock.industry,
             mkt_cap=stock.mkt_cap,
-            mkt_cap_short=stock.mkt_cap_short,
+            mkt_cap_short=stock.mkt_cap_short if stock.mkt_cap_short not in ("", "default") else "N/A",
             overall_grade=stock.overall_grade,
             overall_score=stock.overall_grade_num,
             overall_rank=stock.overall_rank,

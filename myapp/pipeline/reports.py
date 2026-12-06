@@ -305,7 +305,9 @@ MDA_OPENINGS = re.compile(
 BOILERPLATE = re.compile(
     r"(?i)(forward-looking|should be read (?:together|in conjunction)|safe harbor|private securities litigation|"
     r"risk factors|table of contents|\bthis section\b|this item\b|form 10-[kq] \||^\W*\d+\W*$|"
-    r"refer to|incorporated (?:herein )?by reference|see (?:note|part|item))"
+    r"refer to|incorporated (?:herein )?by reference|see (?:note|part|item)|actual (?:future )?results|"
+    r"these statements|you should read|independently verif|due to rounding|all references to|"
+    r"statements that .we believe|third-party providers)"
 )
 
 
@@ -324,6 +326,14 @@ def mda_section(text):
     if match:
         return match.start(), min(len(text), match.start() + 120_000)
     return None
+
+
+def _reads_as_prose(text):
+    """False for table-of-contents lines (many page numbers) and cross-references."""
+    if re.match(r"\W{0,3}(?:”|\"|—)", text) or re.search(r"\bItem \d|TABLE OF CONTENTS", text):
+        return False
+    digits = sum(ch.isdigit() for ch in text)
+    return digits <= 0.15 * max(len(text), 1)
 
 
 def mda_excerpt(text, chars=EXCERPT_CHARS, liquidity_chars=LIQUIDITY_CHARS):
@@ -345,10 +355,11 @@ def mda_excerpt(text, chars=EXCERPT_CHARS, liquidity_chars=LIQUIDITY_CHARS):
         size += len(sentence) + 1
     excerpt = " ".join(kept)[:chars]
     liquidity = list(re.finditer(r"(?i)liquidity and capital resources", section))
-    # The last mention that starts a passage of its own, not a cross-reference.
+    # The first mention that starts a passage of its own, not a cross-reference or the
+    # table of contents.
     for match in liquidity:
         following = section[match.end() : match.end() + liquidity_chars]
-        if len(following.split()) > 150 and not re.match(r"\W{0,3}(?:”|\")", following):
+        if len(following.split()) > 150 and _reads_as_prose(following[:300]):
             excerpt += " [...] Liquidity and capital resources: " + following.strip()
             break
     return excerpt.strip()
