@@ -1,0 +1,86 @@
+"""One-off work a release needs, run once in the background when the server starts.
+
+Each release that needs data the weekly update hasn't fetched yet adds a CATCH_UP
+entry. Its steps run in order, the first time a server starts with it; a marker
+file next to the database records that they're done, so later restarts skip them.
+(A restart part-way through runs them again; each step skips what it already did.)
+"""
+
+import logging
+import shutil
+import sqlite3
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import call_command
+from django.core.management.base import BaseCommand
+
+log = logging.getLogger(__name__)
+
+# name -> (steps run one after another, steps run alongside them)
+CATCH_UP = {
+    # Dec 2026: group grades and ranks, the list table, extra statistics, insider
+    # trades, financial statements, holders and SEC reports for every stock.
+    "reports-2026-12": (
+        ["backup", "grade_stocks", "update_reports", "grade_stocks"],
+        ["update_news"],
+    ),
+}
+
+
+def data_folder():
+    return Path(settings.DATABASES["default"]["NAME"]).parent
+
+
+def backup_database():
+    """A copy of the database in backups/ next to it (only the latest one is kept),
+    taken without stopping the site. Skipped when the disk is short on space."""
+    database = Path(settings.DATABASES["default"]["NAME"])
+    folder = data_folder() / "backups"
+    folder.mkdir(exist_ok=True)
+    if shutil.disk_usage(folder).free < database.stat().st_size * 2.5:
+        log.warning("Not enough free disk space for a database backup; skipping it")
+        return None
+    target = folder / f"db-{datetime.now(UTC):%Y%m%d-%H%M}.sqlite3"
+    source = sqlite3.connect(database)
+    copy = sqlite3.connect(target)
+    with copy:
+        source.backup(copy, pages=2000, sleep=0.05)
+    copy.close()
+    source.close()
+    for old in folder.glob("db-*.sqlite3"):
+        if old != target:
+            old.unlink()
+    return target
+
+
+class Command(BaseCommand):
+    help = "Run the one-off data work new releases need (see CATCH_UP), once."
+
+    def handle(self, *args, **options):
+        for name, (steps, alongside) in CATCH_UP.items():
+            marker = data_folder() / f"catch_up_{name}.done"
+            if marker.exists():
+                continue
+            self.stdout.write(f"Catch-up {name}: starting")
+            side = [threading.Thread(target=self.run_step, args=(step,), daemon=True) for step in alongside]
+            for thread in side:
+                thread.start()
+            for step in steps:
+                self.run_step(step)
+            for thread in side:
+                thread.join()
+            marker.write_text(datetime.now(UTC).isoformat())
+            self.stdout.write(self.style.SUCCESS(f"Catch-up {name}: done"))
+
+    def run_step(self, step):
+        self.stdout.write(f"--- catch-up: {step}")
+        try:
+            if step == "backup":
+                self.stdout.write(f"Database backed up to {backup_database()}")
+            else:
+                call_command(step)
+        except Exception:
+            log.exception("Catch-up step %s failed", step)

@@ -54,7 +54,7 @@ def needs_full_update(max_age_days):
 class Command(BaseCommand):
     help = (
         "Refresh everything in order: fundamentals, prices, grades, news, AI analysis "
-        "(if OPENAI_API_KEY is set), EBITDA growth, regrading after each slow step."
+        "(if OPENAI_API_KEY is set), company reports, EBITDA growth, regrading after each slow step."
     )
 
     def add_arguments(self, parser):
@@ -62,6 +62,7 @@ class Command(BaseCommand):
         parser.add_argument("--skip-ebitda", action="store_true")
         parser.add_argument("--skip-news", action="store_true")
         parser.add_argument("--skip-ai", action="store_true")
+        parser.add_argument("--skip-reports", action="store_true")
         parser.add_argument("--min-market-cap", help='Passed to update_fundamentals, e.g. "+Small (over $300mln)".')
         parser.add_argument(
             "--if-older-than",
@@ -94,6 +95,9 @@ class Command(BaseCommand):
             # Redo write-ups from last Saturday too (a 7-day limit would skip them until the
             # week after). Regrades itself, so the AI grades count.
             steps.append(("ai_analysis", {"max_age_days": 6}))
+        # Statements, holders and SEC reports (and their AI takeaways, where they changed).
+        if not options["skip_reports"]:
+            steps.append(("update_reports", {}))
         # EBITDA last: it takes hours, and last week's numbers are fine in the meantime.
         if not options["skip_ebitda"]:
             steps += [("update_ebitda", {}), ("grade_stocks", {})]

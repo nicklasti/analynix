@@ -130,6 +130,15 @@ class StockInfo(models.Model):
     key_facts = models.JSONField(default=dict, blank=True)
     gpt_analysis = models.JSONField(default=dict)
 
+    # Group grades and ranks (see grading.py). Added in December 2026, after the big
+    # fields above, so they're stored at the end of each row.
+    performance_grade = models.TextField(default="N/A")
+    valuation_grade = models.TextField(default="N/A")
+    overall_rank = models.IntegerField(null=True, blank=True)  # 1 = best of all rated stocks
+    rated_count = models.IntegerField(default=0)
+    industry_rank = models.IntegerField(null=True, blank=True)  # 1 = best in its industry
+    industry_count = models.IntegerField(default=0)
+
     class Meta:
         indexes = [
             models.Index(fields=["overall_grade", "overall_grade_num"]),
@@ -158,4 +167,80 @@ class StockInfo(models.Model):
         grades = {m.grade_field: grade_button(getattr(self, m.grade_field)) for m in METRICS}
         grades["overall_grade"] = grade_button(self.overall_grade)
         grades["gpt_grade"] = grade_button(self.ai_grade)
+        grades["performance_grade"] = grade_button(self.performance_grade)
+        grades["valuation_grade"] = grade_button(self.valuation_grade)
         return grades
+
+
+class StockSummary(models.Model):
+    """A small copy of each stock's list columns, rebuilt after every grading.
+
+    The Top/Low Rated and short-squeeze lists (with their filters) and the
+    comparable companies on a stock's page read this table. Reading the same
+    columns from StockInfo is slow: its rows hold whole price histories.
+    """
+
+    name = models.TextField(primary_key=True)
+    company_name = models.TextField(default="")
+    sector = models.TextField(default="")
+    industry = models.TextField(default="")
+    mkt_cap = models.FloatField(null=True, blank=True)
+    mkt_cap_short = models.TextField(default="N/A")
+    overall_grade = models.TextField(default="N/A")
+    overall_score = models.FloatField(default=0)
+    overall_rank = models.IntegerField(null=True, blank=True)
+    industry_rank = models.IntegerField(null=True, blank=True)
+    industry_count = models.IntegerField(default=0)
+    performance_grade = models.TextField(default="N/A")
+    valuation_grade = models.TextField(default="N/A")
+    ai_grade = models.TextField(default="N/A")
+    dtc = models.FloatField(null=True, blank=True)
+    short_float = models.TextField(default="N/A")
+    short_float_float = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["-overall_score", "name"], name="summary_score_idx"),
+            models.Index(fields=["industry", "-overall_score"], name="summary_industry_idx"),
+            models.Index(fields=["-dtc", "name"], name="summary_dtc_idx"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class GroupStats(models.Model):
+    """Medians of the extra statistics (ROE, margins, ...) for one industry or sector.
+
+    key is "industry:<name>" or "sector:<name>". Rebuilt after every grading.
+    """
+
+    key = models.TextField(primary_key=True)
+    medians = models.JSONField(default=dict)  # statistic -> median (a number)
+    counts = models.JSONField(default=dict)  # statistic -> how many stocks have it
+
+    def __str__(self):
+        return self.key
+
+
+class CompanyReport(models.Model):
+    """The longer reading for one stock's page, fetched weekly (pipeline/reports.py):
+    financial statements, the latest SEC filing's discussion, insider trades,
+    the largest funds holding it, and the AI's notes on the financials."""
+
+    name = models.TextField(primary_key=True)  # ticker
+    # {"years": ["2025", ...], "income": [{"label", "values": [...]}, ...], "balance": ..., "cash": ...}
+    financials = models.JSONField(default=dict, blank=True)
+    financials_updated = models.DateField(null=True, blank=True)
+    # {"institutions": [...], "funds": [...], "breakdown": {...}}
+    holders = models.JSONField(default=dict, blank=True)
+    insiders = models.JSONField(default=list, blank=True)  # recent insider trades, newest first
+    # {"form", "date", "url", "accession", "excerpt"}: the latest annual or quarterly report
+    filing = models.JSONField(default=dict, blank=True)
+    # The AI's notes on the statements and the filing, and what they were written from.
+    commentary = models.JSONField(default=dict, blank=True)
+    commentary_inputs = models.TextField(default="", blank=True)
+    updated = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return self.name

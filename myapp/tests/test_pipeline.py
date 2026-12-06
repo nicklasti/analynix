@@ -438,7 +438,7 @@ class UpdateAllTests(SimpleTestCase):
             started = marker.with_name("started.txt")
             started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\ndone 1\ndone 2\n")
             steps = self.run_update_all(marker, if_older_than=6)
-            self.assertEqual(steps, ["update_news", "ai_analysis", "update_ebitda", "grade_stocks"])
+            self.assertEqual(steps, ["update_news", "ai_analysis", "update_reports", "update_ebitda", "grade_stocks"])
             self.assertIn("done 6", started.read_text())
             # The weekly run (no --if-older-than) always starts from the top.
             started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\n")
@@ -464,6 +464,15 @@ class UpdateAllTests(SimpleTestCase):
             steps = self.run_update_all(marker, if_older_than=6)  # no marker yet: e.g. cut short by a restart
             self.assertEqual(
                 steps,
-                ["update_fundamentals", "update_prices", "grade_stocks", "update_news", "ai_analysis", "update_ebitda", "grade_stocks"],
+                [
+                "update_fundamentals",
+                "update_prices",
+                "grade_stocks",
+                "update_news",
+                "ai_analysis",
+                "update_reports",
+                "update_ebitda",
+                "grade_stocks",
+            ],
             )
             self.assertTrue(marker.exists())

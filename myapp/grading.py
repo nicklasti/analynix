@@ -34,6 +34,16 @@ other stock, which gives the overall score (0-100: the share of all stocks it
 beats) and, through the same cutoffs, the overall letter grade. A stock needs at
 least MIN_METRICS graded metrics to get an overall grade.
 
+Performance and valuation grades
+--------------------------------
+The same as the overall grade, but averaging only the metrics in that group of
+CATEGORIES (at least MIN_CATEGORY_METRICS of them) and without the AI grade.
+
+Ranks
+-----
+Each rated stock's place by overall score: among all rated stocks, and among the
+rated stocks in its industry (1 = best).
+
 This module has no Django imports, so it can be tested on its own.
 """
 
@@ -103,6 +113,13 @@ METRICS = (
     Metric("pb", "pb_grade", "P/B (MRQ)", False),
 )
 
+# The two groups the stock page shows the metrics in, each with its own grade.
+CATEGORIES = {
+    "performance": ("revenue", "rev_growth", "ebitda_growth", "eps_growth_fwd", "profit", "profit_margin"),
+    "valuation": ("pe", "fwdpe", "peg", "eps", "ps", "pb"),
+}
+MIN_CATEGORY_METRICS = 2
+
 # How much each metric counts toward the overall grade.
 WEIGHTS = {metric.key: 1.0 for metric in METRICS}
 
@@ -171,6 +188,11 @@ class StockResult:
     overall_score: float | None  # share of all stocks this one beats (0-100)
     overall_grade: str = NO_GRADE
     ai_grade_used: bool = field(default=False)
+    category_grades: dict = field(default_factory=dict)  # "performance"/"valuation" -> letter grade
+    overall_rank: int | None = None  # 1 = best of all rated stocks
+    rated_count: int = 0  # how many stocks have an overall grade
+    industry_rank: int | None = None  # 1 = best rated stock in its industry
+    industry_count: int = 0  # rated stocks in its industry
 
 
 def grade_stocks(stocks):
@@ -219,6 +241,24 @@ def grade_stocks(stocks):
 
     overall = percentile_ranks(composites) if composites else {}
 
+    category_scores = {}
+    for category, keys in CATEGORIES.items():
+        averages = {}
+        for stock in stocks:
+            values = [percentiles[stock.name][k] for k in keys if k in percentiles[stock.name]]
+            if len(values) >= MIN_CATEGORY_METRICS:
+                averages[stock.name] = sum(values) / len(values)
+        category_scores[category] = percentile_ranks(averages) if averages else {}
+
+    overall_ranks = rank_positions(composites)
+    industry_of = {stock.name: stock.industry for stock in stocks}
+    by_industry = defaultdict(dict)
+    for name, composite in composites.items():
+        by_industry[industry_of[name]][name] = composite
+    industry_ranks = {}
+    for members in by_industry.values():
+        industry_ranks.update(rank_positions(members))
+
     results = {}
     for stock in stocks:
         stock_percentiles = percentiles[stock.name]
@@ -232,8 +272,24 @@ def grade_stocks(stocks):
             overall_score=score,
             overall_grade=letter_grade(score),
             ai_grade_used=stock.name in used_ai,
+            category_grades={
+                category: letter_grade(scores.get(stock.name)) for category, scores in category_scores.items()
+            },
+            overall_rank=overall_ranks.get(stock.name),
+            rated_count=len(composites),
+            industry_rank=industry_ranks.get(stock.name),
+            industry_count=len(by_industry.get(stock.industry, {})),
         )
     return results
+
+
+def rank_positions(scores):
+    """Map each key to its place when sorted by score, highest first (1 = best).
+
+    Equal scores share a place, like sports standings (1, 2, 2, 4).
+    """
+    ordered = sorted(-score for score in scores.values())
+    return {key: 1 + bisect_left(ordered, -score) for key, score in scores.items()}
 
 
 # --- Reading the inputs from a StockInfo row --------------------------------

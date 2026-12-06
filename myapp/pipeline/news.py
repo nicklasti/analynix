@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.db.models import F
 
-from myapp.models import StockInfo
+from myapp.models import CompanyReport, StockInfo
 
 from .formatting import clean_text
 
@@ -28,12 +28,13 @@ log = logging.getLogger(__name__)
 NEWS_DAYS = 7  # how far back the news feed goes
 MAX_HEADLINES = 40  # per stock, newest first
 YAHOO_HEADLINES = 20
-ANALYST_RATINGS = 6  # most recent rating changes kept for the AI analyst
+ANALYST_RATINGS = 20  # most recent analyst rating changes kept (the AI reads the first AI_RATINGS)
+AI_RATINGS = 6
 
 NEW_YORK = ZoneInfo("America/New_York")
 
 # finviz quote-page statistics passed to the AI analyst (not shown or graded).
-KEY_FACTS = (
+AI_FACTS = (
     "Index",
     "Dividend TTM",
     "Dividend %",
@@ -60,6 +61,58 @@ KEY_FACTS = (
     "Earnings",
     "Employees",
 )
+
+# Everything kept from the finviz statistics table: the AI's facts plus the extra rows
+# the stock page shows (under "show more", in Shares and in the short-squeeze box).
+KEY_FACTS = AI_FACTS + (
+    "Enterprise Value",
+    "Book/sh",
+    "Cash/sh",
+    "Dividend Est.",
+    "Dividend Gr. 3/5Y",
+    "Payout",
+    "P/C",
+    "P/FCF",
+    "EV/EBITDA",
+    "EV/Sales",
+    "Quick Ratio",
+    "EPS next Y",
+    "EPS this Y",
+    "EPS past 3/5Y",
+    "Sales past 3/5Y",
+    "EPS Y/Y TTM",
+    "Sales Y/Y TTM",
+    "EPS/Sales Surpr.",
+    "Inst Trans",
+    "Profit Margin",
+    "Shs Outstand",
+    "Shs Float",
+    "Short Float",
+    "Short Ratio",
+    "Short Interest",
+    "Option/Short",
+    "Volatility W",
+    "Volatility M",
+    "RSI (14)",
+    "Rel Volume",
+    "Avg Volume",
+    "Volume",
+    "Perf Week",
+    "Perf Month",
+    "Perf Quarter",
+    "Perf Half Y",
+    "Perf 3Y",
+    "Perf 5Y",
+    "Perf 10Y",
+    "SMA20",
+    "SMA50",
+    "SMA200",
+    "IPO",
+    "Country",
+    "Exchange",
+)
+
+INSIDER_TRADES = 40  # most recent insider trades kept
 
 
 # --- finviz ------------------------------------------------------------------
@@ -107,8 +160,46 @@ def fetch_finviz_page(ticker):
         if value and value != "-":
             facts[key] = value
 
+    insiders = []
+    frame = _quietly(page.ticker_inside_trader)
+    if frame is not None and not frame.empty:
+        insiders = [trade for trade in map(parse_insider_trade, frame.head(INSIDER_TRADES).to_dict("records")) if trade]
+
     profile = clean_text(_quietly(page.ticker_description) or "")
-    return {"headlines": headlines, "ratings": ratings, "facts": facts, "profile": profile}
+    return {"headlines": headlines, "ratings": ratings, "facts": facts, "profile": profile, "insiders": insiders}
+
+
+def _number(value):
+    """A number from a finviz table cell (NaN, '-' and blanks -> None)."""
+    try:
+        number = float(str(value).replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+    return None if number != number else number  # NaN
+
+
+def parse_insider_trade(row):
+    """One row of finviz's insider-trading table -> the dict the stock page shows."""
+    name = clean_text(row.get("Insider Trading"))
+    if not name:
+        return None
+    when = clean_text(row.get("Date"))
+    try:
+        when = datetime.strptime(when, "%b %d '%y").date().isoformat()
+    except ValueError:
+        pass
+    shares, owned = _number(row.get("#Shares")), _number(row.get("#Shares Total"))
+    return {
+        "insider": name.title() if name.isupper() else name,
+        "role": clean_text(row.get("Relationship")),
+        "date": when,
+        "type": clean_text(row.get("Transaction")),
+        "price": _number(row.get("Cost")),
+        "shares": int(shares) if shares is not None else None,
+        "value": _number(row.get("Value ($)")),
+        "owned": int(owned) if owned is not None else None,
+        "link": safe_link(clean_text(row.get("SEC Form 4 Link"))).replace("http://", "https://", 1),
+    }
 
 
 def _quietly(parse):
@@ -328,6 +419,8 @@ def update_news(tickers=None, limit=None, delay=None):
             changes.update(analyst_ratings=page["ratings"], key_facts=page["facts"])
             if page["profile"]:
                 changes["profile"] = page["profile"]
+            if page.get("insiders") is not None:
+                CompanyReport.objects.update_or_create(name=ticker, defaults={"insiders": page["insiders"]})
         try:
             fresh += fetch_yahoo_news(ticker, companies.get(ticker, ""))
         except Exception as error:

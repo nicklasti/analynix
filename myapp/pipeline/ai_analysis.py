@@ -13,10 +13,10 @@ from datetime import date, timedelta
 from django.conf import settings
 
 from myapp.grading import GRADES, METRICS, NO_GRADE
-from myapp.models import StockInfo
+from myapp.models import StockInfo, StockSummary
 
 from .formatting import display_timestamp
-from .news import recent_news
+from .news import AI_FACTS, AI_RATINGS, recent_news
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +101,8 @@ def stock_payload(stock):
             "grade": getattr(stock, metric.grade_field),
         }
     news = stock.stock_news if isinstance(stock.stock_news, list) else []
+    facts = stock.key_facts if isinstance(stock.key_facts, dict) else {}
+    ratings = stock.analyst_ratings if isinstance(stock.analyst_ratings, list) else []
     return {
         "ticker": stock.name,
         "company": stock.company_name,
@@ -112,8 +114,8 @@ def stock_payload(stock):
         "beta": stock.beta,
         "short_float": stock.short_float,
         "metrics": metrics,
-        "more_statistics": stock.key_facts if isinstance(stock.key_facts, dict) else {},
-        "recent_analyst_ratings": stock.analyst_ratings if isinstance(stock.analyst_ratings, list) else [],
+        "more_statistics": {k: v for k, v in facts.items() if k in AI_FACTS},
+        "recent_analyst_ratings": ratings[:AI_RATINGS],
         "headlines_past_week": [
             {"title": item.get("Article"), "source": item.get("Source"), "date": (item.get("Date") or "")[:10]}
             for item in recent_news(news, ticker=stock.name, company=stock.company_name)[:AI_HEADLINES]
@@ -229,6 +231,7 @@ def run_ai_analysis(tickers=None, limit=None, max_age_days=7, workers=AI_WORKERS
             summary["failed"] += 1
             return
         StockInfo.objects.filter(name=name).update(gpt_analysis=analysis)
+        StockSummary.objects.filter(name=name).update(ai_grade=analysis["grade"])
         summary["analysed"] += 1
         summary["input_tokens"] += used_in
         summary["output_tokens"] += used_out

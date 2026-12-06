@@ -15,7 +15,8 @@ from myapp.grading import (
     grade_stocks,
     metric_values,
 )
-from myapp.models import StockInfo
+from myapp.models import GroupStats, StockInfo, StockSummary
+from myapp.stats import group_medians
 
 from .formatting import MISSING, human_format, percent
 
@@ -43,6 +44,13 @@ INPUT_FIELDS = (
     "pb_float",
     "bvps",
     "gpt_analysis",
+    # Not graded; copied to the list table (StockSummary) or used for the industry medians.
+    "company_name",
+    "mkt_cap_short",
+    "dtc",
+    "short_float",
+    "short_float_float",
+    "key_facts",
 )
 
 OUTPUT_FIELDS = [m.grade_field for m in METRICS] + [
@@ -65,6 +73,12 @@ OUTPUT_FIELDS = [m.grade_field for m in METRICS] + [
     "ind_size",
     "mkt_share",
     "mkt_share_float",
+    "performance_grade",
+    "valuation_grade",
+    "overall_rank",
+    "rated_count",
+    "industry_rank",
+    "industry_count",
 ]
 
 
@@ -98,6 +112,12 @@ def regrade_all():
             setattr(stock, field, letter)
         stock.overall_grade = result.overall_grade
         stock.overall_grade_num = round(result.overall_score, 1) if result.overall_score is not None else 0
+        stock.performance_grade = result.category_grades.get("performance", NO_GRADE)
+        stock.valuation_grade = result.category_grades.get("valuation", NO_GRADE)
+        stock.overall_rank = result.overall_rank
+        stock.rated_count = result.rated_count
+        stock.industry_rank = result.industry_rank
+        stock.industry_count = result.industry_count
         stock.peer_groups = result.peer_groups
         # The median of the same peer group the grade compares against.
         peers = result.peer_medians
@@ -126,7 +146,50 @@ def regrade_all():
         with transaction.atomic():
             StockInfo.objects.bulk_update(stocks[start : start + SAVE_BATCH], OUTPUT_FIELDS)
 
+    rebuild_summary(stocks)
+    rebuild_group_stats(stocks)
+
     counts = Counter(result.overall_grade for result in results.values())
     used_ai = sum(result.ai_grade_used for result in results.values())
     log.info("Graded %d stocks (%d with an AI grade)", len(stocks), used_ai)
     return {grade: counts.get(grade, 0) for grade in (*GRADES, NO_GRADE)}
+
+
+def rebuild_summary(stocks):
+    """Replace the list table (StockSummary) with the freshly graded stocks."""
+    rows = [
+        StockSummary(
+            name=stock.name,
+            company_name=stock.company_name,
+            sector=stock.sector,
+            industry=stock.industry,
+            mkt_cap=stock.mkt_cap,
+            mkt_cap_short=stock.mkt_cap_short,
+            overall_grade=stock.overall_grade,
+            overall_score=stock.overall_grade_num,
+            overall_rank=stock.overall_rank,
+            industry_rank=stock.industry_rank,
+            industry_count=stock.industry_count,
+            performance_grade=stock.performance_grade,
+            valuation_grade=stock.valuation_grade,
+            ai_grade=stock.ai_grade,
+            dtc=stock.dtc,
+            short_float=stock.short_float,
+            short_float_float=stock.short_float_float,
+        )
+        for stock in stocks
+    ]
+    with transaction.atomic():
+        StockSummary.objects.all().delete()
+        StockSummary.objects.bulk_create(rows, batch_size=SAVE_BATCH)
+
+
+def rebuild_group_stats(stocks):
+    """Industry and sector medians of the extra statistics (GroupStats)."""
+    medians = group_medians((stock.industry, stock.sector, stock.key_facts) for stock in stocks)
+    with transaction.atomic():
+        GroupStats.objects.all().delete()
+        GroupStats.objects.bulk_create(
+            [GroupStats(key=key, medians=values, counts=counts) for key, (values, counts) in medians.items()],
+            batch_size=SAVE_BATCH,
+        )

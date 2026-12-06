@@ -65,10 +65,14 @@ jobs:
           done
       - uses: actions/checkout@v5
         if: contains(github.event.head_commit.message, '[probe]')
+      - uses: actions/setup-python@v6
+        if: contains(github.event.head_commit.message, '[probe]')
+        with:
+          python-version: "3.14"
       - name: Data source samples (commits marked [probe])
         if: contains(github.event.head_commit.message, '[probe]')
         run: |
-          pip install -q yfinance==1.8.0 finvizfinance==1.6.0
+          pip install -q -r requirements.txt
           python3 .github/probe.py
       - name: Data update markers and running jobs
         run: |
