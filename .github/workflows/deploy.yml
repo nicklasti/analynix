@@ -53,9 +53,14 @@ jobs:
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       - run: |
-          for url in https://nixreenr.com/about https://nixreenr.com/shortsqueeze "https://nixreenr.com/overview?text=AAPL"; do
+          for url in https://nixreenr.com/about https://nixreenr.com/shortsqueeze "https://nixreenr.com/overview?text=AAPL" https://nixreenr.com/rankings https://nixreenr.com/fundflows https://nixreenr.com/calendar; do
             curl -s -o /dev/null -w "$url %{http_code} %{time_total}s\n" --max-time 30 "$url" || echo "$url failed"
           done
+      - name: Market brief, trending stock and economic calendar
+        run: |
+          curl -s --max-time 30 https://nixreenr.com/ | grep -o 'name="text" id="text"[^>]*value="[^"]*"' || true
+          curl -s --max-time 30 https://nixreenr.com/calendar \
+            | python3 -c "import html,re,sys; p=sys.stdin.read(); t=re.sub(r'<[^>]+>', ' ', p[p.find('Market Calendar'):]); print(re.sub(r'\s+', ' ', html.unescape(t))[:2500])"
       - name: AI write-up and news on two stock pages
         run: |
           for ticker in AAPL HKD; do
