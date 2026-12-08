@@ -126,6 +126,17 @@ def pct(value, digits=1):
 
 
 @register.filter
+def signed_percent(value):
+    """A change already in percent, with its sign: 2.37 -> '+2.37%'."""
+    if value in (None, ""):
+        return "–"
+    try:
+        return f"{float(value):+.2f}%"
+    except (TypeError, ValueError):
+        return value
+
+
+@register.filter
 def signed_pct(value):
     """A change as a fraction, with its sign: 0.137 -> '+13.7%', -0.005 -> '-0.5%'."""
     if value in (None, ""):

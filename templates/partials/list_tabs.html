@@ -1,0 +1,6 @@
+{# Rows of tabs above a list (e.g. Best first / Worst first); each link keeps the filters. #}
+{% for tabs in tab_groups %}
+<nav class="list-tabs" aria-label="List view">
+    {% for tab in tabs %}<a href="{{tab.href}}" class="list-tab{% if tab.active %} active{% endif %}"{% if tab.active %} aria-current="page"{% endif %}>{{tab.label}}</a>{% endfor %}
+</nav>
+{% endfor %}

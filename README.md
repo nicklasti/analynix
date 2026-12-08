@@ -35,6 +35,7 @@ Mac `.venv` is a link to `.venv.nosync` and the database lives in `data.nosync/`
 | `manage.py update_news` | finviz + Yahoo headlines (kept for a rolling week, with thumbnails), plus the company profile, analyst ratings and extra stats the AI reads | ~3 hours |
 | `manage.py ai_analysis` | OpenAI write-up (bottom line, 4-part SWOT, thesis) and grade, 8 requests at a time, then regrade (needs `OPENAI_API_KEY`) | ~1 hour, ~$10-15 |
 | `manage.py update_reports` | stock page extras: 4 years of financial statements and top fund holders (Yahoo), the latest 10-K/10-Q/20-F from SEC EDGAR, and AI takeaways on them (only redone when the statements or filing change). `--limit`, `--max-age-days`, `--no-ai` | ~3-4 hours; AI ~$10 the first time, then a few dollars a week |
+| `manage.py update_market` | economic calendar (finviz) and Fed meetings (federalreserve.gov), market headlines, and one AI request for the week-in-the-markets brief and the trending stock; every AI write-up is given these and today's date. `--no-ai` | ~1 min, < $0.01 |
 | `manage.py catch_up` | one-off jobs a release needs (backup the database first, to `/data/backups/`, then e.g. a first `update_reports`), each run once (marker in `/data`) | |
 | `manage.py update_all` | fundamentals, prices, grades, news, AI, reports, EBITDA, grades | |
 | `manage.py run_scheduler` | prices, headlines and missing AI write-ups on weeknights, `update_all` on Saturdays | runs forever |
@@ -50,6 +51,8 @@ limits the universe to larger companies.
 | Stock price on a stock page | live: refreshed from Yahoo when someone opens the page, at most once a minute, and shared with everyone (`/api/quote`) |
 | Price history (charts) | weeknights 22:30 UTC, after the US market closes |
 | Headlines | weeknights, right after the prices |
+| Economic calendar, market brief, trending stock (home page) | weeknights, after the headlines |
+| Finished pages (stock pages, lists, calendar) | kept up to an hour in `page_cache/` next to the database; every data job empties it when it finishes |
 | AI write-ups for stocks without a current one | weeknights, after the headlines (usually none, so it costs little) |
 | Fundamentals, ratios, EBITDA growth, grades, AI write-ups | Saturdays from 06:00 UTC (`update_all`, about 8 hours) |
 

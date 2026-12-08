@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from myapp.pipeline.news import update_news
+from myapp.page_cache import clear_pages
 
 
 class Command(BaseCommand):
@@ -14,3 +15,4 @@ class Command(BaseCommand):
         tickers = [ticker.upper() for ticker in options["tickers"]] or None
         summary = update_news(tickers=tickers, limit=options["limit"])
         self.stdout.write(self.style.SUCCESS("News: {updated} stocks updated, {failed} failed.".format(**summary)))
+        clear_pages()  # so visitors see the new data right away

@@ -313,11 +313,16 @@ class AnalyzeStockTests(SimpleTestCase):
             pe="22.76",
             pe_grade="C+",
             profile="Hershey makes chocolate.",
+            key_facts={"Earnings": "Nov 19 AMC"},
             analyst_ratings=[{"date": "2026-12-01", "firm": "Barclays", "action": "Upgrade", "rating": "Hold -> Buy"}],
             stock_news=[{"Article": "Cocoa prices fall", "Source": "Reuters", "Date": date.today().isoformat()}],
         )
 
-        analysis, tokens = analyze_stock(client, "test-model", stock)
+        context = {"today": "2026-12-08", "market_this_week": {"headline": "Chip stocks slide."}}
+        analysis, tokens = analyze_stock(client, "test-model", stock, context)
+        messages = client.chat.completions.create.call_args.kwargs["messages"]
+        self.assertIn("2026-12-08", messages[1]["content"])  # today's date and the market come first
+        self.assertIn("Chip stocks slide.", messages[1]["content"])
 
         self.assertEqual(tokens, (900, 300))
         self.assertEqual(analysis["grade"], "B+")
@@ -331,8 +336,11 @@ class AnalyzeStockTests(SimpleTestCase):
         self.assertTrue(analysis["as_of"])  # marks it as current, so its grade counts
         sent = client.chat.completions.create.call_args.kwargs
         self.assertEqual(sent["response_format"], {"type": "json_object"})
-        payload = sent["messages"][1]["content"]
+        payload = sent["messages"][-1]["content"]
         self.assertIn('"P/E (TTM)": {"value": "22.76"', payload)
+        # finviz still shows last quarter's earnings date: it's sent as already past.
+        self.assertIn('"last_earnings_report": "2026-11-19 after the close"', payload)
+        self.assertNotIn("next_earnings_report", payload)
         self.assertNotIn("overall", payload.lower())  # the model never sees the overall rating
         self.assertIn("Hershey makes chocolate.", payload)
         self.assertIn("Barclays", payload)
@@ -368,7 +376,7 @@ class RunAiAnalysisTests(TestCase):
         with mock.patch("openai.OpenAI", return_value=client):
             summary = run_ai_analysis(workers=1)
 
-        sent = [json.loads(c.kwargs["messages"][1]["content"])["ticker"] for c in client.chat.completions.create.call_args_list]
+        sent = [json.loads(c.kwargs["messages"][-1]["content"])["ticker"] for c in client.chat.completions.create.call_args_list]
         self.assertEqual(sent, ["BBB", "CCC", "AAA", "FFF"])
         self.assertEqual((summary["analysed"], summary["input_tokens"], summary["output_tokens"]), (4, 3200, 2000))
         self.assertEqual(StockInfo.objects.get(name="BBB").gpt_analysis["as_of"], today.isoformat())
@@ -438,8 +446,10 @@ class UpdateAllTests(SimpleTestCase):
             started = marker.with_name("started.txt")
             started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\ndone 1\ndone 2\n")
             steps = self.run_update_all(marker, if_older_than=6)
-            self.assertEqual(steps, ["update_news", "ai_analysis", "update_reports", "update_ebitda", "grade_stocks"])
-            self.assertIn("done 6", started.read_text())
+            self.assertEqual(
+                steps, ["update_news", "update_market", "ai_analysis", "update_reports", "update_ebitda", "grade_stocks"]
+            )
+            self.assertIn("done 7", started.read_text())
             # The weekly run (no --if-older-than) always starts from the top.
             started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\n")
             marker.write_text(f"{(datetime.now(UTC) - timedelta(days=7)).isoformat()} v{DATA_VERSION}")
@@ -469,6 +479,7 @@ class UpdateAllTests(SimpleTestCase):
                 "update_prices",
                 "grade_stocks",
                 "update_news",
+                "update_market",
                 "ai_analysis",
                 "update_reports",
                 "update_ebitda",

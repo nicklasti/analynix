@@ -2,6 +2,7 @@ from django.core.management.base import BaseCommand
 
 from myapp.pipeline.ai_analysis import run_ai_analysis
 from myapp.pipeline.grading_job import regrade_all
+from myapp.page_cache import clear_pages
 
 
 class Command(BaseCommand):
@@ -36,3 +37,4 @@ class Command(BaseCommand):
             # The AI grade is one of the inputs to the overall grade, so regrade now.
             regrade_all()
             self.stdout.write("Overall grades updated to include the new AI grades.")
+        clear_pages()  # so visitors see the new data right away

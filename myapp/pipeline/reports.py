@@ -389,7 +389,9 @@ COMMENTARY_PROMPT = (
     "and, when available, an excerpt of management's discussion from its latest SEC report.\n"
     "Write short, plain takeaways: everyday words, no jargon (explain a term in a few words if "
     "you must), specific numbers and trends, no filler, third person. Only use the numbers and "
-    "text given; do not invent facts.\n\n"
+    "text given; do not invent facts. You are told today's date: the report describes the past, "
+    "so anything it says is \"expected\" or \"planned\" for a date before today has already "
+    "happened or not; don't present it as upcoming.\n\n"
     "Reply with a JSON object with these keys:\n"
     '"income": 2-3 points (an array of strings, each at most 25 words) on the income statement: '
     "is revenue growing or shrinking, are margins widening or narrowing, is it profitable.\n"
@@ -440,6 +442,7 @@ def _points(value):
 
 def write_commentary(client, model, ticker, company, financials, filing):
     payload = {
+        "today": date.today().isoformat(),
         "ticker": ticker,
         "company": company,
         "statements": compact_statements(financials),

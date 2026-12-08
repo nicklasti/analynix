@@ -91,6 +91,8 @@ class Command(BaseCommand):
         # News first: it also fetches the company profiles and analyst ratings the AI reads.
         if not options["skip_news"]:
             steps.append(("update_news", {}))
+            # The economic calendar and the week-in-the-markets brief the AI write-ups read.
+            steps.append(("update_market", {}))
         if not options["skip_ai"] and settings.OPENAI_API_KEY:
             # Redo write-ups from last Saturday too (a 7-day limit would skip them until the
             # week after). Regrades itself, so the AI grades count.

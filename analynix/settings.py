@@ -7,6 +7,7 @@ development they can also live in a `.env` file next to manage.py (see
 """
 
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -110,6 +111,20 @@ DATABASES = {
         },
     }
 }
+
+# Finished pages (stock pages and lists) are kept on disk next to the database for up
+# to an hour, so most visits don't rebuild them; the data jobs empty it after updating
+# (see myapp/page_cache.py). Tests run without it.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": str(Path(DATABASES["default"]["NAME"]).parent / "page_cache"),
+        "TIMEOUT": 3600,
+        "OPTIONS": {"MAX_ENTRIES": 3000, "CULL_FREQUENCY": 3},
+    }
+}
+if "test" in sys.argv[1:2]:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

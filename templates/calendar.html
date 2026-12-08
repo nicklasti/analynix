@@ -1,0 +1,113 @@
+{% load static analynix %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+    {% include "partials/ad.html" %}
+
+<div class="container-fluid">
+    <section class="section calendar-page">
+        <h1 class="list-title">Market Calendar</h1>
+
+        {% if brief.summary %}
+        <div class="info-card brief-card">
+            <h2 class="info-card-title">This week in the markets</h2>
+            <p class="info-card-meta">Written by AI from the day's headlines{% if brief_date %} &middot; {{brief_date|date:"D, M j"}}{% endif %}</p>
+            {% if brief.headline %}<p class="brief-headline">{{brief.headline}}</p>{% endif %}
+            <p>{{brief.summary}}</p>
+            {% if brief.themes %}
+            <div class="brief-themes">
+                {% for theme in brief.themes %}
+                <div class="brief-theme"><strong>{{theme.title}}</strong><span>{{theme.detail}}</span></div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% if brief.watch %}
+            <h3 class="brief-subtitle">Coming up</h3>
+            <ul class="brief-watch">{% for item in brief.watch %}<li>{{item}}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if brief.trending.ticker %}
+            <p class="brief-trending">Trending: <a href="./overview?text={{brief.trending.ticker}}">{% logo brief.trending.ticker 20 %} {{brief.trending.ticker}}</a>{% if brief.trending.reason %} &mdash; {{brief.trending.reason}}{% endif %}</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if fomc %}
+        <div class="info-card">
+            <h2 class="info-card-title">Fed meetings</h2>
+            <p class="info-card-meta">The Federal Reserve announces its interest-rate decision at 2 pm New York time on the last day of each meeting. <span class="star">*</span> = with new economic projections.</p>
+            <div class="fed-meetings">
+                {% for meeting in fomc %}
+                <div class="fed-meeting{% if forloop.first %} next{% endif %}">
+                    <span class="fed-date">{% if meeting.start_day != meeting.end_day %}{{meeting.start_day|date:"M j"}}&ndash;{% if meeting.start_day.month != meeting.end_day.month %}{{meeting.end_day|date:"M j"}}{% else %}{{meeting.end_day|date:"j"}}{% endif %}{% else %}{{meeting.end_day|date:"M j"}}{% endif %}{% if meeting.projections %}<span class="star">*</span>{% endif %}</span>
+                    <span class="fed-year">{{meeting.end_day|date:"Y"}}{% if forloop.first %} &middot; next{% endif %}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="info-card">
+            <h2 class="info-card-title">Economic calendar</h2>
+            <p class="info-card-meta">US reports that move markets. Times are New York time. <span class="impact impact-3">High</span> <span class="impact impact-2">Medium</span> impact.</p>
+            {% for week in weeks %}
+            <h3 class="calendar-week{% if week.current %} current{% endif %}">{{week.title}}</h3>
+            {% for day in week.days %}
+            <div class="calendar-day{% if day.today %} today{% endif %}{% if day.past %} past{% endif %}">
+                <div class="calendar-date">{{day.date|date:"D, M j"}}{% if day.today %} <span class="today-tag">today</span>{% endif %}</div>
+                <ul class="calendar-events">
+                    {% if day.fed %}<li class="calendar-event fed-row"><span class="calendar-time">2:00 PM</span><span class="calendar-name"><span class="impact impact-3"></span> Fed interest-rate decision</span></li>{% endif %}
+                    {% for event in day.events %}
+                    <li class="calendar-event">
+                        <span class="calendar-time">{{event.time|default:"All day"}}</span>
+                        <span class="calendar-name"><span class="impact impact-{{event.importance}}"></span> {{event.event}}{% if event.period %} <small class="muted">{{event.period}}</small>{% endif %}</span>
+                        <span class="calendar-numbers">
+                            {% if event.actual %}<span><small>Actual</small> <b>{{event.actual}}</b></span>{% endif %}
+                            {% if event.forecast %}<span><small>Forecast</small> {{event.forecast}}</span>{% endif %}
+                            {% if event.previous %}<span><small>Previous</small> {{event.previous}}</span>{% endif %}
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endfor %}
+            {% empty %}
+            <p>The calendar is being loaded; check back after tonight's update.</p>
+            {% endfor %}
+        </div>
+
+        {% if earnings %}
+        <div class="info-card">
+            <h2 class="info-card-title">Earnings coming up</h2>
+            <p class="info-card-meta">Companies worth over $2B reporting in the next two weeks, biggest first.</p>
+            <div class="table-scroll scroll-box">
+            <table class="data-table">
+                <thead><tr><th>Date</th><th>Stock</th><th class="phone-hide">Company</th><th>When</th><th>Mkt Cap</th></tr></thead>
+                <tbody>
+                {% for item in earnings %}
+                <tr>
+                    <td>{{item.day|date:"D, M j"}}</td>
+                    <td><a class="stock-link" href="./overview?text={{item.ticker}}">{% logo item.ticker 20 %}<span>{{item.ticker}}</span></a></td>
+                    <td class="phone-hide">{{item.company}}</td>
+                    <td>{{item.timing|default:"–"}}</td>
+                    <td>{{item.mkt_cap}}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+        {% endif %}
+    </section>
+</div>
+
+{% include "pwa/install_prompt.html" %}
+    {% include "partials/ad.html" %}
+</body>
+</html>

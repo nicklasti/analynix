@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from myapp.pipeline.ebitda import update_ebitda
+from myapp.page_cache import clear_pages
 
 
 class Command(BaseCommand):
@@ -20,3 +21,4 @@ class Command(BaseCommand):
                 )
             )
         )
+        clear_pages()  # so visitors see the new data right away

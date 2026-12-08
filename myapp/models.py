@@ -197,6 +197,11 @@ class StockSummary(models.Model):
     dtc = models.FloatField(null=True, blank=True)
     short_float = models.TextField(default="N/A")
     short_float_float = models.FloatField(null=True, blank=True)
+    # From finviz's statistics, in percent: share of the stock held by institutions,
+    # and how much institutions (3 months) and insiders (6 months) added or cut.
+    inst_own = models.FloatField(null=True, blank=True)
+    inst_trans = models.FloatField(null=True, blank=True)
+    insider_trans = models.FloatField(null=True, blank=True)
 
     class Meta:
         indexes = [
@@ -207,6 +212,28 @@ class StockSummary(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class SiteFact(models.Model):
+    """One piece of site-wide data, kept as JSON under a name:
+    "market_brief" (the AI's summary of the week in the markets, with the trending
+    stock), "economic_calendar" (upcoming reports and Fed meetings)."""
+
+    key = models.TextField(primary_key=True)
+    value = models.JSONField(default=dict)
+    updated = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.key
+
+    @classmethod
+    def get(cls, key, default=None):
+        fact = cls.objects.filter(key=key).first()
+        return fact.value if fact else default
+
+    @classmethod
+    def put(cls, key, value):
+        cls.objects.update_or_create(key=key, defaults={"value": value})
 
 
 class GroupStats(models.Model):

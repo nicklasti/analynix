@@ -16,13 +16,15 @@ from myapp.grading import GRADES, METRICS, NO_GRADE
 from myapp.models import StockInfo, StockSummary
 
 from .formatting import display_timestamp
+from .market import earnings_date, market_context
+from .market import today as market_today
 from .news import AI_FACTS, AI_RATINGS, recent_news
 
 log = logging.getLogger(__name__)
 
 # Bump when the prompt or the reply format changes: every stock is then
 # re-analysed on the next run, even if its write-up is less than a week old.
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3  # 3: told today's date, the market brief and the economic calendar
 
 SYSTEM_PROMPT = (
     "You are a stock analyst writing for beginner investors on a stock-screening website. "
@@ -36,6 +38,13 @@ SYSTEM_PROMPT = (
     "rating changes and the past week's headlines. Combine these with what you know about the "
     "company: its products, customers, competitors, market position and industry trends. Do not "
     "invent recent events or numbers; recent events must come from the headlines given.\n\n"
+    "The first message tells you today's date, what is moving the whole market this week and the "
+    "economic calendar (reports and Fed meetings). Mind the dates: anything dated before today has "
+    "already happened, so never call it upcoming. The stock's earnings date is given as "
+    "last_earnings_report (already happened) or next_earnings_report (coming up); only mention an "
+    "upcoming earnings date if next_earnings_report is given. Bring in the market news or a report "
+    "only where it really matters for this company (for example rate decisions for banks, a big "
+    "story about the company itself, or an industry-wide event), not as filler.\n\n"
     "Reply with a JSON object with these keys:\n"
     '"bottom_line": 1-2 sentences. Say plainly whether the stock looks strong, mixed or weak right '
     "now and the single biggest reason.\n"
@@ -89,7 +98,7 @@ def parse_grade(value):
     return match.group(1) if match and match.group(1) in GRADES else NO_GRADE
 
 
-def stock_payload(stock):
+def stock_payload(stock, on=None):
     """The facts the model is given about one stock (not its overall grade)."""
     metrics = {}
     for metric in METRICS:
@@ -103,7 +112,7 @@ def stock_payload(stock):
     news = stock.stock_news if isinstance(stock.stock_news, list) else []
     facts = stock.key_facts if isinstance(stock.key_facts, dict) else {}
     ratings = stock.analyst_ratings if isinstance(stock.analyst_ratings, list) else []
-    return {
+    payload = {
         "ticker": stock.name,
         "company": stock.company_name,
         "sector": stock.sector,
@@ -121,6 +130,15 @@ def stock_payload(stock):
             for item in recent_news(news, ticker=stock.name, company=stock.company_name)[:AI_HEADLINES]
         ],
     }
+    # finviz shows the last earnings date until the next one is set: say which it is.
+    payload["more_statistics"].pop("Earnings", None)
+    on = on or market_today()
+    parsed = earnings_date(facts.get("Earnings"), on)
+    if parsed:
+        day, timing = parsed
+        key = "next_earnings_report" if day >= on else "last_earnings_report"
+        payload[key] = f"{day.isoformat()} {timing}".strip()
+    return payload
 
 
 def _text(value):
@@ -143,7 +161,12 @@ def needs_analysis(analysis, cutoff):
     return analysis["as_of"] < cutoff or analysis.get("version", 1) < PROMPT_VERSION
 
 
-def analyze_stock(client, model, stock):
+def context_message(context=None):
+    """The shared first message: today's date, the week in the markets and the calendar."""
+    return "Context (the same for every stock): " + json.dumps(context if context is not None else market_context())
+
+
+def analyze_stock(client, model, stock, context=None):
     """Ask the model about one stock.
 
     Returns (the dict saved in StockInfo.gpt_analysis, (input tokens, output tokens)).
@@ -152,7 +175,8 @@ def analyze_stock(client, model, stock):
         model=model,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(stock_payload(stock))},
+            {"role": "system", "content": context_message(context)},
+            {"role": "user", "content": json.dumps(stock_payload(stock, on=_context_date(context)))},
         ],
         response_format={"type": "json_object"},
     )
@@ -175,6 +199,13 @@ def analyze_stock(client, model, stock):
         "version": PROMPT_VERSION,
     }
     return analysis, tokens
+
+
+def _context_date(context):
+    try:
+        return date.fromisoformat(context["today"]) if context else None
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def stocks_to_analyse(tickers=None, max_age_days=7):
@@ -213,6 +244,7 @@ def run_ai_analysis(tickers=None, limit=None, max_age_days=7, workers=AI_WORKERS
 
     client = OpenAI(api_key=settings.OPENAI_API_KEY, max_retries=4, timeout=120)
     model = settings.OPENAI_MODEL
+    context = market_context()  # read once: the same for every stock
     names = stocks_to_analyse(tickers, max_age_days)
     if limit:
         names = names[:limit]
@@ -249,7 +281,7 @@ def run_ai_analysis(tickers=None, limit=None, max_age_days=7, workers=AI_WORKERS
             stock = StockInfo.objects.defer("prices", "dates").filter(name=name).first()
             if stock is None:
                 continue  # removed since the list was made
-            pending[pool.submit(analyze_stock, client, model, stock)] = name
+            pending[pool.submit(analyze_stock, client, model, stock, context)] = name
             if len(pending) >= workers * 2:
                 done, _ = wait(pending, return_when=FIRST_COMPLETED)
                 for future in done:

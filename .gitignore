@@ -9,3 +9,4 @@ db.sqlite3-*
 staticfiles/
 .DS_Store
 .ipynb_checkpoints/
+page_cache/

@@ -1,0 +1,19 @@
+{# The company's next earnings report (from finviz), just above the news. #}
+{% if earnings %}
+<section class="info-card earnings-card" aria-label="Earnings date">
+    <div class="earnings-row">
+        <div>
+            <span class="earnings-label">{% if earnings.upcoming %}Next earnings{% else %}Last earnings{% endif %}</span>
+            <span class="earnings-date">{{earnings.day|date:"D, M j, Y"}}</span>
+            {% if earnings.timing %}<span class="earnings-timing">{{earnings.timing}}</span>{% endif %}
+        </div>
+        <div class="earnings-when">
+            {% if earnings.upcoming %}
+                {% if earnings.days == 0 %}<b>Today</b>{% elif earnings.days == 1 %}<b>Tomorrow</b>{% else %}in <b>{{earnings.days}}</b> days{% endif %}
+            {% else %}
+                Next date not announced yet
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}

@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from myapp.pipeline.reports import REFRESH_DAYS, update_reports
+from myapp.page_cache import clear_pages
 
 
 class Command(BaseCommand):
@@ -28,3 +29,4 @@ class Command(BaseCommand):
                 "{ai_written} AI takeaways written, {ai_failed} failed.".format(**summary)
             )
         )
+        clear_pages()  # so visitors see the new data right away

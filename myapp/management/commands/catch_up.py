@@ -27,6 +27,12 @@ CATCH_UP = {
         ["backup", "grade_stocks", "update_reports", "grade_stocks"],
         ["update_news"],
     ),
+    # Dec 8, 2026: fund-flow columns for the lists, the first economic calendar and
+    # market brief, then every AI write-up redone with today's date and that context.
+    "market-2026-12": (
+        ["backup", "grade_stocks", "update_market", "ai_analysis"],
+        [],
+    ),
 }
 
 

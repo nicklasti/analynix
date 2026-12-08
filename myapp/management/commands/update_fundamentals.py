@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from myapp.pipeline.fundamentals import update_fundamentals
+from myapp.page_cache import clear_pages
 
 
 class Command(BaseCommand):
@@ -30,3 +31,4 @@ class Command(BaseCommand):
                 "{removed} no longer listed and removed.".format(**summary)
             )
         )
+        clear_pages()  # so visitors see the new data right away

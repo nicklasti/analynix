@@ -35,7 +35,12 @@
                             <span class="price-chart-change" id="chart-change"></span>
                         </div>
                         <div id="price-chart" class="price-chart" role="img" aria-label="{{stock.name}} price chart"></div>
+                        <div id="rsi-box" class="rsi-box" hidden>
+                            <div class="rsi-label">RSI (14) <span id="rsi-value"></span></div>
+                            <div id="rsi-chart" class="rsi-chart" role="img" aria-label="{{stock.name}} RSI"></div>
+                        </div>
                         <div id="chart-ranges" class="price-chart-ranges" role="group" aria-label="Chart time range"></div>
+                        <div id="chart-studies" class="chart-studies" role="group" aria-label="Chart indicators"></div>
                     </div>
                     {{ chart|json_script:"chart-data" }}
                     <script src="{% static 'vendor/lightweight-charts-4.2.3.js' %}" defer></script>
@@ -172,6 +177,7 @@
 {% include "partials/comparables.html" %}
 {% include "partials/analysts.html" %}
 {% include "partials/ownership.html" %}
+{% include "partials/earnings.html" %}
 {% include "partials/news.html" %}
 {% include "partials/shares_squeeze.html" %}
 

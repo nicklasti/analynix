@@ -1,0 +1,177 @@
+"""Tests for the economic calendar, the market brief, the new list pages and the page cache."""
+
+import json
+from datetime import date
+from types import SimpleNamespace
+from unittest import mock
+
+from django.core.cache import caches
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+
+from myapp.models import SiteFact, StockInfo
+from myapp.page_cache import cached_page, clear_pages
+from myapp.pipeline import market
+from myapp.pipeline.grading_job import rebuild_summary
+
+FED_PAGE = """
+<h4>2026 FOMC Meetings</h4>
+<div>January 27-28</div><div>Statement: PDF | HTML</div>
+<div>March 17-18*</div><div>December 8-9*</div>
+<h4>2027 FOMC Meetings</h4>
+<div>January 26-27</div><div>April 30-May 1</div><div>June 8-9*</div>
+"""
+
+
+class CalendarParsingTests(SimpleTestCase):
+    def test_fed_meetings(self):
+        meetings = market.fomc_meetings(FED_PAGE)
+        self.assertEqual(meetings[0], {"start": "2026-01-27", "end": "2026-01-28", "projections": False})
+        self.assertIn({"start": "2026-12-08", "end": "2026-12-09", "projections": True}, meetings)
+        self.assertIn({"start": "2027-04-30", "end": "2027-05-01", "projections": False}, meetings)
+        upcoming = market.fomc_meetings(FED_PAGE, after=date(2026, 12, 9))
+        self.assertEqual(upcoming[0]["end"], "2026-12-09")
+        self.assertEqual(len(upcoming), 4)
+
+    def test_earnings_date_picks_the_nearest_year(self):
+        self.assertEqual(market.earnings_date("Nov 19 AMC", date(2026, 12, 8)), (date(2026, 11, 19), "after the close"))
+        self.assertEqual(market.earnings_date("Jan 28 BMO", date(2026, 12, 8)), (date(2027, 1, 28), "before the open"))
+        self.assertEqual(market.earnings_date("Feb 3", date(2026, 12, 8)), (date(2027, 2, 3), ""))
+        self.assertIsNone(market.earnings_date("-", date(2026, 12, 8)))
+
+    def test_clean_event(self):
+        event = market.clean_event(
+            {"calendarId": 7, "event": "Inflation Rate YoY", "date": "2026-12-10T08:30:00", "reference": "Nov",
+             "actual": None, "forecast": "2.8%", "previous": "3.0%", "importance": 3, "allDay": False}
+        )
+        self.assertEqual(event["time"], "08:30")
+        self.assertEqual(event["importance"], 3)
+        self.assertEqual(event["actual"], "")
+
+    def test_key_events_include_fed_decisions(self):
+        calendar = {
+            "events": [
+                {"date": "2026-12-10", "event": "CPI", "importance": 3, "actual": "", "forecast": "2.8%"},
+                {"date": "2026-12-10", "event": "Oil rigs", "importance": 1},
+                {"date": "2027-03-01", "event": "Far away", "importance": 3},
+            ],
+            "fomc": [{"start": "2026-12-08", "end": "2026-12-09", "projections": True}],
+        }
+        events = market.key_events(calendar, date(2026, 12, 8))
+        self.assertEqual([e["event"] for e in events], ["Fed interest-rate decision (FOMC meeting ends)", "CPI"])
+
+
+class BriefTests(TestCase):
+    def test_brief_and_trending_stock(self):
+        StockInfo.objects.create(name="NVDA", company_name="NVIDIA", mkt_cap=4e12, key_facts={"Perf Week": "-8.5%"},
+                                 stock_news=[{"Article": "NVIDIA probe widens", "Date": "2026-12-07 09:00"}])
+        StockInfo.objects.create(name="KO", company_name="Coca-Cola", mkt_cap=3e11, key_facts={"Perf Week": "0.4%"})
+        rebuild_summary(list(StockInfo.objects.all()))
+        reply = {
+            "headline": "AI stocks wobble.",
+            "summary": "Chip makers fell.",
+            "themes": [{"title": "Nvidia probe", "detail": "Regulators widened a probe."}],
+            "watch": ["CPI on Wednesday"],
+            "trending": {"ticker": "NVDA", "reason": "The probe."},
+        }
+        client = mock.Mock()
+        client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(reply)))]
+        )
+        on = date(2026, 12, 8)
+        news, moves = market._big_company_news(on)
+        brief = market.write_brief(client, "m", on, {"events": [], "fomc": []}, [], news, moves)
+        sent = json.loads(client.chat.completions.create.call_args.kwargs["messages"][1]["content"])
+        self.assertEqual(sent["today"], "2026-12-08")
+        self.assertIn("NVIDIA probe widens", json.dumps(sent))
+        self.assertEqual(brief["trending"], {"ticker": "NVDA", "reason": "The probe."})
+        SiteFact.put("market_brief", brief)
+        self.assertEqual(market.trending_ticker(), "NVDA")
+        self.assertContains(self.client.get("/"), 'value="NVDA"')
+        context = market.market_context(on)
+        self.assertEqual(context["market_this_week"]["headline"], "AI stocks wobble.")
+
+    def test_trending_must_be_a_candidate(self):
+        client = mock.Mock()
+        client.chat.completions.create.return_value = SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({"trending": {"ticker": "MADEUP"}})))]
+        )
+        moves = [{"ticker": "AAA", "company": "A", "week_change_pct": 9.0, "headlines": 3}]
+        brief = market.write_brief(client, "m", date(2026, 12, 8), {}, [], [], moves)
+        self.assertEqual(brief["trending"]["ticker"], "AAA")
+
+
+class NewPagesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        for name, rank, inst in (("UPP", 1, "12.5%"), ("DWN", 2, "-7.25%"), ("FLAT", 3, "")):
+            StockInfo.objects.create(
+                name=name, company_name=f"{name} Inc", industry="Software", sector="Technology",
+                overall_grade="B", overall_grade_num=90 - rank, overall_rank=rank, rated_count=3,
+                key_facts={"Inst Trans": inst, "Inst Own": "70.1%", "Insider Trans": "-1.2%"},
+            )
+        rebuild_summary(list(StockInfo.objects.all()))
+
+    def test_fund_flows_buying_and_selling(self):
+        response = self.client.get("/fundflows")
+        self.assertEqual([s.name for s in response.context["stocks"]], ["UPP"])
+        self.assertContains(response, "+12.50%")
+        response = self.client.get("/fundflows", {"side": "selling"})
+        self.assertEqual([s.name for s in response.context["stocks"]], ["DWN"])
+        self.assertContains(response, 'name="side" value="selling"')  # filters keep the tab
+
+    def test_calendar_page(self):
+        today = market.today()
+        SiteFact.put(
+            "economic_calendar",
+            {
+                "events": [{"id": 1, "date": today.isoformat(), "time": "08:30", "event": "Retail Sales MoM",
+                            "importance": 3, "period": "Nov", "actual": "0.4%", "forecast": "0.3%", "previous": "0.1%"}],
+                "fomc": [{"start": "2099-01-27", "end": "2099-01-28", "projections": True}],
+                "earnings": [{"ticker": "UPP", "company": "UPP Inc", "date": today.isoformat(), "timing": "after the close", "mkt_cap": "1B"}],
+            },
+        )
+        SiteFact.put("market_brief", {"date": today.isoformat(), "headline": "Calm week.", "summary": "Stocks drifted.",
+                                      "themes": [], "watch": [], "trending": {"ticker": "UPP", "reason": "x"}})
+        response = self.client.get("/calendar")
+        self.assertEqual(response.status_code, 200)
+        for text in ("Retail Sales MoM", "Calm week.", "Fed meetings", "Jan 27", "Earnings coming up", "today"):
+            self.assertContains(response, text)
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "pages-test"}})
+class PageCacheTests(SimpleTestCase):
+    def test_pages_are_kept_compressed_until_cleared(self):
+        from django.http import HttpResponse
+
+        caches["default"].clear()
+        calls = []
+
+        @cached_page
+        def view(request):
+            calls.append(1)
+            return HttpResponse("<p>hello</p>" * 50)
+
+        factory = RequestFactory()
+        first = view(factory.get("/x", {"a": "1"}))
+        second = view(factory.get("/x", {"a": "1"}, HTTP_ACCEPT_ENCODING="gzip, br"))
+        plain = view(factory.get("/x", {"a": "1"}))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(second["Content-Encoding"], "gzip")
+        self.assertEqual(plain.content, first.content)
+        view(factory.get("/x", {"a": "2"}))
+        self.assertEqual(len(calls), 2)  # another address is another page
+        clear_pages()
+        view(factory.get("/x", {"a": "1"}))
+        self.assertEqual(len(calls), 3)
+
+
+class EarningsDateTests(SimpleTestCase):
+    def test_next_or_last_earnings(self):
+        from myapp.views import earnings_info
+
+        on = date(2026, 12, 8)
+        upcoming = earnings_info({"Earnings": "Jan 28 AMC"}, on)
+        self.assertEqual((upcoming["day"], upcoming["upcoming"], upcoming["days"]), (date(2027, 1, 28), True, 51))
+        past = earnings_info({"Earnings": "Nov 19 BMO"}, on)
+        self.assertFalse(past["upcoming"])
+        self.assertIsNone(earnings_info({}, on))

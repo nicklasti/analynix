@@ -1,0 +1,72 @@
+{% load static analynix %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+    {% include "partials/ad.html" %}
+
+<div class="container-fluid align-items-center justify-content-center">
+    <section class="section">
+        <div class="row mt-3">
+            <div class="col-md-12">
+                <h1 class="list-title">Fund Flows</h1>
+                <p class="list-intro">Stocks that institutions (funds, pensions, banks) {% if side == "selling" %}cut{% else %}added to{% endif %} most over the past 3 months: the change in the shares they hold, from their quarterly SEC filings (13F). Insider change is the company's own executives and directors over 6 months.</p>
+                {% include "partials/list_tabs.html" %}
+                {% include "partials/list_filters.html" %}
+                {% include "partials/pagination.html" %}
+                <div class="table-scroll">
+                <table class="table table-hover stock-list">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Stock</th>
+                            <th scope="col" class="phone-hide">Company</th>
+                            <th scope="col" title="Change in shares held by institutions, past 3 months">Inst. change</th>
+                            <th scope="col" class="phone-hide" title="Share of the stock institutions hold">Inst. own</th>
+                            <th scope="col" class="phone-hide" title="Change in shares held by insiders, past 6 months">Insider change</th>
+                            <th scope="col" title="Overall rank among every rated stock">Rank</th>
+                            <th scope="col">Rating</th>
+                            <th scope="col" class="phone-hide">Perf.</th>
+                            <th scope="col" class="phone-hide">Value</th>
+                            <th scope="col" class="phone-hide">AI</th>
+                            <th scope="col" class="phone-hide">Mkt Cap</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stock in stocks %}
+                        <tr>
+                            <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                            <td><a class="stock-link" href="./overview?text={{stock.name}}">{% logo stock.name 20 %}<span>{{stock.name}}</span></a><span class="phone-only company-under">{{stock.company_name}}</span></td>
+                            <td class="phone-hide">{{stock.company_name}}</td>
+                            <td class="{% if stock.inst_trans >= 0 %}up{% else %}down{% endif %}">{{stock.inst_trans|signed_percent}}</td>
+                            <td class="phone-hide">{% if stock.inst_own is not None %}{{stock.inst_own|floatformat:1}}%{% else %}–{% endif %}</td>
+                            <td class="phone-hide{% if stock.insider_trans is not None %}{% if stock.insider_trans >= 0 %} up{% else %} down{% endif %}{% endif %}">{% if stock.insider_trans is not None %}{{stock.insider_trans|signed_percent}}{% else %}–{% endif %}</td>
+                            <td>{% if stock.overall_rank %}#{{stock.overall_rank}}{% else %}–{% endif %}</td>
+                            <td>{{stock.grade_buttons.overall_grade}}</td>
+                            <td class="phone-hide">{{stock.grade_buttons.performance_grade}}</td>
+                            <td class="phone-hide">{{stock.grade_buttons.valuation_grade}}</td>
+                            <td class="phone-hide">{{stock.grade_buttons.ai_grade}}</td>
+                            <td class="phone-hide">{{stock.mkt_cap_short}}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="12" class="list-empty">No stocks match these filters. <a href="{{request.path}}">Clear filters</a></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% include "partials/pagination.html" %}
+            </div>
+        </div>
+    </section>
+</div>
+
+{% include "pwa/install_prompt.html" %}
+    {% include "partials/ad.html" %}
+</body>
+</html>

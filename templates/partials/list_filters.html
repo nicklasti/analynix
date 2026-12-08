@@ -3,6 +3,7 @@
 <details class="list-filters"{% if filters.count %} open{% endif %}>
     <summary>Filters{% if filters.count %} <span class="filter-count">{{filters.count}}</span>{% endif %}</summary>
     <form method="get" class="list-filters-form" data-auto-submit>
+        {% for name, value in filters.hidden %}<input type="hidden" name="{{name}}" value="{{value}}">{% endfor %}
         <label>Industry
             <select name="industry">
                 <option value="">Any industry</option>

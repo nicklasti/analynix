@@ -42,6 +42,9 @@ class ViewTests(TestCase):
         stock("OLD", "C+", 60.0, gpt_analysis={})
         StockInfo.objects.filter(name="OLD").update(prices=json.dumps([1.0, 2.0, 3.0]))
         # The lists read the list table, which grading normally rebuilds.
+        # Ranks come from grading; set them here in score order.
+        for rank, name in enumerate(StockInfo.objects.order_by("-overall_grade_num").values_list("name", flat=True), 1):
+            StockInfo.objects.filter(name=name).update(overall_rank=rank, rated_count=6)
         rebuild_summary(list(StockInfo.objects.all()))
 
     def test_index_suggests_the_top_stock(self):
@@ -139,7 +142,7 @@ class ViewTests(TestCase):
         self.assertContains(response, '<button class="btn btn-warning">B+</button>', html=True)
 
     def test_every_page_has_one_ad_loader_and_the_loading_bar(self):
-        for url in ("/", "/overview?text=GOOD", "/beststocks", "/worststocks", "/shortsqueeze", "/about", "/privacy"):
+        for url in ("/", "/overview?text=GOOD", "/rankings", "/fundflows", "/calendar", "/shortsqueeze", "/about", "/privacy"):
             content = self.client.get(url).content.decode()
             self.assertEqual(content.count("adsbygoogle.js"), 1, url)
             self.assertIn("app.js", content, url)
@@ -165,19 +168,23 @@ class ViewTests(TestCase):
     def test_empty_search_goes_home(self):
         self.assertRedirects(self.client.get("/overview"), "/")
 
-    def test_top_rated_is_b_or_better_best_first(self):
-        response = self.client.get("/beststocks")
+    def test_rankings_best_first_then_worst_first(self):
+        response = self.client.get("/rankings")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([s.name for s in response.context["best_stock_list"]], ["GOOD", "FINE"])
+        self.assertEqual([s.name for s in response.context["stocks"]], ["GOOD", "FINE", "OLD", "MEH", "POOR", "BAD"])
+        response = self.client.get("/rankings", {"sort": "worst"})
+        self.assertEqual([s.name for s in response.context["stocks"]][:2], ["BAD", "POOR"])
 
-    def test_low_rated_is_d_or_worse_worst_first(self):
-        response = self.client.get("/worststocks")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual([s.name for s in response.context["worst_stock_list"]], ["BAD", "POOR"])
+    def test_old_best_and_worst_addresses_move_to_the_rankings(self):
+        self.assertRedirects(self.client.get("/beststocks"), "/rankings", status_code=301)
+        self.assertRedirects(
+            self.client.get("/worststocks", {"page": "2"}), "/rankings?page=2&sort=worst", status_code=301,
+            fetch_redirect_response=False,
+        )
 
     def test_list_columns_line_up(self):
         # Headers are Rating, Perf., Value, AI.
-        content = self.client.get("/beststocks").content.decode()
+        content = self.client.get("/rankings").content.decode()
         row = content[content.index("GOOD Inc") :]
         row = row[: row.index("</tr>")]
         self.assertLess(row.index(">A+</button>"), row.index(">B</button>"))
@@ -207,10 +214,10 @@ class ViewTests(TestCase):
         self.assertLess(content.index("<td>1</td>"), content.index("MEH Inc"))
         self.assertIn("<td>30.00</td>", content)
 
-    def test_top_rated_rows_are_numbered(self):
-        content = self.client.get("/beststocks").content.decode()
-        self.assertLess(content.index("<td>1</td>"), content.index("GOOD Inc"))
-        self.assertLess(content.index("<td>2</td>"), content.index("FINE Inc"))
+    def test_rankings_rows_show_the_rank(self):
+        content = self.client.get("/rankings").content.decode()
+        self.assertLess(content.index("<td>#1</td>"), content.index("GOOD Inc"))
+        self.assertLess(content.index("<td>#2</td>"), content.index("FINE Inc"))
 
     def test_metric_labels_show_the_period(self):
         response = self.client.get("/overview", {"text": "GOOD"})
@@ -228,7 +235,7 @@ class ViewTests(TestCase):
         self.assertIn('addEventListener("fetch"', worker.content.decode())
 
     def test_every_page_offers_the_home_screen_app(self):
-        for url in ("/", "/about", "/beststocks", "/overview?text=GOOD"):
+        for url in ("/", "/about", "/rankings", "/overview?text=GOOD"):
             response = self.client.get(url)
             self.assertContains(response, 'rel="manifest"')
             self.assertContains(response, 'id="install-prompt"')

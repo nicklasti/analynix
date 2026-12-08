@@ -243,10 +243,10 @@ class PageSectionTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_list_filters(self):
-        response = self.client.get("/beststocks", {"industry": "Semiconductors"})
+        response = self.client.get("/rankings", {"industry": "Semiconductors"})
         self.assertContains(response, 'href="./overview?text=CHIP"')
         self.assertNotContains(response, 'href="./overview?text=SOFT"')
-        response = self.client.get("/worststocks", {"industry": "Semiconductors"})
+        response = self.client.get("/rankings", {"industry": "Semiconductors", "sort": "worst"})
         self.assertNotContains(response, 'href="./overview?text=SOFT"')
         response = self.client.get("/shortsqueeze", {"short": "20"})
         self.assertContains(response, 'href="./overview?text=SOFT"')

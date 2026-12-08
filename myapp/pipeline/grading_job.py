@@ -16,7 +16,7 @@ from myapp.grading import (
     metric_values,
 )
 from myapp.models import GroupStats, StockInfo, StockSummary
-from myapp.stats import group_medians
+from myapp.stats import fact_number, group_medians
 
 from .formatting import MISSING, human_format, percent
 
@@ -155,6 +155,11 @@ def regrade_all():
     return {grade: counts.get(grade, 0) for grade in (*GRADES, NO_GRADE)}
 
 
+def _fact(stock, key):
+    facts = stock.key_facts if isinstance(stock.key_facts, dict) else {}
+    return fact_number(facts.get(key))
+
+
 def rebuild_summary(stocks):
     """Replace the list table (StockSummary) with the freshly graded stocks."""
     rows = [
@@ -176,6 +181,9 @@ def rebuild_summary(stocks):
             dtc=stock.dtc,
             short_float=stock.short_float,
             short_float_float=stock.short_float_float,
+            inst_own=_fact(stock, "Inst Own"),
+            inst_trans=_fact(stock, "Inst Trans"),
+            insider_trans=_fact(stock, "Insider Trans"),
         )
         for stock in stocks
     ]

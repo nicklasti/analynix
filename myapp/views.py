@@ -8,28 +8,31 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.core.paginator import Paginator
+from django.db.models import F
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .grading import GRADES, LOW_GRADES, NO_GRADE, TOP_GRADES
-from .models import CompanyReport, GroupStats, StockInfo, StockSummary, grade_button
+from .grading import GRADES, NO_GRADE
+from .models import CompanyReport, GroupStats, SiteFact, StockInfo, StockSummary, grade_button
+from .page_cache import cached_page
 from .display import price_return, squeeze_verdict, statement_tables
 from .stats import PERFORMANCE_MORE, SHARES_ROWS, VALUATION_MORE, fact_number, fact_rows
+from .pipeline.market import today as market_today
+from .pipeline.market import earnings_date, trending_ticker
 from .pipeline.news import recent_news
 from .pipeline.quotes import current_price
 
 STOCKS_PER_PAGE = 100
 
+@cached_page
 def index(request):
-    """Home page. The search box starts out filled with the top-rated stock."""
-    top_stock = (
-        StockInfo.objects.filter(overall_grade__in=TOP_GRADES)
-        .order_by("-overall_grade_num")
-        .values_list("name", flat=True)
-        .first()
+    """Home page. The search box starts out filled with this week's trending stock
+    (picked with the daily market brief), or the top-rated one."""
+    stock = trending_ticker() or (
+        StockSummary.objects.filter(overall_rank__isnull=False).order_by("overall_rank").values_list("name", flat=True).first()
     )
-    return render(request, "index.html", {"stock": top_stock or ""})
+    return render(request, "index.html", {"stock": stock or ""})
 
 
 def about(request):
@@ -67,6 +70,7 @@ def ads_txt(request):
 COMPARABLES = 5
 
 
+@cached_page
 def overview(request):
     """The page for one stock: price chart, metrics, grades, AI analysis, financials,
     comparable companies, analyst targets, insider trades, holders, news and shares."""
@@ -106,6 +110,7 @@ def overview(request):
         "compare_chart": compare_chart,
         "targets": analyst_targets(stock, facts),
         "squeeze": squeeze_info(stock, facts),
+        "earnings": earnings_info(facts),
     }
     return render(request, "overview.html", context)
 
@@ -155,6 +160,17 @@ def compare_series(stock, years=5):
     return points
 
 
+def earnings_info(facts, on=None):
+    """The next (or, until it's announced, the last) earnings report from finviz's
+    "Earnings" statistic: {"day", "timing", "upcoming", "days"}, or None."""
+    on = on or market_today()
+    parsed = earnings_date(facts.get("Earnings"), on)
+    if not parsed:
+        return None
+    day, timing = parsed
+    return {"day": day, "timing": timing, "upcoming": day >= on, "days": (day - on).days}
+
+
 def analyst_targets(stock, facts):
     """The consensus target and recent rating changes, for the analyst box."""
     ratings = [r for r in (stock.analyst_ratings or []) if isinstance(r, dict)]
@@ -190,14 +206,139 @@ def squeeze_info(stock, facts):
     }
 
 
+RANKING_ORDERS = (("best", "Best first", "-overall_score"), ("worst", "Worst first", "overall_score"))
+
+
+@cached_page
+def rankings(request):
+    """Every rated stock by its overall rank (#1 = best), with the list filters."""
+    stocks, filters = _filtered(request, StockSummary.objects.filter(overall_rank__isnull=False))
+    order = next((o for o in RANKING_ORDERS if o[0] == request.GET.get("sort")), RANKING_ORDERS[0])
+    if order[0] != "best":
+        filters["query"] = "&".join(filter(None, [filters["query"], f"sort={order[0]}"]))
+        filters["hidden"] = [("sort", order[0])]
+    base = filters["base_query"]
+    page_obj = Paginator(stocks.order_by(order[2], "name"), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
+    rows = list(page_obj.object_list)
+    _add_grade_buttons(rows)
+    context = {
+        "page_obj": page_obj,
+        "stocks": rows,
+        "filters": filters,
+        "tab_groups": [_tabs(base, {}, "sort", [(v, label) for v, label, _ in RANKING_ORDERS], order[0], "best")],
+    }
+    return render(request, "rankings.html", context)
+
+
 def beststocks(request):
-    """Stocks graded B or better, best first."""
-    return _stock_list(request, "beststocks.html", TOP_GRADES, "-overall_score", "best_stock_list")
+    """Old address of the top of the rankings."""
+    return _moved(request, "rankings", {})
 
 
 def worststocks(request):
-    """Stocks graded D or worse, worst first."""
-    return _stock_list(request, "worststocks.html", LOW_GRADES, "overall_score", "worst_stock_list")
+    """Old address of the bottom of the rankings."""
+    return _moved(request, "rankings", {"sort": "worst"})
+
+
+def _tabs(base, keep, param, options, current, default):
+    """Links for a row of tabs (e.g. Best first / Worst first) that keep the filters."""
+    links = []
+    for value, label in options:
+        parts = [base] + [f"{k}={quote(v)}" for k, v in keep.items()]
+        if value != default:
+            parts.append(f"{param}={quote(value)}")
+        query = "&".join(p for p in parts if p)
+        links.append({"label": label, "href": f"?{query}" if query else "?", "active": value == current})
+    return links
+
+
+def _moved(request, name, extra):
+    query = request.GET.copy()
+    for key, value in extra.items():
+        query[key] = value
+    target = reverse(name) + (f"?{query.urlencode()}" if query else "")
+    return redirect(target, permanent=True)
+
+
+FLOW_SIDES = (
+    ("buying", "Buying", "-inst_trans", "inst_trans__gt"),
+    ("selling", "Selling", "inst_trans", "inst_trans__lt"),
+)
+FLOW_SORTS = (("flow", "Biggest change"), ("rank", "Best rated"))
+
+
+@cached_page
+def fund_flows(request):
+    """Stocks institutions (funds, pensions, banks) bought or sold most over the past
+    3 months, from finviz's "Inst Trans": the change in shares they hold, in percent."""
+    side = next((s for s in FLOW_SIDES if s[0] == request.GET.get("side")), FLOW_SIDES[0])
+    sort = request.GET.get("sort") if request.GET.get("sort") in dict(FLOW_SORTS) else "flow"
+    stocks = StockSummary.objects.filter(**{side[3]: 0})
+    stocks, filters = _filtered(request, stocks)
+    extra = [f"side={side[0]}"] if side[0] != "buying" else []
+    if sort != "flow":
+        extra.append(f"sort={sort}")
+    filters["query"] = "&".join(filter(None, [filters["query"], *extra]))
+    filters["hidden"] = [tuple(item.split("=", 1)) for item in extra]
+    order = (F("overall_rank").asc(nulls_last=True), "name") if sort == "rank" else (side[2], "name")
+    base = filters["base_query"]
+    page_obj = Paginator(stocks.order_by(*order), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
+    rows = list(page_obj.object_list)
+    _add_grade_buttons(rows)
+    context = {
+        "page_obj": page_obj,
+        "stocks": rows,
+        "filters": filters,
+        "side": side[0],
+        "tab_groups": [
+            _tabs(base, {"sort": sort} if sort != "flow" else {}, "side", [(v, label) for v, label, _, _ in FLOW_SIDES], side[0], "buying"),
+            _tabs(base, {"side": side[0]} if side[0] != "buying" else {}, "sort", FLOW_SORTS, sort, "flow"),
+        ],
+    }
+    return render(request, "fund_flows.html", context)
+
+
+@cached_page
+def calendar(request):
+    """The economic calendar (reports, Fed meetings, big earnings) and the AI's
+    week-in-the-markets brief."""
+    on = market_today()
+    saved = SiteFact.get("economic_calendar", {}) or {}
+    brief = SiteFact.get("market_brief", {}) or {}
+    week_start = on - timedelta(days=on.weekday())
+    days = {}
+    for event in saved.get("events", []):
+        if event.get("importance", 1) < 2 or event["date"] < (week_start - timedelta(days=7)).isoformat():
+            continue
+        days.setdefault(event["date"], []).append(event)
+    fomc = [m for m in saved.get("fomc", []) if m["end"] >= on.isoformat()][:4]
+    fed_days = {m["end"] for m in fomc}
+    weeks = []
+    for offset, title in ((-1, "Last week"), (0, "This week"), (1, "Next week"), (2, "In two weeks")):
+        start = week_start + timedelta(weeks=offset)
+        week_days = []
+        for n in range(7):
+            day = start + timedelta(days=n)
+            iso = day.isoformat()
+            events = days.get(iso, [])
+            if offset in (-1, 2):
+                events = [e for e in events if e.get("importance", 1) >= 3]  # just the big ones
+            if events or iso in fed_days:
+                week_days.append({"date": day, "iso": iso, "events": events, "fed": iso in fed_days, "today": day == on, "past": day < on})
+        if week_days:
+            weeks.append({"title": title, "days": week_days, "current": offset == 0})
+    earnings = [e for e in saved.get("earnings", []) if e["date"] >= on.isoformat()]
+    for item in earnings:
+        item["day"] = date.fromisoformat(item["date"])
+    context = {
+        "brief": brief,
+        "brief_date": date.fromisoformat(brief["date"]) if brief.get("date") else None,
+        "weeks": weeks,
+        "fomc": [{**m, "start_day": date.fromisoformat(m["start"]), "end_day": date.fromisoformat(m["end"])} for m in fomc],
+        "earnings": earnings[:40],
+        "today": on,
+    }
+    return render(request, "calendar.html", context)
 
 
 def live_quote(request):
@@ -233,20 +374,13 @@ SIZES = (
 SHORT_FLOAT_MINIMUMS = ("5", "10", "20", "30")
 
 
+@cached_page
 def shortsqueeze(request):
     """The stocks with the most days to cover (shares sold short / average daily volume)."""
     stocks, filters = _filtered(request, StockSummary.objects.filter(dtc__isnull=False), short_float=True)
     rows = list(stocks.order_by("-dtc", "name")[:SQUEEZE_LIST_SIZE])
     _add_grade_buttons(rows)
     return render(request, "shortsqueeze.html", {"stocks": rows, "filters": filters})
-
-
-def _stock_list(request, template, grades, order, list_name):
-    stocks, filters = _filtered(request, StockSummary.objects.filter(overall_grade__in=grades))
-    page_obj = Paginator(stocks.order_by(order, "name"), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
-    rows = list(page_obj.object_list)
-    _add_grade_buttons(rows)
-    return render(request, template, {"page_obj": page_obj, list_name: rows, "filters": filters})
 
 
 def _add_grade_buttons(rows):
@@ -303,6 +437,7 @@ def _filtered(request, stocks, short_float=False):
         # The current filters as a query string, for the page links.
         "query": "&".join(f"{key}={quote(value)}" for key, value in chosen.items()),
     }
+    filters["base_query"] = filters["query"]
     return stocks, filters
 
 
