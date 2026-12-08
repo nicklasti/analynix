@@ -176,3 +176,5 @@ machine's state, how long three pages take to load, and the server's recent logs
   columns were swapped on the list pages, the 404 page returned status 200, `/copyright`
   pointed at a deleted template, plotly.js was inlined into every stock page (several MB),
   and a script error fired on every page.
+
+The About page shows `SITE_VERSION_DATE` (in `analynix/settings.py`) as the latest version. Change it when releasing new features, not for data refreshes.
