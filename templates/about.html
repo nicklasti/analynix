@@ -11,49 +11,91 @@
 
     {% include "partials/nav.html" %}
 
-    <div class = "container-fluid align-items-left justify-content-center">
-        <div class="row mt-2 mb-3 mb-sm-3 justify-content-sm-center">
-            <div class="col-12 col-sm-12 mb-1 mb-sm-1 p-sm-3 text-center justify-content-sm-center text-sm-center " style="color: white;background-color: #1f2d35; border-radius: 45px;">
-                <h6 class="pl-4 pt-3 pb-3 bolded">About</h6>
-            </div>
-            <div class="mr-2 ml-2">
-                <div class="col-12 col-sm-12 mb-3 mb-sm-3 p-5 p-sm-5" style="background-color: #293b45; border-radius: 15px;">
-                    <div class="mb-4">
-                        <h6><span class="bolded" style="color:rgb(175, 212, 239);">About</span></h6>
+    <main class="about">
+        <section class="about-card about-hero">
+            <h1>Stock grades in plain English</h1>
+            <p>Nixreenr grades every U.S.-listed stock against the companies most like it, so you can tell at a glance whether it's a leader or a laggard in its industry, and why.</p>
+            <ul class="about-points">
+                <li><strong>One clear grade</strong> from A+ to F- for every stock, plus a rank among all stocks and within its industry.</li>
+                <li><strong>A plain-language write-up</strong> of each company: what it does well, where it's weak, and what to watch.</li>
+                <li><strong>Lists that do the digging:</strong> stock rankings, fund flows, short squeeze candidates and the market calendar.</li>
+            </ul>
+            <p class="about-by">Built by <a href="https://www.linkedin.com/in/nick-lasti/" target="_blank" rel="noopener noreferrer">Nick Lastihenos</a>.</p>
+        </section>
+
+        <section class="about-card">
+            <h2>How grades work</h2>
+            <ol class="about-steps">
+                <li>
+                    <h3>Compared with its peers</h3>
+                    <p>A bank is judged against other banks, not against a chip maker. If an industry is too small for a fair comparison, the stock is compared with its whole sector.</p>
+                </li>
+                <li>
+                    <h3>Twelve numbers, two groups</h3>
+                    <p><strong>Performance:</strong> revenue, revenue growth, EBITDA growth, expected earnings growth, earnings and profit margin.</p>
+                    <p><strong>Valuation:</strong> P/E, forward P/E, PEG, EPS, price-to-sales and price-to-book. For these, cheaper scores better.</p>
+                </li>
+                <li>
+                    <h3>Graded on a curve</h3>
+                    <p>Each number gets a letter based on how many peers the stock beats. Most stocks land near a C; only the very best and worst reach the ends.</p>
+                    <div class="about-curve" aria-label="Share of stocks per grade">
+                        <span class="g-a">A+ <small>top 3%</small></span>
+                        <span class="g-b">B <small>top ~24%</small></span>
+                        <span class="g-c">C <small>middle 14%</small></span>
+                        <span class="g-d">D <small>bottom ~24%</small></span>
+                        <span class="g-f">F- <small>bottom 3%</small></span>
                     </div>
-                    <h6 style="color:white; line-height: 1.6;">
-                        Nixreenr grades U.S.-listed stocks against their industry peers using public market data.
-                        <br><br>
-                        Built by <a href="https://www.linkedin.com/in/nick-lasti/" target="_blank" rel="noopener noreferrer">Nick Lastihenos</a>.
-                    </h6>
+                    <p class="muted">Missing data is skipped, never counted as a zero. A company losing money gets no P/E grade; its losses already show up in earnings and margin.</p>
+                </li>
+                <li>
+                    <h3>One overall rating</h3>
+                    <p>All the grades are averaged, with the AI analyst's grade counting as one more input, and the result is ranked against every stock. That rank is the order on the Stock Rankings page.</p>
+                </li>
+            </ol>
+        </section>
+
+        <section class="about-card">
+            <h2>Where the data comes from</h2>
+            <dl class="about-data">
+                <div>
+                    <dt>Company numbers &amp; headlines</dt>
+                    <dd><a href="https://finviz.com/" target="_blank" rel="noopener noreferrer">Finviz</a></dd>
                 </div>
-                <div class="col-12 col-sm-12 mb-3 mb-sm-3 p-5 p-sm-5" style="background-color: #293b45; border-radius: 15px;">
-                    <div class="mb-4">
-                        <h6><span class="bolded" style="color:rgb(175, 212, 239);">How grades work</span></h6>
-                    </div>
-                    <h6 style="color:white; line-height: 1.6;">
-                        Each stock is ranked against its industry on eleven metrics: revenue, revenue growth, EBITDA growth, forward EPS growth, earnings, profit margin, P/E, forward P/E, EPS, P/S and P/B. Industries with too few stocks are compared with their sector instead.
-                        <br><br>
-                        Each ranking becomes a letter grade on a bell curve: roughly the top 3% get an A+, the middle 14% a C and the bottom 3% an F-. Missing data is skipped.
-                        <br><br>
-                        The Stock Rating combines all the metric grades with an AI analyst's grade and ranks the result against every stock. <span style="color:rgb(175, 212, 239);">Top Rated</span> means B or better; <span style="color:rgb(175, 212, 239);">Low Rated</span> means D or worse.
-                    </h6>
+                <div>
+                    <dt>Prices &amp; charts</dt>
+                    <dd><a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer">Yahoo Finance</a></dd>
                 </div>
-                <div class="col-12 col-sm-12 mb-3 mb-sm-3 p-5 p-sm-5" style="background-color: #293b45; border-radius: 15px;">
-                    <div class="mb-4">
-                        <h6><span class="bolded" style="color:rgb(175, 212, 239);">Data</span></h6>
-                    </div>
-                    <h6 style="color:white; line-height: 1.6;">
-                        Fundamentals and headlines come from <a href="https://finviz.com/" target="_blank" rel="noopener noreferrer">Finviz</a>, prices from <a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer">Yahoo Finance</a>, and the AI summaries from OpenAI. Prices refresh live when you open a stock. Headlines update every weeknight; fundamentals, grades and AI summaries every Saturday.
-                    </h6>
+                <div>
+                    <dt>Fed meeting dates</dt>
+                    <dd><a href="https://www.federalreserve.gov/" target="_blank" rel="noopener noreferrer">Federal Reserve</a></dd>
                 </div>
-                <div class="col-12 col-sm-12 mb-3 mb-sm-3 p-5 p-sm-5" style="background-color: #293b45; border-radius: 15px;">
-                    <h6><span class="bolded" style="color:rgb(238, 97, 72);">Not financial advice.</span>
-                        <span style="color: white;">&nbsp;&middot;&nbsp;</span><a href="./privacy">Privacy policy</a></h6>
+                <div>
+                    <dt>Write-ups &amp; market brief</dt>
+                    <dd>AI (OpenAI), from the numbers and news on each page</dd>
                 </div>
-            </div>
-        </div>
-    </div>
+            </dl>
+            <h3 class="about-sub">When it updates</h3>
+            <dl class="about-data">
+                <div>
+                    <dt>Live</dt>
+                    <dd>Price, when you open a stock</dd>
+                </div>
+                <div>
+                    <dt>Every weeknight</dt>
+                    <dd>Closing prices, headlines, calendar and market brief</dd>
+                </div>
+                <div>
+                    <dt>Every Saturday</dt>
+                    <dd>Company numbers, grades, ranks and AI write-ups</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="about-card about-foot">
+            <p><span class="about-warn">Not financial advice.</span> Grades and write-ups can be wrong or out of date; do your own research before you invest.</p>
+            <p><a href="./privacy">Privacy policy</a></p>
+        </section>
+    </main>
     {% include "partials/ad.html" with ad_slot="4497939517" %}
 
 
