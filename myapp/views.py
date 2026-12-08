@@ -1,6 +1,7 @@
 """Views for the Analynix website."""
 
 import json
+from datetime import date, timedelta
 import math
 import random
 from urllib.parse import quote
@@ -138,14 +139,14 @@ def comparable_companies(stock, count=COMPARABLES):
 
 
 def compare_series(stock, years=5):
-    """Closing prices for the comparison chart: every day for the last year, every
+    """Closing prices for the comparison chart: every day for the last 3 months, every
     5th trading day before that, back `years` years."""
     dates, prices = _price_series(stock)
     if not prices:
         return []
     last = dates[-1]
     start = f"{int(last[:4]) - years}{last[4:]}"
-    daily_from = f"{int(last[:4]) - 1}{last[4:]}"
+    daily_from = (date.fromisoformat(last) - timedelta(days=92)).isoformat()
     points = []
     for index, (day, price) in enumerate(zip(dates, prices)):
         if day < start or (day < daily_from and index % 5):

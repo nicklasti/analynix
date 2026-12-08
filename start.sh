@@ -16,6 +16,6 @@ fi
 exec gunicorn analynix.wsgi:application \
     --bind 0.0.0.0:8080 \
     --workers "${WEB_CONCURRENCY:-2}" \
-    --threads 4 \
+    --threads 8 \
     --timeout 60 \
     --access-logfile -
