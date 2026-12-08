@@ -387,7 +387,8 @@ def live_quote(request):
 
 def random_stock(request):
     """A random rated stock's page (the "random stock" button on the home page)."""
-    tickers = list(StockInfo.objects.exclude(overall_grade=NO_GRADE).values_list("name", flat=True))
+    # From the small summary table: scanning the full stock table took over 30 seconds.
+    tickers = list(StockSummary.objects.filter(overall_rank__isnull=False).values_list("name", flat=True))
     if not tickers:
         return redirect("index")
     response = redirect(f"{reverse('overview')}?text={quote(random.choice(tickers))}")
