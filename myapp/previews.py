@@ -74,9 +74,23 @@ def _png(image):
     return buffer.getvalue()
 
 
+def logo_card():
+    """The default card: just the logo, large and centred."""
+    image = Image.new("RGB", (WIDTH, HEIGHT), BACKGROUND)
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((36, 36, WIDTH - 36, HEIGHT - 36), radius=32, fill=CARD)
+    logo = Image.open(ASSETS / "logo.png").convert("RGBA")
+    width = 760
+    logo = logo.resize((width, round(logo.height * width / logo.width)), Image.LANCZOS)
+    image.paste(logo, ((WIDTH - logo.width) // 2, (HEIGHT - logo.height) // 2), logo)
+    return _png(image)
+
+
 def page_card(page):
-    """The card for a list page (or "default")."""
-    title, subtitle, accent = PAGES.get(page, PAGES["default"])
+    """The card for a list page (or the logo card for "default")."""
+    if page not in PAGES or page == "default":
+        return logo_card()
+    title, subtitle, accent = PAGES[page]
     image, draw = _base(accent)
     font, title = _fit(draw, title, 104, WIDTH - 184, bold=True)
     draw.text((92, 330), title, font=font, fill=WHITE, anchor="ls")

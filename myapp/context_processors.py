@@ -20,7 +20,7 @@ def link_preview(request):
     card = PAGE_CARDS.get(url_name, "default")
     title = OG_TITLES.get(card, "Nixreenr")
     description = PAGES[card][1]
-    image = f"{site}/preview/{card}.png?v=2"
+    image = f"{site}/preview/{card}.png?v={3 if card == 'default' else 2}"
     if url_name == "overview":
         from .models import StockSummary
 
