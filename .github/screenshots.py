@@ -35,6 +35,14 @@ with sync_playwright() as playwright:
             page.wait_for_timeout(1500)
             page.screenshot(path=OUT / f"{device}-{name}.png", full_page=device == "phone")
             print("saved", device, name, flush=True)
+        # The calendar's timeline of reports, starting at its heading.
+        page.goto(SITE + "/calendar", wait_until="networkidle")
+        page.evaluate(
+            "() => { const h = [...document.querySelectorAll('h2')].find(e => e.textContent.includes('Economic calendar'));"
+            " window.scrollTo(0, h.closest('section, div').getBoundingClientRect().top + window.scrollY - 12); }"
+        )
+        page.wait_for_timeout(800)
+        page.screenshot(path=OUT / f"{device}-calendar-timeline.png")
         context.close()
     browser.close()
 
