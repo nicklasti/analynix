@@ -7,10 +7,12 @@ python manage.py migrate --noinput
 if [ "${RUN_SCHEDULER:-1}" = "1" ]; then
     # Unless a full update has finished in the last 6 days, run one now: a brand-new
     # database, or an update that a restart or redeploy cut short, is picked up again.
-    python manage.py update_all --if-older-than 6 &
+    # The data jobs run at low priority (nice) so visitors' pages always come first on
+    # the machine's one CPU: a regrade or backup once starved the site for minutes.
+    nice -n 15 python manage.py update_all --if-older-than 6 &
     # One-off work a new release needs (backfilling new data), once; see catch_up.py.
-    python manage.py catch_up &
-    python manage.py run_scheduler &
+    nice -n 15 python manage.py catch_up &
+    nice -n 15 python manage.py run_scheduler &
 fi
 
 exec gunicorn analynix.wsgi:application \

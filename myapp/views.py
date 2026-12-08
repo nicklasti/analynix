@@ -119,10 +119,10 @@ def comparable_companies(stock, count=COMPARABLES):
     """The best-rated stocks in the same industry (or sector, if the industry is small),
     with this stock first, and their price histories for the comparison chart."""
     rated = StockSummary.objects.exclude(overall_grade=NO_GRADE).exclude(name=stock.name)
-    peers = list(rated.filter(industry=stock.industry).order_by("-overall_score", "name")[:count])
+    peers = list(rated.filter(industry=stock.industry).order_by(F("overall_rank").asc(nulls_last=True), "name")[:count])
     scope = "industry"
     if len(peers) < 3:
-        peers = list(rated.filter(sector=stock.sector).order_by("-overall_score", "name")[:count])
+        peers = list(rated.filter(sector=stock.sector).order_by(F("overall_rank").asc(nulls_last=True), "name")[:count])
         scope = "sector"
     if not peers:
         return {}, []
@@ -206,7 +206,9 @@ def squeeze_info(stock, facts):
     }
 
 
-RANKING_ORDERS = (("best", "Best first", "-overall_score"), ("worst", "Worst first", "overall_score"))
+# Ordered by the rank number itself, so the list always reads #1, #2, #3 (stocks whose
+# scores round to the same number used to come out by name instead).
+RANKING_ORDERS = (("best", "Best first", "overall_rank"), ("worst", "Worst first", "-overall_rank"))
 
 
 @cached_page

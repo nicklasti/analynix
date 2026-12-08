@@ -648,6 +648,17 @@ a.news-item:active .news-title {
     background: transparent;
     border-color: #7c9cec;
 }
+.btn-outline-purple {
+    color: #b98cf5;
+    background: transparent;
+    border-color: #b98cf5;
+}
+.btn-outline-purple:hover,
+.btn-outline-purple:focus {
+    color: #fff;
+    background: #9b6be0;
+    border-color: #9b6be0;
+}
 .btn-outline-random:hover,
 .btn-outline-random:focus {
     color: #fff;
@@ -1408,4 +1419,82 @@ a.news-item:active .news-title {
 }
 .earnings-when b {
     color: #7c9cec;
+}
+
+/* ---- Home page: everything on one screen, phones included ----------------- */
+.landing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(14px, 3vh, 28px);
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+.landing-logo-img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(460px, 86vw);
+    max-height: 22vh;
+}
+.landing-form {
+    display: flex;
+    gap: 8px;
+    width: min(360px, 100%);
+}
+.landing-form input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 46px;
+    border: 0;
+    border-radius: 10px;
+    text-align: center;
+    font-size: 18px;
+}
+.landing-form .btn {
+    height: 46px;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 16px;
+}
+.landing-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: min(360px, 100%);
+}
+.landing-buttons .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    border-radius: 10px;
+    font-size: 16px;
+}
+.landing-buttons .wide {
+    grid-column: 1 / -1;
+}
+.landing-foot {
+    margin: 0;
+    color: #fff;
+    font-size: 13px;
+    text-align: center;
+}
+@media (max-height: 640px) {
+    .landing-logo-img {
+        max-height: 16vh;
+    }
+    .landing-buttons .btn,
+    .landing-form input,
+    .landing-form .btn {
+        min-height: 40px;
+        height: 40px;
+    }
+}
+
+/* An odd last button in the phone menu (about) takes the whole row. */
+.site-nav-links a:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
 }

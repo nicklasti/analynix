@@ -8,80 +8,25 @@
 </head>
 
 <body>
+<main class="landing">
+    <img class="landing-logo-img" src="{% static 'long_logo_2.svg' %}" alt="Nixreenr" width="520" height="260">
 
-    <div class="container-fluid enterbox mt-sm-0 pt-sm-5">
+    <form class="landing-form" method="GET" action="overview" role="search">
+        <input type="text" name="text" id="text" aria-label="Stock ticker" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" onFocus="this.select()" style="text-transform:uppercase" value="{{stock}}">
+        <button type="submit" class="btn btn-custom">search</button>
+    </form>
 
-        <div class="row mt-sm-5 landing-logo">
-            <div class = "container d-flex justify-content-center align-items-center pt-lg-5 mt-5 mb-lg-5">
-            <img src="{% static 'long_logo_2.svg' %}" width="200%" class="mt-5 ml-lg-5 pr-lg-5 mb-sm-5" height="200%">
-            </div>
-        </div>
+    <nav class="landing-buttons" aria-label="Main">
+        <a href="./random" rel="nofollow" class="btn btn-outline-random wide">random stock</a>
+        <a href="./rankings" class="btn btn-outline-success">stock rankings</a>
+        <a href="./fundflows" class="btn btn-outline-warning">fund flows</a>
+        <a href="./shortsqueeze" class="btn btn-outline-danger">short squeeze</a>
+        <a href="./calendar" class="btn btn-outline-purple">calendar</a>
+        <a href="./about" class="btn btn-outline-custom wide">about</a>
+    </nav>
 
-
-        <div class="row mt-5 landing-search">
-            <div class = "container d-flex justify-content-center align-items-center">
-                <form id="registerForm" method="GET" action="overview">
-                    <div class="input-group">
-                    <input type="text" class="text-center rounded mr-1" name="text" id="text" aria-label="Stock ticker" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" onFocus="this.select()" autofocus="autofocus" style="text-transform:uppercase" value="{{stock}}">
-                    <div class="input-group-append ">
-                        <button type="submit" class="btn btn-custom rounded ml-1">search</button>
-                    </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-        <div class="row mt-3">
-            <div class = "container d-flex justify-content-center align-items-center">
-                <a href="./random" rel="nofollow"><button type="button" class="btn btn-outline-random">random stock</button></a>
-            </div>
-        </div>
-
-        <div class="row mt-3">
-            <div class = "container d-flex justify-content-center align-items-center">
-                <a href="./rankings"><button type="button" class="btn btn-outline-success">stock rankings</button></a>
-            </div>
-        </div>
-
-        <div class="row mt-3">
-            <div class = "container d-flex justify-content-center align-items-center">
-                <a href="./fundflows"><button type="button" class="btn btn-outline-info">fund flows</button></a>
-            </div>
-        </div>
-
-        <div class="row mt-3">
-            <div class = "container d-flex justify-content-center align-items-center">
-                <a href="./shortsqueeze"><button type="button" class="btn btn-outline-warning">short squeeze</button></a>
-            </div>
-        </div>
-
-        <div class="row mt-3">
-            <div class = "container d-flex justify-content-center align-items-center">
-                <a href="./calendar"><button type="button" class="btn btn-outline-custom">market calendar</button></a>
-            </div>
-        </div>
-
-        <div class="row mt-3">
-            <div class = "container d-flex justify-content-center align-items-center">
-                <a href="./about"><button type="button" class="btn btn-outline-custom">about</button></a>
-            </div>
-        </div>
-
-    </div>
-</div>
-<div class="row pt-sm-5 landing-spacer">
-</div>
-<div class="row pt-sm-5 landing-spacer">
-</div>
-<div class="row pb-sm-5 landing-spacer">
-</div>
-    <div class="pt-sm-5 mt-sm-5 landing-footer">
-        <div class="row pt-sm-5 mt-sm-5">
-            <div class="col-12 text-center align-text-bottom pt-5 mt-5">
-                <p><span class="bolded" style="color:white">Disclaimer:</span><span style="color: white;">&nbspNot financial advice</span><span style="color: white;">&nbsp;&middot;&nbsp;</span><a href="./privacy">Privacy policy</a></p>
-            </div>
-        </div>
-    </div>
-
+    <p class="landing-foot"><span class="bolded">Disclaimer:</span> Not financial advice &middot; <a href="./privacy">Privacy policy</a></p>
+</main>
 
 {% include "pwa/install_prompt.html" %}
 </body>

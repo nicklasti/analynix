@@ -46,6 +46,10 @@ def backup_database():
     database = Path(settings.DATABASES["default"]["NAME"])
     folder = data_folder() / "backups"
     folder.mkdir(exist_ok=True)
+    recent = [p for p in folder.glob("db-*.sqlite3") if datetime.now(UTC).timestamp() - p.stat().st_mtime < 86400]
+    if recent:
+        log.info("A backup from the last day already exists (%s); not taking another", recent[0].name)
+        return recent[0]
     if shutil.disk_usage(folder).free < database.stat().st_size * 2.5:
         log.warning("Not enough free disk space for a database backup; skipping it")
         return None
