@@ -89,6 +89,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "myapp.context_processors.link_preview",
             ],
         },
     },
@@ -183,3 +184,9 @@ SCRAPE_DELAY_SECONDS = float(os.environ.get("SCRAPE_DELAY_SECONDS", "2"))
 # The date of the latest release that added features (not a data refresh), shown on
 # the About page. Change it when shipping new features.
 SITE_VERSION_DATE = "2026-12-08"
+
+# The public address, for links that must be absolute (link preview images).
+SITE_URL = os.environ.get("SITE_URL", "https://nixreenr.com")
+# "cards": a picture per list page and per stock (myapp/previews.py).
+# "classic": the old screenshot (static/preview.png) for every page.
+LINK_PREVIEW_STYLE = os.environ.get("LINK_PREVIEW_STYLE", "cards")

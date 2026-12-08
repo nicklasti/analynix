@@ -5,8 +5,14 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-    <meta property="og:title" content="AI-Powered Stock Analytics and Screener" />
-    <meta property="og:image" content="{% static 'preview.png' %}" />
+    <meta property="og:site_name" content="Nixreenr" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="{{ og_title }}" />
+    {% if og_description %}<meta property="og:description" content="{{ og_description }}" />{% endif %}
+    <meta property="og:image" content="{{ og_image }}" />
+    {% if og_large %}<meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />{% endif %}
 
     <title>{{ page_title|default:"Nixreenr" }}</title>
     <link rel="shortcut icon" type="image/svg" href="{% static 'logo.svg' %}"/>

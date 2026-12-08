@@ -1,29 +1,26 @@
-"""Times a few live pages and prints the results.
+"""Checks the live link previews: each page's og tags and its preview picture.
 
 Run by the status job when a commit message contains [probe]. Not used by the site.
 """
 
+import re
 import time
 
 import requests
 
 SITE = "https://nixreenr.com"
-HEADERS = {"User-Agent": "Mozilla/5.0 (probe)", "Accept-Encoding": "gzip"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (probe)"}
 
-
-def timed(url, **kwargs):
+for path in ("/", "/about", "/rankings", "/fundflows", "/shortsqueeze", "/calendar", "/overview?text=NVDA"):
+    page = requests.get(SITE + path, headers=HEADERS, timeout=60).text
+    tags = dict(re.findall(r'<meta (?:property|name)="((?:og|twitter):[a-z:_]+)" content="([^"]*)"', page))
+    image = tags.get("og:image", "")
     start = time.monotonic()
-    response = requests.get(url, headers=HEADERS, timeout=60, **kwargs)
-    return response, time.monotonic() - start
-
-
-for attempt in range(6):
-    redirect, redirect_time = timed(f"{SITE}/random", allow_redirects=False)
-    target = redirect.headers.get("Location", "")
-    page, page_time = timed(SITE + target if target.startswith("/") else target)
-    again, again_time = timed(SITE + target if target.startswith("/") else target)
+    picture = requests.get(image, headers=HEADERS, timeout=60) if image else None
     print(
-        f"random -> {target}: redirect {redirect_time:.2f}s, page {page_time:.2f}s "
-        f"({len(page.content) // 1024} KB, {page.status_code}), cached {again_time:.2f}s",
+        f"{path}: title={tags.get('og:title')!r} description={tags.get('og:description')!r}\n"
+        f"    image={image} -> {picture.status_code if picture else None} "
+        f"{picture.headers.get('Content-Type') if picture else ''} {len(picture.content) // 1024 if picture else 0} KB "
+        f"in {time.monotonic() - start:.2f}s",
         flush=True,
     )

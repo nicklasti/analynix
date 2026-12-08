@@ -557,3 +557,43 @@ def ai_for_display(analysis):
         "updated": analysis.get("update_time", ""),
         "model": analysis.get("model", ""),
     }
+
+
+PREVIEW_SECONDS = 24 * 3600
+
+
+def _preview_response(key, make):
+    from django.core.cache import cache
+
+    data = cache.get(key)
+    if data is None:
+        data = make()
+        cache.set(key, data, PREVIEW_SECONDS)
+    response = HttpResponse(data, content_type="image/png")
+    response["Cache-Control"] = f"public, max-age={PREVIEW_SECONDS}"
+    return response
+
+
+def preview_page(request, page):
+    """Link preview picture for a list page (or the default one)."""
+    from .previews import PAGES, page_card
+
+    if page not in PAGES:
+        raise Http404
+    return _preview_response(f"preview:page:{page}", lambda: page_card(page))
+
+
+def preview_stock(request, ticker):
+    """Link preview picture for a stock page: ticker, company, grade and rank."""
+    from .previews import stock_card
+
+    stock = StockSummary.objects.filter(name=ticker.upper()).first()
+    if stock is None:
+        return preview_page(request, "default")
+    total = StockSummary.objects.filter(overall_rank__isnull=False).count() if stock.overall_rank else None
+    industry = " · ".join(part for part in (stock.sector, stock.industry) if part)
+    grade = stock.overall_grade if stock.overall_grade in GRADES else None
+    key = f"preview:stock:{stock.name}:{grade}:{stock.overall_rank}:{total}"
+    return _preview_response(
+        key, lambda: stock_card(stock.name, stock.company_name, industry, grade, stock.overall_rank, total)
+    )

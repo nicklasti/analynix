@@ -175,3 +175,25 @@ class EarningsDateTests(SimpleTestCase):
         past = earnings_info({"Earnings": "Nov 19 BMO"}, on)
         self.assertFalse(past["upcoming"])
         self.assertIsNone(earnings_info({}, on))
+
+
+class LinkPreviewTests(TestCase):
+    def setUp(self):
+        from myapp.models import StockSummary
+
+        StockSummary.objects.create(
+            name="NVDA", company_name="NVIDIA Corporation", sector="Technology", industry="Semiconductors",
+            overall_grade="A-", overall_rank=3,
+        )
+
+    def test_list_and_stock_pictures(self):
+        for url in ("/preview/rankings.png", "/preview/default.png", "/preview/stock/NVDA.png", "/preview/stock/ZZZZ.png"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertEqual(response["Content-Type"], "image/png")
+            self.assertTrue(response.content.startswith(b"\x89PNG"))
+        self.assertEqual(self.client.get("/preview/nope.png").status_code, 404)
+
+    def test_pages_point_at_their_picture(self):
+        self.assertContains(self.client.get("/about"), "/preview/default.png")
+        self.assertContains(self.client.get("/rankings"), "/preview/rankings.png")
