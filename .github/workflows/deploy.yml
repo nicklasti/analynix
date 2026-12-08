@@ -69,9 +69,9 @@ jobs:
               | python3 -c "import html,re,sys; p=sys.stdin.read(); s=p.find('id=\"ai-title\"'); t=re.sub(r'<[^>]+>', ' ', p[s:s+30000]); print(re.sub(r'\s+', ' ', html.unescape(t))[:3500])"
           done
       - uses: actions/checkout@v5
-        if: contains(github.event.head_commit.message, '[probe]')
+        if: contains(github.event.head_commit.message, '[probe]') || contains(github.event.head_commit.message, '[screenshots]')
       - uses: actions/setup-python@v6
-        if: contains(github.event.head_commit.message, '[probe]')
+        if: contains(github.event.head_commit.message, '[probe]') || contains(github.event.head_commit.message, '[screenshots]')
         with:
           python-version: "3.14"
       - name: Data source samples (commits marked [probe])
@@ -79,6 +79,18 @@ jobs:
         run: |
           pip install -q -r requirements.txt
           python3 .github/probe.py
+      - name: Screenshots of the live site (commits marked [screenshots])
+        if: contains(github.event.head_commit.message, '[screenshots]')
+        run: |
+          pip install -q playwright
+          python3 -m playwright install --with-deps chromium > /dev/null
+          python3 .github/screenshots.py
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[screenshots]')
+        with:
+          name: screenshots
+          path: screenshots/
+          retention-days: 7
       - name: Machine state
         run: |
           flyctl status --app nixreenz || true
