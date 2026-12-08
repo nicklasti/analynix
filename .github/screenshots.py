@@ -37,3 +37,15 @@ with sync_playwright() as playwright:
             print("saved", device, name, flush=True)
         context.close()
     browser.close()
+
+# The artifact store can't be reached from every machine, so print the pictures too
+# (as JPEG, base64, one line each) for whoever reads the log.
+import base64
+import io
+
+from PIL import Image
+
+for path in sorted(OUT.glob("*.png")):
+    buffer = io.BytesIO()
+    Image.open(path).convert("RGB").save(buffer, "JPEG", quality=85)
+    print(f"IMG {path.stem} {base64.b64encode(buffer.getvalue()).decode()}", flush=True)
