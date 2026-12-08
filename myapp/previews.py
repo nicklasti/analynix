@@ -75,15 +75,9 @@ def _png(image):
 
 
 def logo_card():
-    """The default card: just the logo, large and centred."""
-    image = Image.new("RGB", (WIDTH, HEIGHT), BACKGROUND)
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((36, 36, WIDTH - 36, HEIGHT - 36), radius=32, fill=CARD)
-    logo = Image.open(ASSETS / "logo.png").convert("RGBA")
-    width = 760
-    logo = logo.resize((width, round(logo.height * width / logo.width)), Image.LANCZOS)
-    image.paste(logo, ((WIDTH - logo.width) // 2, (HEIGHT - logo.height) // 2), logo)
-    return _png(image)
+    """The default card: the logo above screenshots of the site (a fixed picture,
+    made with .github/make_default_preview.py)."""
+    return (ASSETS / "default.png").read_bytes()
 
 
 def page_card(page):
