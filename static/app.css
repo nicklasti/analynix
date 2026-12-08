@@ -1649,3 +1649,8 @@ a.news-item:active .news-title {
         text-align: left;
     }
 }
+.about-data dd small {
+    display: block;
+    color: rgb(179, 197, 210);
+    font-size: 12px;
+}

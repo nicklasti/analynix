@@ -12,6 +12,8 @@ from datetime import UTC, datetime, timedelta
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
+from myapp.models import SiteFact
+
 log = logging.getLogger(__name__)
 
 # (weekdays with Monday = 0, hour, minute in UTC, commands run one after another)
@@ -49,3 +51,6 @@ class Command(BaseCommand):
                     call_command(command)
                 except Exception:
                     log.exception("Scheduled job %s failed", command)
+            if "update_all" not in commands:
+                # Shown on the About page as the last weeknight refresh.
+                SiteFact.put("weeknight_refresh", datetime.now(UTC).isoformat())

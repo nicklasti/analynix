@@ -15,18 +15,17 @@
         <section class="about-card">
             <h2>About</h2>
             <p>Nixreenr grades U.S.-listed stocks against other companies in the same industry, using public market data. Each stock gets a letter grade, a rank, and an AI summary of its numbers and recent news.</p>
-            <p class="about-by">Built by <a href="https://www.linkedin.com/in/nick-lasti/" target="_blank" rel="noopener noreferrer">Nick Lastihenos</a>.</p>
+            <p class="about-by">Built by <a href="https://www.linkedin.com/in/nick-lasti/" target="_blank" rel="noopener noreferrer">Nick Lastihenos</a>. Est. 2023.<br>Latest version: {{ version_date|date:"F j, Y" }}</p>
         </section>
 
         <section class="about-card">
             <h2>How grades work</h2>
             <ol class="about-steps">
                 <li>
-                    <h3>Peers</h3>
+                    <h3>Comparables</h3>
                     <p>Each stock is compared with the other stocks in its industry. Industries with too few stocks are compared with their sector instead.</p>
                 </li>
                 <li>
-                    <h3>Metrics</h3>
                     <p><strong>Performance:</strong> revenue, revenue growth, EBITDA growth, forward EPS growth, earnings and profit margin.</p>
                     <p><strong>Valuation:</strong> P/E, forward P/E, PEG, EPS, P/S and P/B. Lower ratios score better.</p>
                 </li>
@@ -44,7 +43,7 @@
                 </li>
                 <li>
                     <h3>Overall rating</h3>
-                    <p>The metric grades and the AI analyst's grade are averaged and ranked against every stock. This gives the overall grade and the rank used on the Stock Rankings page.</p>
+                    <p>The metric grades and the AI analyst's grade are averaged and ranked against every stock. This gives the overall grade and the rank used on the <a href="./rankings">Stock Rankings</a> page.</p>
                 </li>
             </ol>
         </section>
@@ -57,7 +56,7 @@
                     <dd><a href="https://finviz.com/" target="_blank" rel="noopener noreferrer">Finviz</a></dd>
                 </div>
                 <div>
-                    <dt>Prices</dt>
+                    <dt>Prices (live on each stock page)</dt>
                     <dd><a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer">Yahoo Finance</a></dd>
                 </div>
                 <div>
@@ -69,19 +68,18 @@
                     <dd>OpenAI</dd>
                 </div>
             </dl>
-            <h3 class="about-sub">Updates</h3>
+        </section>
+
+        <section class="about-card">
+            <h2>Scheduled refresh</h2>
             <dl class="about-data">
                 <div>
-                    <dt>Prices</dt>
-                    <dd>Live on each stock page</dd>
-                </div>
-                <div>
                     <dt>Headlines, calendar and closing prices</dt>
-                    <dd>Every weeknight</dd>
+                    <dd>Every weeknight<small>Last: {% if weeknight_refresh %}{{ weeknight_refresh|date:"D, M j, g:i A" }} ET{% else %}not yet{% endif %}</small></dd>
                 </div>
                 <div>
                     <dt>Fundamentals, grades and summaries</dt>
-                    <dd>Every Saturday</dd>
+                    <dd>Every Saturday<small>Last: {% if saturday_refresh %}{{ saturday_refresh|date:"D, M j, g:i A" }} ET{% else %}not yet{% endif %}</small></dd>
                 </div>
             </dl>
         </section>

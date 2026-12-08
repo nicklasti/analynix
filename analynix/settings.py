@@ -179,3 +179,7 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini")
 # Seconds to wait between requests to finviz / Yahoo so they don't block us.
 # (finviz started blocking after about 50 requests a minute with a 1 s delay.)
 SCRAPE_DELAY_SECONDS = float(os.environ.get("SCRAPE_DELAY_SECONDS", "2"))
+
+# The date of the latest release that added features (not a data refresh), shown on
+# the About page. Change it when shipping new features.
+SITE_VERSION_DATE = "2026-12-08"

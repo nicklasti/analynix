@@ -1,7 +1,8 @@
 """Views for the Analynix website."""
 
 import json
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 import math
 import random
 from urllib.parse import quote
@@ -23,6 +24,8 @@ from .pipeline.market import earnings_date, trending_ticker
 from .pipeline.news import recent_news
 from .pipeline.quotes import current_price
 
+NEW_YORK = ZoneInfo("America/New_York")
+
 STOCKS_PER_PAGE = 100
 
 @cached_page
@@ -35,8 +38,37 @@ def index(request):
     return render(request, "index.html", {"stock": stock or ""})
 
 
+def _new_york(when):
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when.astimezone(NEW_YORK)
+
+
 def about(request):
-    return render(request, "about.html")
+    from .management.commands.update_all import finished_marker, read_marker
+
+    weeknight = None
+    try:
+        weeknight = datetime.fromisoformat(SiteFact.objects.get(key="weeknight_refresh").value)
+    except (SiteFact.DoesNotExist, TypeError, ValueError):
+        # Before the scheduler has recorded a run: when the weeknight calendar job last ran.
+        calendar = SiteFact.objects.filter(key="economic_calendar").first()
+        weeknight = calendar.updated if calendar else None
+    try:
+        saturday, _ = read_marker(finished_marker())
+    except (OSError, ValueError):
+        saturday = None
+    return render(
+        request,
+        "about.html",
+        {
+            "version_date": date.fromisoformat(settings.SITE_VERSION_DATE),
+            "weeknight_refresh": _new_york(weeknight),
+            "saturday_refresh": _new_york(saturday),
+        },
+    )
 
 
 def privacy(request):
