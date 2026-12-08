@@ -177,4 +177,4 @@ machine's state, how long three pages take to load, and the server's recent logs
   pointed at a deleted template, plotly.js was inlined into every stock page (several MB),
   and a script error fired on every page.
 
-The About page shows `SITE_VERSION_DATE` (in `analynix/settings.py`) as the latest version. Change it when releasing new features, not for data refreshes.
+The About page shows `SITE_VERSION_DATE` (in `analynix/settings.py`) as the latest version; change it when releasing new features, not for data refreshes.
