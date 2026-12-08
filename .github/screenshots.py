@@ -33,7 +33,7 @@ with sync_playwright() as playwright:
         for name, path in PAGES.items():
             page.goto(SITE + path, wait_until="networkidle")
             page.wait_for_timeout(1500)
-            page.screenshot(path=OUT / f"{device}-{name}.png")
+            page.screenshot(path=OUT / f"{device}-{name}.png", full_page=device == "phone")
             print("saved", device, name, flush=True)
         context.close()
     browser.close()
@@ -47,5 +47,6 @@ from PIL import Image
 
 for path in sorted(OUT.glob("*.png")):
     buffer = io.BytesIO()
-    Image.open(path).convert("RGB").save(buffer, "JPEG", quality=85)
+    picture = Image.open(path).convert("RGB")
+    picture.crop((0, 0, picture.width, min(picture.height, 4000))).save(buffer, "JPEG", quality=85)
     print(f"IMG {path.stem} {base64.b64encode(buffer.getvalue()).decode()}", flush=True)
