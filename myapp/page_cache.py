@@ -10,6 +10,7 @@ Ads are added by Google in the visitor's browser, so they aren't affected either
 import gzip
 import hashlib
 import logging
+import os
 from functools import wraps
 
 from django.core.cache import cache
@@ -20,11 +21,16 @@ log = logging.getLogger(__name__)
 
 PAGE_SECONDS = 3600
 
+# Pages name the stylesheet and scripts by a hash that changes with every release, so a
+# page kept from the previous release would point at files that no longer exist (an
+# unstyled page). Fly sets FLY_IMAGE_REF per release; keying on it drops old pages.
+RELEASE = hashlib.sha1(os.environ.get("FLY_IMAGE_REF", "").encode()).hexdigest()[:12]
+
 
 def _key(request):
     query = "&".join(sorted(f"{k}={v}" for k, values in request.GET.lists() for v in values))
     digest = hashlib.sha1(f"{request.path}?{query}".encode()).hexdigest()
-    return f"page:{digest}"
+    return f"page:{RELEASE}:{digest}"
 
 
 def cached_page(view):

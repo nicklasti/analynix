@@ -3,6 +3,8 @@
 set -e
 
 python manage.py migrate --noinput
+# Kept pages from the previous release point at its old stylesheet; start empty.
+python manage.py shell -c "from myapp.page_cache import clear_pages; clear_pages()" || true
 
 if [ "${RUN_SCHEDULER:-1}" = "1" ]; then
     # Unless a full update has finished in the last 6 days, run one now: a brand-new
