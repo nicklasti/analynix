@@ -12,14 +12,9 @@
     {% include "partials/nav.html" %}
 
     <main class="about">
-        <section class="about-card about-hero">
-            <h1>Stock grades in plain English</h1>
-            <p>Nixreenr grades every U.S.-listed stock against the companies most like it, so you can tell at a glance whether it's a leader or a laggard in its industry, and why.</p>
-            <ul class="about-points">
-                <li><strong>One clear grade</strong> from A+ to F- for every stock, plus a rank among all stocks and within its industry.</li>
-                <li><strong>A plain-language write-up</strong> of each company: what it does well, where it's weak, and what to watch.</li>
-                <li><strong>Lists that do the digging:</strong> stock rankings, fund flows, short squeeze candidates and the market calendar.</li>
-            </ul>
+        <section class="about-card">
+            <h2>About</h2>
+            <p>Nixreenr grades U.S.-listed stocks against other companies in the same industry, using public market data. Each stock gets a letter grade, a rank, and an AI summary of its numbers and recent news.</p>
             <p class="about-by">Built by <a href="https://www.linkedin.com/in/nick-lasti/" target="_blank" rel="noopener noreferrer">Nick Lastihenos</a>.</p>
         </section>
 
@@ -27,72 +22,72 @@
             <h2>How grades work</h2>
             <ol class="about-steps">
                 <li>
-                    <h3>Compared with its peers</h3>
-                    <p>A bank is judged against other banks, not against a chip maker. If an industry is too small for a fair comparison, the stock is compared with its whole sector.</p>
+                    <h3>Peers</h3>
+                    <p>Each stock is compared with the other stocks in its industry. Industries with too few stocks are compared with their sector instead.</p>
                 </li>
                 <li>
-                    <h3>Twelve numbers, two groups</h3>
-                    <p><strong>Performance:</strong> revenue, revenue growth, EBITDA growth, expected earnings growth, earnings and profit margin.</p>
-                    <p><strong>Valuation:</strong> P/E, forward P/E, PEG, EPS, price-to-sales and price-to-book. For these, cheaper scores better.</p>
+                    <h3>Metrics</h3>
+                    <p><strong>Performance:</strong> revenue, revenue growth, EBITDA growth, forward EPS growth, earnings and profit margin.</p>
+                    <p><strong>Valuation:</strong> P/E, forward P/E, PEG, EPS, P/S and P/B. Lower ratios score better.</p>
                 </li>
                 <li>
-                    <h3>Graded on a curve</h3>
-                    <p>Each number gets a letter based on how many peers the stock beats. Most stocks land near a C; only the very best and worst reach the ends.</p>
+                    <h3>Letter grades</h3>
+                    <p>Each metric is graded A+ to F- on a bell curve, based on the share of peers the stock beats.</p>
                     <div class="about-curve" aria-label="Share of stocks per grade">
                         <span class="g-a">A+ <small>top 3%</small></span>
-                        <span class="g-b">B <small>top ~24%</small></span>
+                        <span class="g-b">B+ <small>top 24%</small></span>
                         <span class="g-c">C <small>middle 14%</small></span>
-                        <span class="g-d">D <small>bottom ~24%</small></span>
+                        <span class="g-d">D <small>bottom 24%</small></span>
                         <span class="g-f">F- <small>bottom 3%</small></span>
                     </div>
-                    <p class="muted">Missing data is skipped, never counted as a zero. A company losing money gets no P/E grade; its losses already show up in earnings and margin.</p>
+                    <p class="muted">Missing data is skipped. P/E and P/B are not graded when negative.</p>
                 </li>
                 <li>
-                    <h3>One overall rating</h3>
-                    <p>All the grades are averaged, with the AI analyst's grade counting as one more input, and the result is ranked against every stock. That rank is the order on the Stock Rankings page.</p>
+                    <h3>Overall rating</h3>
+                    <p>The metric grades and the AI analyst's grade are averaged and ranked against every stock. This gives the overall grade and the rank used on the Stock Rankings page.</p>
                 </li>
             </ol>
         </section>
 
         <section class="about-card">
-            <h2>Where the data comes from</h2>
+            <h2>Data</h2>
             <dl class="about-data">
                 <div>
-                    <dt>Company numbers &amp; headlines</dt>
+                    <dt>Fundamentals and headlines</dt>
                     <dd><a href="https://finviz.com/" target="_blank" rel="noopener noreferrer">Finviz</a></dd>
                 </div>
                 <div>
-                    <dt>Prices &amp; charts</dt>
+                    <dt>Prices</dt>
                     <dd><a href="https://finance.yahoo.com/" target="_blank" rel="noopener noreferrer">Yahoo Finance</a></dd>
                 </div>
                 <div>
-                    <dt>Fed meeting dates</dt>
+                    <dt>FOMC dates</dt>
                     <dd><a href="https://www.federalreserve.gov/" target="_blank" rel="noopener noreferrer">Federal Reserve</a></dd>
                 </div>
                 <div>
-                    <dt>Write-ups &amp; market brief</dt>
-                    <dd>AI (OpenAI), from the numbers and news on each page</dd>
+                    <dt>Summaries</dt>
+                    <dd>OpenAI</dd>
                 </div>
             </dl>
-            <h3 class="about-sub">When it updates</h3>
+            <h3 class="about-sub">Updates</h3>
             <dl class="about-data">
                 <div>
-                    <dt>Live</dt>
-                    <dd>Price, when you open a stock</dd>
+                    <dt>Prices</dt>
+                    <dd>Live on each stock page</dd>
                 </div>
                 <div>
-                    <dt>Every weeknight</dt>
-                    <dd>Closing prices, headlines, calendar and market brief</dd>
+                    <dt>Headlines, calendar and closing prices</dt>
+                    <dd>Every weeknight</dd>
                 </div>
                 <div>
-                    <dt>Every Saturday</dt>
-                    <dd>Company numbers, grades, ranks and AI write-ups</dd>
+                    <dt>Fundamentals, grades and summaries</dt>
+                    <dd>Every Saturday</dd>
                 </div>
             </dl>
         </section>
 
         <section class="about-card about-foot">
-            <p><span class="about-warn">Not financial advice.</span> Grades and write-ups can be wrong or out of date; do your own research before you invest.</p>
+            <p><span class="about-warn">Not financial advice.</span></p>
             <p><a href="./privacy">Privacy policy</a></p>
         </section>
     </main>
