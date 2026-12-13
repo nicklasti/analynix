@@ -147,6 +147,26 @@ def earnings_date(text, on):
     return day, timing
 
 
+def report_date(facts, saved, on):
+    """The stock's earnings date as (date, timing, upcoming): finviz's date if it's still
+    ahead, else Yahoo's next date (CompanyReport.earnings["next"]) if it has one, else
+    finviz's past date. None if neither source has a date."""
+    parsed = earnings_date((facts or {}).get("Earnings") if isinstance(facts, dict) else None, on)
+    if parsed and parsed[0] >= on:
+        return parsed[0], parsed[1], True
+    upcoming = (saved or {}).get("next") if isinstance(saved, dict) else None
+    if isinstance(upcoming, dict) and upcoming.get("date"):
+        try:
+            day = date.fromisoformat(upcoming["date"])
+        except ValueError:
+            day = None
+        if day and day >= on:
+            return day, "", True
+    if parsed:
+        return parsed[0], parsed[1], False
+    return None
+
+
 def upcoming_earnings(on, days=14, min_cap=2e9):
     """Big companies reporting earnings in the next `days` days, biggest first."""
     rows = (

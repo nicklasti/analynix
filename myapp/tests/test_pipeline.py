@@ -281,7 +281,7 @@ class BlockRetryTests(SimpleTestCase):
             with_block_retries(fetch, Blocked, "test")
 
 
-class AnalyzeStockTests(SimpleTestCase):
+class AnalyzeStockTests(TestCase):
     def test_reply_is_saved_under_the_keys_the_page_uses(self):
         import json
         from types import SimpleNamespace
@@ -338,7 +338,7 @@ class AnalyzeStockTests(SimpleTestCase):
         payload = sent["messages"][-1]["content"]
         self.assertIn('"P/E (TTM)": {"value": "22.76"', payload)
         # finviz still shows last quarter's earnings date: it's sent as already past.
-        self.assertIn('"last_earnings_report": "2026-11-19 after the close"', payload)
+        self.assertIn('"last_earnings_report": "11/19 after the close"', payload)
         self.assertNotIn("next_earnings_report", payload)
         self.assertNotIn("overall", payload.lower())  # the model never sees the overall rating
         self.assertIn("Hershey makes chocolate.", payload)

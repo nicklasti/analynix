@@ -37,9 +37,9 @@ CATCH_UP = {
     # volume for the accumulation grade (prices), past earnings for the stock pages, then
     # every AI write-up redone with a company description and catalysts.
     "flows-2026-12": (["grade_stocks", "update_market", "update_prices", "update_earnings", "ai_analysis"], []),
-    # Dec 13, 2026: AI write-ups with more depth (prompt version 5). Skips stocks already done.
-    # (Its first run hit an expired OpenAI key; this one waits for a working key.)
-    "ai-v5b-2026-12": (["ai_analysis"], []),
+    # Dec 13, 2026: AI write-ups with more depth, Yahoo's next earnings date and m/d dates
+    # (prompt version 6). Not marked done until the OpenAI key works.
+    "ai-v6-2026-12": (["ai_analysis"], []),
 }
 
 

@@ -20,7 +20,7 @@ from .page_cache import cached_page
 from .display import price_return, squeeze_verdict, statement_tables
 from .stats import PERFORMANCE_MORE, SHARES_ROWS, VALUATION_MORE, fact_number, fact_rows
 from .pipeline.market import today as market_today
-from .pipeline.market import earnings_date, trending_ticker
+from .pipeline.market import report_date, trending_ticker
 from .pipeline.news import recent_news
 from .pipeline.quotes import current_price
 
@@ -204,14 +204,11 @@ def earnings_info(facts, on=None, saved=None):
     on = on or market_today()
     saved = saved if isinstance(saved, dict) else {}
     info = {}
-    parsed = earnings_date(facts.get("Earnings"), on)
     upcoming = saved.get("next") or {}
-    if parsed:
-        day, timing = parsed
-        info.update(day=day, timing=timing, upcoming=day >= on, days=(day - on).days)
-    elif upcoming.get("date") and upcoming["date"] >= on.isoformat():
-        day = date.fromisoformat(upcoming["date"])
-        info.update(day=day, timing="", upcoming=True, days=(day - on).days)
+    found = report_date(facts, saved, on)
+    if found:
+        day, timing, ahead = found
+        info.update(day=day, timing=timing, upcoming=ahead, days=(day - on).days)
     if info.get("upcoming") and upcoming.get("estimate") is not None and upcoming.get("date", "")[:7] == info["day"].isoformat()[:7]:
         info["estimate"] = upcoming["estimate"]
     history = [q for q in saved.get("history", []) if q.get("actual") is not None and q.get("estimate") is not None]

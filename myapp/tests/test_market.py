@@ -272,3 +272,22 @@ class EarningsCardTests(SimpleTestCase):
 
         info = earnings_info({}, on=date(2026, 10, 20), saved={"next": {"date": "2026-11-05", "estimate": None}})
         self.assertEqual(info["days"], 16)
+
+
+class ReportDateTests(TestCase):
+    def test_yahoo_next_date_used_when_finviz_shows_the_last_one(self):
+        from myapp.pipeline.market import report_date
+        on = date(2026, 12, 13)
+        saved = {"next": {"date": "2027-01-28", "estimate": 1.2}}
+        self.assertEqual(report_date({"Earnings": "Oct 30 AMC"}, saved, on), (date(2027, 1, 28), "", True))
+        self.assertEqual(report_date({"Earnings": "Jan 27 AMC"}, saved, on), (date(2027, 1, 27), "after the close", True))
+        self.assertEqual(report_date({"Earnings": "Oct 30 AMC"}, {}, on), (date(2026, 10, 30), "after the close", False))
+        self.assertIsNone(report_date({}, None, on))
+
+    def test_ai_payload_gets_yahoo_date_as_month_day(self):
+        from myapp.models import CompanyReport
+        from myapp.pipeline.ai_analysis import stock_payload
+        stock = StockInfo.objects.create(name="YDT", company_name="Y Co", key_facts={"Earnings": "Oct 30 AMC"})
+        CompanyReport.objects.create(name="YDT", earnings={"history": [], "next": {"date": "2027-01-28", "estimate": None}})
+        payload = stock_payload(stock, on=date(2026, 12, 13))
+        self.assertEqual(payload["next_earnings_report"], "1/28")

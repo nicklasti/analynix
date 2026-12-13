@@ -13,10 +13,10 @@ from datetime import date, timedelta
 from django.conf import settings
 
 from myapp.grading import GRADES, METRICS, NO_GRADE
-from myapp.models import StockInfo, StockSummary
+from myapp.models import CompanyReport, StockInfo, StockSummary
 
 from .formatting import display_timestamp
-from .market import earnings_date, market_context
+from .market import market_context, report_date
 from .market import today as market_today
 from .news import AI_FACTS, AI_RATINGS, recent_news
 
@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 # Bump when the prompt or the reply format changes: every stock is then
 # re-analysed on the next run, even if its write-up is less than a week old.
-PROMPT_VERSION = 5  # 4: company description and catalysts instead of bottom line, numbers and thesis; 5: more depth
+PROMPT_VERSION = 6  # 6: next earnings date from Yahoo too, m/d dates, earnings catalyst says what matters; 4: company description and catalysts instead of bottom line, numbers and thesis; 5: more depth
 
 SYSTEM_PROMPT = (
     "You are a stock analyst writing for beginner investors on a stock-screening website. "
@@ -40,7 +40,8 @@ SYSTEM_PROMPT = (
     "invent recent events or numbers; recent events must come from the headlines given.\n\n"
     "The first message tells you today's date, what is moving the whole market this week and the "
     "economic calendar (reports and Fed meetings). Mind the dates: anything dated before today has "
-    "already happened, so never call it upcoming. The stock's earnings date is given as "
+    "already happened, so never call it upcoming. Write dates as month/day without the year, "
+    "like 12/15 (never 2026-12-15). The stock's earnings date is given as "
     "last_earnings_report (already happened) or next_earnings_report (coming up); only mention an "
     "upcoming earnings date if next_earnings_report is given. Bring in the market news or a report "
     "only where it really matters for this company (for example rate decisions for banks, a big "
@@ -64,7 +65,10 @@ SYSTEM_PROMPT = (
     "stock, with a date or time frame where known: an earnings report, a product launch, a drug "
     "trial or approval decision, a big contract, a court ruling, an index change, an economic "
     "report or Fed decision that matters for this business. Only events that have not happened "
-    "yet; at most 25 words each, saying why it matters. Not the same as the opportunities above.\n"
+    "yet; at most 25 words each, saying why it matters. Not the same as the opportunities above. "
+    "For the earnings report, give its date and say what the company most needs to show about "
+    "the business, e.g. 'On 1/28, update on data-center demand and whether margins hold.' Never "
+    "just 'earnings' or that it needs to beat estimates (that is obvious).\n"
     '"news": 1-3 sentences on what the past week\'s headlines mean for the stock, or "No major '
     'news this week." if nothing stands out.\n'
     '"grade": how attractive the stock is as an investment now, weighing quality, growth, price '
@@ -138,11 +142,12 @@ def stock_payload(stock, on=None):
     # finviz shows the last earnings date until the next one is set: say which it is.
     payload["more_statistics"].pop("Earnings", None)
     on = on or market_today()
-    parsed = earnings_date(facts.get("Earnings"), on)
-    if parsed:
-        day, timing = parsed
-        key = "next_earnings_report" if day >= on else "last_earnings_report"
-        payload[key] = f"{day.isoformat()} {timing}".strip()
+    report = CompanyReport.objects.filter(name=stock.name).values_list("earnings", flat=True).first()
+    found = report_date(facts, report, on)
+    if found:
+        day, timing, ahead = found
+        key = "next_earnings_report" if ahead else "last_earnings_report"
+        payload[key] = f"{day.month}/{day.day} {timing}".strip()
     return payload
 
 
