@@ -1,26 +1,22 @@
-"""Checks the live link previews: each page's og tags and its preview picture.
+"""Checks what Yahoo returns for past earnings (estimate vs reported EPS).
 
 Run by the status job when a commit message contains [probe]. Not used by the site.
 """
 
-import re
-import time
+import yfinance as yf
 
-import requests
-
-SITE = "https://nixreenr.com"
-HEADERS = {"User-Agent": "Mozilla/5.0 (probe)"}
-
-for path in ("/", "/about", "/rankings", "/fundflows", "/shortsqueeze", "/calendar", "/overview?text=NVDA"):
-    page = requests.get(SITE + path, headers=HEADERS, timeout=60).text
-    tags = dict(re.findall(r'<meta (?:property|name)="((?:og|twitter):[a-z:_]+)" content="([^"]*)"', page))
-    image = tags.get("og:image", "")
-    start = time.monotonic()
-    picture = requests.get(image, headers=HEADERS, timeout=60) if image else None
-    print(
-        f"{path}: title={tags.get('og:title')!r} description={tags.get('og:description')!r}\n"
-        f"    image={image} -> {picture.status_code if picture else None} "
-        f"{picture.headers.get('Content-Type') if picture else ''} {len(picture.content) // 1024 if picture else 0} KB "
-        f"in {time.monotonic() - start:.2f}s",
-        flush=True,
-    )
+for ticker in ("AAPL", "NVDA", "SKHY"):
+    stock = yf.Ticker(ticker)
+    print(f"===== {ticker}", flush=True)
+    try:
+        frame = stock.get_earnings_dates(limit=12)
+        print("get_earnings_dates columns:", None if frame is None else list(frame.columns))
+        print(frame if frame is not None else None)
+    except Exception as error:  # noqa: BLE001
+        print("get_earnings_dates failed:", repr(error))
+    try:
+        frame = stock.earnings_history
+        print("earnings_history columns:", None if frame is None else list(frame.columns))
+        print(frame)
+    except Exception as error:  # noqa: BLE001
+        print("earnings_history failed:", repr(error))
