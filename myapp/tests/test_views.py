@@ -83,13 +83,12 @@ class ViewTests(TestCase):
     def test_ai_write_up_with_four_part_swot(self):
         StockInfo.objects.filter(name="GOOD").update(
             gpt_analysis={
-                "bottom_line": "Strong, mainly because profits keep growing.",
-                "metrics": "Grows faster than other banks.",
+                "description": "A regional bank lending to small businesses.",
                 "strengths": ["Big deposit base", "Low costs"],
                 "weaknesses": ["Few branches outside Ohio"],
                 "opportunities": ["Rate cuts could lift lending"],
                 "threats": ["Fintech competition"],
-                "thesis": "Buy for steady growth; watch loan losses.",
+                "catalysts": ["Earnings on Jan 20"],
                 "news": "No major news this week.",
                 "grade": "A-",
                 "as_of": "2026-12-05",
@@ -98,8 +97,8 @@ class ViewTests(TestCase):
             }
         )
         response = self.client.get("/overview", {"text": "GOOD"})
-        for text in ("Bottom line", "Strong, mainly because profits keep growing.", "Opportunities", "Threats",
-                     "Fintech competition", "Investment thesis", "This week in short"):
+        for text in ("The company", "A regional bank lending to small businesses.", "Opportunities", "Threats",
+                     "Fintech competition", "Catalysts", "Earnings on Jan 20", "This week in short"):
             self.assertContains(response, text)
         self.assertContains(response, '<button class="btn btn-success">A-</button>', html=True)
 
@@ -110,7 +109,7 @@ class ViewTests(TestCase):
         response = self.client.get("/overview", {"text": "FINE"})
         self.assertContains(response, "Strengths &amp; opportunities")
         self.assertContains(response, "Bad things.")
-        self.assertContains(response, "Hold.")
+        self.assertContains(response, "Good things.")
 
     def test_no_ai_write_up_yet(self):
         response = self.client.get("/overview", {"text": "MEH"})

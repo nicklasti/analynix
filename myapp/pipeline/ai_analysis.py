@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 # Bump when the prompt or the reply format changes: every stock is then
 # re-analysed on the next run, even if its write-up is less than a week old.
-PROMPT_VERSION = 3  # 3: told today's date, the market brief and the economic calendar
+PROMPT_VERSION = 4  # 4: company description and catalysts instead of bottom line, numbers and thesis
 
 SYSTEM_PROMPT = (
     "You are a stock analyst writing for beginner investors on a stock-screening website. "
@@ -46,10 +46,10 @@ SYSTEM_PROMPT = (
     "only where it really matters for this company (for example rate decisions for banks, a big "
     "story about the company itself, or an industry-wide event), not as filler.\n\n"
     "Reply with a JSON object with these keys:\n"
-    '"bottom_line": 1-2 sentences. Say plainly whether the stock looks strong, mixed or weak right '
-    "now and the single biggest reason.\n"
-    '"metrics": 2-3 sentences on what the numbers mean in plain words, e.g. growing faster or '
-    "slower than similar companies, more or less profitable, cheap or expensive for what it earns.\n"
+    '"description": 2-3 sentences on what the company does and how it makes money, a step past '
+    "the basics: its main products or services and customers, and what sets it apart from "
+    "similar companies (its niche, scale, technology, business model or where it sits in its "
+    "industry). Facts, not opinions on the stock.\n"
     '"strengths": 2-3 points (an array of strings) about what the company itself does well today: '
     "its business, products, brand, market share, finances.\n"
     '"weaknesses": 2-3 points about the company\'s own problems today.\n'
@@ -58,8 +58,11 @@ SYSTEM_PROMPT = (
     "economy, industry changes.\n"
     "Every point must be specific to this company and at most 20 words. Do not repeat the same "
     "idea in two places, and do not just restate the grades.\n"
-    '"thesis": 2-3 sentences: why someone might buy it, why someone might avoid it, and what to '
-    "watch.\n"
+    '"catalysts": 2-4 points (an array of strings): specific things coming up that could move the '
+    "stock, with a date or time frame where known: an earnings report, a product launch, a drug "
+    "trial or approval decision, a big contract, a court ruling, an index change, an economic "
+    "report or Fed decision that matters for this business. Only events that have not happened "
+    "yet; at most 20 words each. Not the same as the opportunities above.\n"
     '"news": 1-3 sentences on what the past week\'s headlines mean for the stock, or "No major '
     'news this week." if nothing stands out.\n'
     '"grade": how attractive the stock is as an investment now, weighing quality, growth, price '
@@ -184,13 +187,12 @@ def analyze_stock(client, model, stock, context=None):
     usage = getattr(response, "usage", None)
     tokens = (getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0)
     analysis = {
-        "bottom_line": _text(reply.get("bottom_line")),
-        "metrics": _text(reply.get("metrics")),
+        "description": _text(reply.get("description")),
         "strengths": _points(reply.get("strengths")),
         "weaknesses": _points(reply.get("weaknesses")),
         "opportunities": _points(reply.get("opportunities")),
         "threats": _points(reply.get("threats")),
-        "thesis": _text(reply.get("thesis")),
+        "catalysts": _points(reply.get("catalysts")),
         "news": _text(reply.get("news")),
         "grade": parse_grade(reply.get("grade")),
         "update_time": display_timestamp(),

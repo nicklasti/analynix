@@ -290,14 +290,13 @@ class AnalyzeStockTests(SimpleTestCase):
         from myapp.pipeline.ai_analysis import analyze_stock
 
         reply = {
-            "bottom_line": "Looks  mixed.",
-            "metrics": "m",
+            "description": "Makes  chips.",
             "news": "n",
             "strengths": ["Strong brand", "  "],
             "weaknesses": "One weakness",
             "opportunities": ["o1", "o2"],
             "threats": ["t1"],
-            "thesis": "t",
+            "catalysts": ["Earnings Jan 28"],
             "grade": "b plus",
         }
         response = SimpleNamespace(
@@ -326,11 +325,11 @@ class AnalyzeStockTests(SimpleTestCase):
 
         self.assertEqual(tokens, (900, 300))
         self.assertEqual(analysis["grade"], "B+")
-        self.assertEqual(analysis["bottom_line"], "Looks mixed.")
+        self.assertEqual(analysis["description"], "Makes chips.")
         self.assertEqual(analysis["strengths"], ["Strong brand"])
         self.assertEqual(analysis["weaknesses"], ["One weakness"])  # a lone string becomes a list
         self.assertEqual((analysis["opportunities"], analysis["threats"]), (["o1", "o2"], ["t1"]))
-        self.assertEqual(analysis["thesis"], "t")
+        self.assertEqual(analysis["catalysts"], ["Earnings Jan 28"])
         self.assertEqual(analysis["version"], PROMPT_VERSION)
         self.assertEqual(analysis["model"], "test-model")
         self.assertTrue(analysis["as_of"])  # marks it as current, so its grade counts
@@ -447,7 +446,7 @@ class UpdateAllTests(SimpleTestCase):
             started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\ndone 1\ndone 2\n")
             steps = self.run_update_all(marker, if_older_than=6)
             self.assertEqual(
-                steps, ["update_news", "update_market", "ai_analysis", "update_reports", "update_ebitda", "grade_stocks"]
+                steps, ["update_news", "update_market", "ai_analysis", "update_reports", "update_earnings", "update_ebitda", "grade_stocks"]
             )
             self.assertIn("done 7", started.read_text())
             # The weekly run (no --if-older-than) always starts from the top.
@@ -482,6 +481,7 @@ class UpdateAllTests(SimpleTestCase):
                 "update_market",
                 "ai_analysis",
                 "update_reports",
+                "update_earnings",
                 "update_ebitda",
                 "grade_stocks",
             ],

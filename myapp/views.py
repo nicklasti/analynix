@@ -142,7 +142,7 @@ def overview(request):
         "compare_chart": compare_chart,
         "targets": analyst_targets(stock, facts),
         "squeeze": squeeze_info(stock, facts),
-        "earnings": earnings_info(facts),
+        "earnings": earnings_info(facts, saved=report.earnings),
     }
     return render(request, "overview.html", context)
 
@@ -192,15 +192,71 @@ def compare_series(stock, years=5):
     return points
 
 
-def earnings_info(facts, on=None):
-    """The next (or, until it's announced, the last) earnings report from finviz's
-    "Earnings" statistic: {"day", "timing", "upcoming", "days"}, or None."""
+def earnings_info(facts, on=None, saved=None):
+    """The earnings card: the next (or, until it's announced, the last) report date from
+    finviz's "Earnings" statistic, and the past quarters' estimate vs reported EPS from
+    Yahoo (CompanyReport.earnings) for the chart. None if there's neither."""
     on = on or market_today()
+    saved = saved if isinstance(saved, dict) else {}
+    info = {}
     parsed = earnings_date(facts.get("Earnings"), on)
-    if not parsed:
-        return None
-    day, timing = parsed
-    return {"day": day, "timing": timing, "upcoming": day >= on, "days": (day - on).days}
+    upcoming = saved.get("next") or {}
+    if parsed:
+        day, timing = parsed
+        info.update(day=day, timing=timing, upcoming=day >= on, days=(day - on).days)
+    elif upcoming.get("date") and upcoming["date"] >= on.isoformat():
+        day = date.fromisoformat(upcoming["date"])
+        info.update(day=day, timing="", upcoming=True, days=(day - on).days)
+    if info.get("upcoming") and upcoming.get("estimate") is not None and upcoming.get("date", "")[:7] == info["day"].isoformat()[:7]:
+        info["estimate"] = upcoming["estimate"]
+    history = [q for q in saved.get("history", []) if q.get("actual") is not None and q.get("estimate") is not None]
+    if history:
+        info["chart"] = earnings_chart(history)
+        info["beats"] = sum(1 for q in history if q["actual"] >= q["estimate"])
+        info["quarters"] = len(history)
+    return info or None
+
+
+def earnings_chart(history, width=560, height=210):
+    """Positions for the beat/miss chart: per quarter, the estimate (hollow dot) and the
+    reported EPS (green dot if it beat, red if it missed), with a few gridlines."""
+    left, right, top, bottom = 48, 12, 14, 46
+    values = [q["estimate"] for q in history] + [q["actual"] for q in history]
+    low, high = min(values), max(values)
+    if high == low:
+        low, high = low - 1, high + 1
+    pad = (high - low) * 0.15
+    low, high = low - pad, high + pad
+
+    def y(value):
+        return round(top + (high - value) / (high - low) * (height - top - bottom), 1)
+
+    step = (width - left - right) / len(history)
+    quarters = []
+    for number, quarter in enumerate(history):
+        x = round(left + step * (number + 0.5), 1)
+        day = date.fromisoformat(quarter["date"])
+        beat = quarter["actual"] >= quarter["estimate"]
+        surprise = quarter.get("surprise")
+        quarters.append({
+            "x": x,
+            "estimate_y": y(quarter["estimate"]),
+            "actual_y": y(quarter["actual"]),
+            "beat": beat,
+            "label": f"{day:%b} '{day:%y}",
+            "surprise": f"{surprise:+.0f}%" if surprise is not None and abs(surprise) < 1000 else ("Beat" if beat else "Miss"),
+            "estimate": quarter["estimate"],
+            "actual": quarter["actual"],
+        })
+    grid = []
+    for fraction in (0.15, 0.5, 0.85):
+        value = high - (high - low) * fraction
+        grid.append({"y": round(top + fraction * (height - top - bottom), 1), "label": f"{value:.2f}"})
+    return {
+        "width": width, "height": height, "left": left, "right": width - right,
+        "label_y": height - bottom + 18, "surprise_y": height - bottom + 34,
+        "quarters": quarters, "grid": grid,
+    }
 
 
 def analyst_targets(stock, facts):
@@ -304,9 +360,8 @@ FLOW_SORTS = (
     ("accumulation", "Accumulation", "-up_down_volume", "up_down_volume"),
     ("rank", "Best rated", "overall_rank", "overall_rank"),
 )
-# Without a size filter, companies under this are left out: on a tiny company a few
-# small funds make a huge percentage change.
-FLOW_MIN_MKT_CAP = 2e9
+# Preset size filter: on a tiny company a few small funds make a huge percentage change.
+FLOW_DEFAULT_SIZE = "over2b"
 
 
 @cached_page
@@ -317,9 +372,7 @@ def fund_flows(request):
     side = next((s for s in FLOW_SIDES if s[0] == request.GET.get("side")), FLOW_SIDES[0])
     sort = next((s for s in FLOW_SORTS if s[0] == request.GET.get("sort")), FLOW_SORTS[0])
     stocks = StockSummary.objects.filter(**{side[2]: 0})
-    if not request.GET.get("size"):
-        stocks = stocks.filter(mkt_cap__gte=FLOW_MIN_MKT_CAP)
-    stocks, filters = _filtered(request, stocks)
+    stocks, filters = _filtered(request, stocks, default_size=FLOW_DEFAULT_SIZE)
     extra = [f"side={side[0]}"] if side[0] != "buying" else []
     if sort[0] != "flow":
         extra.append(f"sort={sort[0]}")
@@ -336,13 +389,32 @@ def fund_flows(request):
         "stocks": rows,
         "filters": filters,
         "side": side[0],
-        "min_size": not request.GET.get("size"),
         "tab_groups": [
             _tabs(base, {"sort": sort[0]} if sort[0] != "flow" else {}, "side", [(v, label) for v, label, _ in FLOW_SIDES], side[0], "buying"),
             _tabs(base, {"side": side[0]} if side[0] != "buying" else {}, "sort", [(v, label) for v, label, _, _ in FLOW_SORTS], sort[0], "flow"),
         ],
     }
     return render(request, "fund_flows.html", context)
+
+
+# The few reports that move the whole market. Everything else finviz rates high is
+# medium, and what it rates medium is low (its low ones aren't shown).
+HIGH_IMPACT = (
+    "fed interest rate decision",
+    "non farm payrolls",
+    "inflation rate",  # CPI, and core CPI ("Core Inflation Rate")
+    "core pce price index",
+    "gdp growth rate",
+)
+
+
+def impact_tier(event):
+    """3 (high), 2 (medium), 1 (low) or 0 (not shown) for a calendar event."""
+    importance = event.get("importance", 1)
+    name = (event.get("event") or "").lower()
+    if importance >= 3 and any(name.startswith(key) or name.startswith("core " + key) for key in HIGH_IMPACT):
+        return 3
+    return {3: 2, 2: 1}.get(importance, 0)
 
 
 @cached_page
@@ -355,9 +427,10 @@ def calendar(request):
     week_start = on - timedelta(days=on.weekday())
     days = {}
     for event in saved.get("events", []):
-        if event.get("importance", 1) < 2 or event["date"] < (week_start - timedelta(days=7)).isoformat():
+        tier = impact_tier(event)
+        if not tier or event["date"] < (week_start - timedelta(days=7)).isoformat():
             continue
-        days.setdefault(event["date"], []).append(event)
+        days.setdefault(event["date"], []).append({**event, "tier": tier})
     fomc = [m for m in saved.get("fomc", []) if m["end"] >= on.isoformat()][:4]
     fed_days = {m["end"] for m in fomc}
     weeks = []
@@ -369,7 +442,7 @@ def calendar(request):
             iso = day.isoformat()
             events = days.get(iso, [])
             if offset in (-1, 2):
-                events = [e for e in events if e.get("importance", 1) >= 3]  # just the big ones
+                events = [e for e in events if e["tier"] >= 2]  # last week and two weeks out: no low ones
             if events or iso in fed_days:
                 week_days.append({"date": day, "iso": iso, "events": events, "fed": iso in fed_days, "today": day == on, "past": day < on})
         if week_days:
@@ -413,6 +486,7 @@ SQUEEZE_LIST_SIZE = 100
 
 # Market-cap bands for the list filters: (value in the URL, label, lowest, highest).
 SIZES = (
+    ("over2b", "Over $2B", 2e9, None),
     ("mega", "Mega (over $200B)", 200e9, None),
     ("large", "Large ($10B to $200B)", 10e9, 200e9),
     ("mid", "Mid ($2B to $10B)", 2e9, 10e9),
@@ -444,7 +518,7 @@ def grades_at_least(grade):
     return list(GRADES[: GRADES.index(grade) + 1]) if grade in GRADES else []
 
 
-def _filtered(request, stocks, short_float=False):
+def _filtered(request, stocks, short_float=False, default_size=None):
     """Apply the list filters in the URL (?industry=...&perf=B&...) to a StockSummary query.
 
     Returns (query, filters) where filters is what the filter form needs.
@@ -460,7 +534,8 @@ def _filtered(request, stocks, short_float=False):
         if allowed:
             stocks = stocks.filter(**{f"{field}__in": allowed})
             chosen[param] = query[param]
-    size = next((s for s in SIZES if s[0] == query.get("size")), None)
+    # A page can preset a size (shown as a chosen filter); "any" turns it off.
+    size = next((s for s in SIZES if s[0] == (query.get("size") or default_size)), None)
     if size:
         _, _, low, high = size
         if low is not None:
@@ -475,6 +550,8 @@ def _filtered(request, stocks, short_float=False):
     filters = {
         "chosen": chosen,
         "count": len(chosen),
+        # Open the filter box only for filters the visitor picked, not a page's preset.
+        "open": any(key in query for key in chosen),
         "industries": list(
             StockSummary.objects.exclude(industry="").order_by("industry").values_list("industry", flat=True).distinct()
         ),
@@ -483,7 +560,10 @@ def _filtered(request, stocks, short_float=False):
         "sizes": [(value, label) for value, label, _, _ in SIZES],
         "short_minimums": SHORT_FLOAT_MINIMUMS if short_float else (),
         # The current filters as a query string, for the page links.
-        "query": "&".join(f"{key}={quote(value)}" for key, value in chosen.items()),
+        "query": "&".join(
+            [f"{key}={quote(value)}" for key, value in chosen.items()]
+            + (["size=any"] if default_size and query.get("size") == "any" else [])  # keep "any" across pages
+        ),
     }
     filters["base_query"] = filters["query"]
     return stocks, filters
@@ -562,10 +642,9 @@ def ai_for_display(analysis):
             if _as_list(analysis.get(field))
         ]
     return {
-        "bottom_line": analysis.get("bottom_line", ""),
-        "metrics": analysis.get("metrics", ""),
+        "description": analysis.get("description", ""),
         "swot": swot,
-        "thesis": analysis.get("thesis") or analysis.get("assesment", ""),
+        "catalysts": _as_list(analysis.get("catalysts")),
         "news": analysis.get("news", ""),
         "updated": analysis.get("update_time", ""),
         "model": analysis.get("model", ""),

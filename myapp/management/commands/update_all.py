@@ -100,6 +100,7 @@ class Command(BaseCommand):
         # Statements, holders and SEC reports (and their AI takeaways, where they changed).
         if not options["skip_reports"]:
             steps.append(("update_reports", {}))
+            steps.append(("update_earnings", {}))
         # EBITDA last: it takes hours, and last week's numbers are fine in the meantime.
         if not options["skip_ebitda"]:
             steps += [("update_ebitda", {}), ("grade_stocks", {})]

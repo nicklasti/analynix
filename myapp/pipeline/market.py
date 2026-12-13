@@ -41,7 +41,7 @@ MONTHS = (
     "July", "August", "September", "October", "November", "December",
 )
 
-BRIEF_VERSION = 1
+BRIEF_VERSION = 2
 MARKET_HEADLINES = 60
 BIG_COMPANIES = 60  # whose own headlines and weekly moves the brief reads
 MIN_TRENDING_CAP = 10e9
@@ -230,10 +230,11 @@ BRIEF_PROMPT = (
     '"summary": 3-5 sentences on what moved markets this week and why.\n'
     '"themes": 3-5 objects {"title": 2-5 words, "detail": 1-2 sentences} for the big stories '
     "(companies, sectors, the economy, rates, politics) an investor should keep in mind.\n"
-    '"watch": 2-4 short strings: what is coming up (reports, Fed meetings, big earnings) with '
-    "the day.\n"
-    '"trending": {"ticker": the one stock from the "trending_candidates" list that is most in '
-    'the news or moved most this week, "reason": one sentence why}.'
+    '"trending": 5-8 objects, most talked-about first, for the stocks from the '
+    '"trending_candidates" list that are most in the news or moving most this week: {"ticker", '
+    '"why": 1-2 sentences on what is going on with the company and why it is in focus, '
+    '"sentiment": how it is being discussed and traded this week, exactly one of "bullish", '
+    '"bearish" or "mixed"}.'
 )
 
 
@@ -290,18 +291,33 @@ def write_brief(client, model, on, calendar, headlines, news, moves):
         for t in reply.get("themes") or []
         if isinstance(t, dict) and t.get("title")
     ][:5]
-    trending = reply.get("trending") if isinstance(reply.get("trending"), dict) else {}
-    ticker = str(trending.get("ticker") or "").upper().strip()
-    if ticker not in {c["ticker"] for c in candidates}:
-        ticker = candidates[0]["ticker"] if candidates else ""
-        trending = {"reason": ""}
+    by_ticker = {c["ticker"]: c for c in candidates}
+    trending, seen = [], set()
+    for item in reply.get("trending") or []:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get("ticker") or "").upper().strip()
+        if ticker not in by_ticker or ticker in seen:
+            continue  # only real candidates, once each
+        seen.add(ticker)
+        sentiment = str(item.get("sentiment") or "").lower().strip()
+        trending.append({
+            "ticker": ticker,
+            "company": by_ticker[ticker].get("company", ""),
+            "week_change_pct": by_ticker[ticker].get("week_change_pct"),
+            "why": str(item.get("why") or item.get("reason") or "").strip(),
+            "sentiment": sentiment if sentiment in ("bullish", "bearish", "mixed") else "mixed",
+        })
+    trending = trending[:8]
+    first = trending[0] if trending else {"ticker": candidates[0]["ticker"] if candidates else "", "why": ""}
     return {
         "date": on.isoformat(),
         "headline": str(reply.get("headline") or "").strip(),
         "summary": str(reply.get("summary") or "").strip(),
         "themes": themes,
-        "watch": [str(w).strip() for w in reply.get("watch") or [] if str(w).strip()][:4],
-        "trending": {"ticker": ticker, "reason": str(trending.get("reason") or "").strip()},
+        "trending_stocks": trending,
+        # The top one, for the home page.
+        "trending": {"ticker": first["ticker"], "reason": first.get("why", "")},
         "model": model,
         "version": BRIEF_VERSION,
     }

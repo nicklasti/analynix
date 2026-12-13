@@ -7,16 +7,9 @@
     {% if ai %}
     <p class="info-card-meta">Updated {{ai.updated}}{% if ai.model %} &middot; {{ai.model}}{% endif %} &middot; counts as one of the inputs to the overall rating</p>
 
-    {% if ai.bottom_line %}
-    <div class="ai-bottom-line">
-        <h3>Bottom line</h3>
-        <p>{{ai.bottom_line}}</p>
-    </div>
-    {% endif %}
-
-    {% if ai.metrics %}
-    <h3 class="ai-subtitle">What the numbers say</h3>
-    <p class="ai-text">{{ai.metrics}}</p>
+    {% if ai.description %}
+    <h3 class="ai-subtitle">The company</h3>
+    <p class="ai-text">{{ai.description}}</p>
     {% endif %}
 
     <div class="swot-grid">
@@ -32,9 +25,9 @@
         {% endfor %}
     </div>
 
-    {% if ai.thesis %}
-    <h3 class="ai-subtitle">Investment thesis</h3>
-    <p class="ai-text">{{ai.thesis}}</p>
+    {% if ai.catalysts %}
+    <h3 class="ai-subtitle">Catalysts</h3>
+    <ul class="ai-catalysts">{% for item in ai.catalysts %}<li>{{item}}</li>{% endfor %}</ul>
     {% endif %}
     {% elif stock.overall_grade == "N/A" %}
     <p class="info-card-meta">There isn't enough data on this stock for an AI write-up.</p>

@@ -1,6 +1,6 @@
 {% load analynix %}
 {# Filters above a stock list. Changing one reloads the list (see app.js); "Clear" removes them all. #}
-<details class="list-filters"{% if filters.count %} open{% endif %}>
+<details class="list-filters"{% if filters.open %} open{% endif %}>
     <summary>Filters{% if filters.count %} <span class="filter-count">{{filters.count}}</span>{% endif %}</summary>
     <form method="get" class="list-filters-form" data-auto-submit>
         {% for name, value in filters.hidden %}<input type="hidden" name="{{name}}" value="{{value}}">{% endfor %}
@@ -12,7 +12,7 @@
         </label>
         <label>Market cap
             <select name="size">
-                <option value="">Any size</option>
+                <option value="any">Any size</option>
                 {% for value, label in filters.sizes %}<option value="{{value}}"{% if filters.chosen.size == value %} selected{% endif %}>{{label}}</option>{% endfor %}
             </select>
         </label>

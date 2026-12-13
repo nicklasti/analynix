@@ -1,11 +1,14 @@
-{# The company's next earnings report (from finviz), just above the news. #}
+{# Earnings: the next report date (finviz) and past quarters' estimate vs reported EPS (Yahoo), above the news. #}
 {% if earnings %}
-<section class="info-card earnings-card" aria-label="Earnings date">
+<section class="info-card earnings-card" aria-labelledby="earnings-title">
+    <h2 id="earnings-title" class="info-card-title">Earnings</h2>
+    {% if earnings.day %}
     <div class="earnings-row">
         <div>
-            <span class="earnings-label">{% if earnings.upcoming %}Next earnings{% else %}Last earnings{% endif %}</span>
+            <span class="earnings-label">{% if earnings.upcoming %}Next report{% else %}Last report{% endif %}</span>
             <span class="earnings-date">{{earnings.day|date:"D, M j, Y"}}</span>
             {% if earnings.timing %}<span class="earnings-timing">{{earnings.timing}}</span>{% endif %}
+            {% if earnings.estimate is not None %}<span class="earnings-expected">Expected EPS <b>${{earnings.estimate|floatformat:2}}</b></span>{% endif %}
         </div>
         <div class="earnings-when">
             {% if earnings.upcoming %}
@@ -15,5 +18,36 @@
             {% endif %}
         </div>
     </div>
+    {% endif %}
+    {% if earnings.chart %}
+    {% with chart=earnings.chart %}
+    <div class="earnings-chart-head">
+        <span>EPS: estimate vs reported</span>
+        <span class="earnings-record">Beat {{earnings.beats}} of the last {{earnings.quarters}}</span>
+    </div>
+    <svg class="earnings-chart" viewBox="0 0 {{chart.width}} {{chart.height}}" role="img"
+         aria-label="Earnings per share, estimate vs reported, last {{earnings.quarters}} quarters">
+        {% for line in chart.grid %}
+        <line x1="{{chart.left}}" x2="{{chart.right}}" y1="{{line.y}}" y2="{{line.y}}" class="ec-grid"/>
+        <text x="{{chart.left|add:-8}}" y="{{line.y}}" class="ec-axis" text-anchor="end" dominant-baseline="middle">${{line.label}}</text>
+        {% endfor %}
+        {% for q in chart.quarters %}
+        <g>
+            <title>{{q.label}}: estimate ${{q.estimate}}, reported ${{q.actual}} ({{q.surprise}})</title>
+            <line x1="{{q.x}}" x2="{{q.x}}" y1="{{q.estimate_y}}" y2="{{q.actual_y}}" class="ec-link"/>
+            <circle cx="{{q.x}}" cy="{{q.estimate_y}}" r="7" class="ec-estimate"/>
+            <circle cx="{{q.x}}" cy="{{q.actual_y}}" r="7" class="{% if q.beat %}ec-beat{% else %}ec-miss{% endif %}"/>
+            <text x="{{q.x}}" y="{{chart.label_y}}" class="ec-axis" text-anchor="middle">{{q.label}}</text>
+            <text x="{{q.x}}" y="{{chart.surprise_y}}" class="ec-surprise {% if q.beat %}up{% else %}down{% endif %}" text-anchor="middle">{{q.surprise}}</text>
+        </g>
+        {% endfor %}
+    </svg>
+    <div class="earnings-legend">
+        <span><i class="ec-dot ec-estimate"></i>Estimate</span>
+        <span><i class="ec-dot ec-beat"></i>Beat</span>
+        <span><i class="ec-dot ec-miss"></i>Missed</span>
+    </div>
+    {% endwith %}
+    {% endif %}
 </section>
 {% endif %}

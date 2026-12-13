@@ -22,7 +22,7 @@ SCHEDULE = [
     # closing prices for the charts, fresh headlines, the economic calendar and the
     # market brief, then AI write-ups for any stock that doesn't have one from the
     # past week (usually none, so it's cheap).
-    ((0, 1, 2, 3, 4), 22, 30, ("update_prices", "update_news", "update_market", "ai_analysis")),
+    ((0, 1, 2, 3, 4), 22, 30, ("update_prices", "update_news", "update_market", "update_earnings --recent", "ai_analysis")),
     # Saturday 1 am New York time: fundamentals, prices, grades, EBITDA, headlines, AI.
     ((5,), 6, 0, ("update_all",)),
 ]
@@ -48,7 +48,7 @@ class Command(BaseCommand):
             time.sleep(max(0.0, (when - datetime.now(UTC)).total_seconds()))
             for command in commands:
                 try:
-                    call_command(command)
+                    call_command(*command.split())  # e.g. "update_earnings --recent"
                 except Exception:
                     log.exception("Scheduled job %s failed", command)
             if "update_all" not in commands:

@@ -275,6 +275,8 @@ class CompanyReport(models.Model):
     # The AI's notes on the statements and the filing, and what they were written from.
     commentary = models.JSONField(default=dict, blank=True)
     commentary_inputs = models.TextField(default="", blank=True)
+    # {"history": [{"date", "estimate", "actual", "surprise"}, ...], "next": {...}} (pipeline/earnings.py)
+    earnings = models.JSONField(default=dict, blank=True)
     updated = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):

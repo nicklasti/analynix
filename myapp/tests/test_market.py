@@ -70,8 +70,12 @@ class BriefTests(TestCase):
             "headline": "AI stocks wobble.",
             "summary": "Chip makers fell.",
             "themes": [{"title": "Nvidia probe", "detail": "Regulators widened a probe."}],
-            "watch": ["CPI on Wednesday"],
-            "trending": {"ticker": "NVDA", "reason": "The probe."},
+            "trending": [
+                {"ticker": "MADEUP", "why": "Not a candidate.", "sentiment": "bullish"},
+                {"ticker": "NVDA", "why": "The probe.", "sentiment": "Bearish"},
+                {"ticker": "NVDA", "why": "Twice.", "sentiment": "mixed"},
+                {"ticker": "KO", "why": "Steady.", "sentiment": "sideways"},
+            ],
         }
         client = mock.Mock()
         client.chat.completions.create.return_value = SimpleNamespace(
@@ -84,6 +88,10 @@ class BriefTests(TestCase):
         self.assertEqual(sent["today"], "2026-12-08")
         self.assertIn("NVIDIA probe widens", json.dumps(sent))
         self.assertEqual(brief["trending"], {"ticker": "NVDA", "reason": "The probe."})
+        self.assertEqual(
+            [(t["ticker"], t["sentiment"], t["week_change_pct"]) for t in brief["trending_stocks"]],
+            [("NVDA", "bearish", -8.5), ("KO", "mixed", 0.4)],
+        )
         SiteFact.put("market_brief", brief)
         self.assertEqual(market.trending_ticker(), "NVDA")
         self.assertContains(self.client.get("/"), 'value="NVDA"')
@@ -129,17 +137,32 @@ class NewPagesTests(TestCase):
             "economic_calendar",
             {
                 "events": [{"id": 1, "date": today.isoformat(), "time": "08:30", "event": "Retail Sales MoM",
-                            "importance": 3, "period": "Nov", "actual": "0.4%", "forecast": "0.3%", "previous": "0.1%"}],
+                            "importance": 3, "period": "Nov", "actual": "0.4%", "forecast": "0.3%", "previous": "0.1%"},
+                           {"id": 2, "date": today.isoformat(), "time": "08:30", "event": "Core Inflation Rate MoM",
+                            "importance": 3, "period": "Nov"},
+                           {"id": 3, "date": today.isoformat(), "time": "10:00", "event": "Wholesale Inventories MoM",
+                            "importance": 2, "period": "Oct"},
+                           {"id": 4, "date": today.isoformat(), "time": "11:00", "event": "Tiny Report",
+                            "importance": 1, "period": "Oct"}],
                 "fomc": [{"start": "2099-01-27", "end": "2099-01-28", "projections": True}],
                 "earnings": [{"ticker": "UPP", "company": "UPP Inc", "date": today.isoformat(), "timing": "after the close", "mkt_cap": "1B"}],
             },
         )
         SiteFact.put("market_brief", {"date": today.isoformat(), "headline": "Calm week.", "summary": "Stocks drifted.",
-                                      "themes": [], "watch": [], "trending": {"ticker": "UPP", "reason": "x"}})
+                                      "themes": [{"title": "Quiet", "detail": "Little news."}], "trending": {"ticker": "UPP", "reason": "x"},
+                                      "trending_stocks": [{"ticker": "UPP", "company": "UPP Inc", "week_change_pct": 3.2,
+                                                           "why": "New product.", "sentiment": "bullish"}]})
         response = self.client.get("/calendar")
         self.assertEqual(response.status_code, 200)
-        for text in ("Retail Sales MoM", "Calm week.", "Fed meetings", "Jan 28", "Announced at 2 pm", "Earnings coming up", "today"):
+        for text in ("Retail Sales MoM", "Little news.", "Trending", "New product.", "Bullish", "Fed meetings", "Jan 28",
+                     "Announced at 2 pm", "Economic forecasts", "Earnings coming up", "today"):
             self.assertContains(response, text)
+        self.assertNotContains(response, "Calm week.")  # the summary isn't shown
+        self.assertNotContains(response, "Tiny Report")  # finviz's low ones aren't shown
+        page = response.content.decode()
+        self.assertLess(page.index("Earnings coming up"), page.index("Economic calendar"))
+        tiers = {e["event"]: e["tier"] for week in response.context["weeks"] for day in week["days"] for e in day["events"]}
+        self.assertEqual(tiers, {"Retail Sales MoM": 2, "Core Inflation Rate MoM": 3, "Wholesale Inventories MoM": 1})
 
 
 @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "pages-test"}})
@@ -221,3 +244,30 @@ class AccumulationTests(SimpleTestCase):
         self.assertAlmostEqual(institutional_flow(100e9, 50, 100), 25e9)
         self.assertLess(institutional_flow(100e9, 50, -20), 0)
         self.assertIsNone(institutional_flow(None, 50, 10))
+
+
+class EarningsCardTests(SimpleTestCase):
+    def test_chart_and_record(self):
+        from myapp.views import earnings_info
+
+        saved = {
+            "history": [
+                {"date": "2026-05-01", "estimate": 1.0, "actual": 1.1, "surprise": 10.0},
+                {"date": "2026-08-01", "estimate": 1.2, "actual": 1.1, "surprise": -8.3},
+            ],
+            "next": {"date": "2026-11-05", "estimate": 1.3},
+        }
+        info = earnings_info({"Earnings": "Nov 05 AMC"}, on=date(2026, 10, 20), saved=saved)
+        self.assertTrue(info["upcoming"])
+        self.assertEqual(info["estimate"], 1.3)
+        self.assertEqual((info["beats"], info["quarters"]), (1, 2))
+        first, second = info["chart"]["quarters"]
+        self.assertTrue(first["beat"] and not second["beat"])
+        self.assertEqual((first["label"], first["surprise"]), ("May '26", "+10%"))
+        self.assertLess(first["actual_y"], first["estimate_y"])  # higher EPS is higher up
+
+    def test_yahoo_date_when_finviz_has_none(self):
+        from myapp.views import earnings_info
+
+        info = earnings_info({}, on=date(2026, 10, 20), saved={"next": {"date": "2026-11-05", "estimate": None}})
+        self.assertEqual(info["days"], 16)

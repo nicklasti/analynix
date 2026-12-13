@@ -1659,3 +1659,142 @@ a.news-item:active .news-title {
     color: rgb(179, 197, 210);
     font-size: 13px;
 }
+.fed-tag {
+    align-self: flex-start;
+    order: 3;
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: rgba(185, 140, 245, 0.18);
+    color: #b98cf5;
+    font-size: 12px;
+}
+.ai-catalysts {
+    margin: 0 0 6px;
+    padding-left: 20px;
+    line-height: 1.55;
+}
+.ai-catalysts li {
+    margin-bottom: 4px;
+}
+/* Earnings: estimate vs reported EPS */
+.earnings-card .info-card-title {
+    margin-bottom: 10px;
+}
+.earnings-chart-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 16px 0 4px;
+    color: rgb(179, 197, 210);
+    font-size: 14px;
+}
+.earnings-record {
+    color: #fff;
+    font-weight: bold;
+}
+.earnings-chart {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+.ec-grid {
+    stroke: rgba(255, 255, 255, 0.08);
+    stroke-width: 1;
+}
+.ec-axis {
+    fill: rgb(179, 197, 210);
+    font-size: 12px;
+}
+.ec-surprise {
+    font-size: 12px;
+    font-weight: bold;
+}
+.ec-surprise.up { fill: #5cb85c; }
+.ec-surprise.down { fill: #d9534f; }
+.ec-link {
+    stroke: rgba(255, 255, 255, 0.25);
+    stroke-width: 2;
+}
+.ec-estimate {
+    fill: #1f2d35;
+    stroke: rgb(179, 197, 210);
+    stroke-width: 2;
+}
+.ec-beat { fill: #5cb85c; }
+.ec-miss { fill: #d9534f; }
+.earnings-legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    color: rgb(179, 197, 210);
+    font-size: 13px;
+}
+.ec-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: -1px;
+}
+.ec-dot.ec-estimate {
+    border: 2px solid rgb(179, 197, 210);
+}
+.ec-dot.ec-beat { background: #5cb85c; }
+.ec-dot.ec-miss { background: #d9534f; }
+.impact-1 {
+    background: #8fa3b0;
+}
+/* Trending stocks (calendar page) */
+.trending-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.trending-item {
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.trending-item:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+.trending-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin-bottom: 4px;
+}
+.trending-company {
+    color: rgb(179, 197, 210);
+    font-size: 14px;
+}
+.trending-move {
+    font-size: 13px;
+}
+.trending-item p {
+    margin: 0;
+    line-height: 1.5;
+}
+.sentiment {
+    margin-left: auto;
+    padding: 1px 9px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: bold;
+}
+.sentiment-bullish { background: rgba(92, 184, 92, 0.18); color: #5cb85c; }
+.sentiment-bearish { background: rgba(217, 83, 79, 0.18); color: #e06a66; }
+.sentiment-mixed { background: rgba(240, 173, 78, 0.18); color: #f0ad4e; }
+.earnings-expected {
+    display: block;
+    margin-top: 2px;
+    color: rgb(179, 197, 210);
+    font-size: 14px;
+}
+.earnings-expected b {
+    color: #fff;
+}
