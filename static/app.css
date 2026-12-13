@@ -1798,3 +1798,13 @@ a.news-item:active .news-title {
 .earnings-expected b {
     color: #fff;
 }
+.ec-next {
+    fill: #1f2d35;
+    stroke: #7c9cec;
+    stroke-width: 2;
+    stroke-dasharray: 3 2;
+}
+.ec-next-label {
+    fill: #7c9cec;
+    font-weight: bold;
+}

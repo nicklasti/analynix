@@ -260,7 +260,8 @@ class EarningsCardTests(SimpleTestCase):
         info = earnings_info({"Earnings": "Nov 05 AMC"}, on=date(2026, 10, 20), saved=saved)
         self.assertTrue(info["upcoming"])
         self.assertEqual(info["estimate"], 1.3)
-        self.assertEqual((info["beats"], info["quarters"]), (1, 2))
+        self.assertEqual(info["chart"]["next"]["label"], "Nov 5")
+        self.assertIsNotNone(info["chart"]["next"]["estimate_y"])
         first, second = info["chart"]["quarters"]
         self.assertTrue(first["beat"] and not second["beat"])
         self.assertEqual((first["label"], first["surprise"]), ("May '26", "+10%"))

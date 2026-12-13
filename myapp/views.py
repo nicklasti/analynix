@@ -211,17 +211,21 @@ def earnings_info(facts, on=None, saved=None):
         info["estimate"] = upcoming["estimate"]
     history = [q for q in saved.get("history", []) if q.get("actual") is not None and q.get("estimate") is not None]
     if history:
-        info["chart"] = earnings_chart(history)
-        info["beats"] = sum(1 for q in history if q["actual"] >= q["estimate"])
-        info["quarters"] = len(history)
+        coming = None
+        if info.get("upcoming"):
+            coming = {"date": info["day"].isoformat(), "estimate": info.get("estimate")}
+        info["chart"] = earnings_chart(history, coming)
     return info or None
 
 
-def earnings_chart(history, width=560, height=210):
+def earnings_chart(history, coming=None, width=560, height=210):
     """Positions for the beat/miss chart: per quarter, the estimate (hollow dot) and the
-    reported EPS (green dot if it beat, red if it missed), with a few gridlines."""
+    reported EPS (green dot if it beat, red if it missed), then the next report (its
+    date, and the estimate if there is one), with a few gridlines."""
     left, right, top, bottom = 48, 12, 14, 46
     values = [q["estimate"] for q in history] + [q["actual"] for q in history]
+    if coming and coming.get("estimate") is not None:
+        values.append(coming["estimate"])
     low, high = min(values), max(values)
     if high == low:
         low, high = low - 1, high + 1
@@ -231,7 +235,7 @@ def earnings_chart(history, width=560, height=210):
     def y(value):
         return round(top + (high - value) / (high - low) * (height - top - bottom), 1)
 
-    step = (width - left - right) / len(history)
+    step = (width - left - right) / (len(history) + (1 if coming else 0))
     quarters = []
     for number, quarter in enumerate(history):
         x = round(left + step * (number + 0.5), 1)
@@ -248,6 +252,15 @@ def earnings_chart(history, width=560, height=210):
             "estimate": quarter["estimate"],
             "actual": quarter["actual"],
         })
+    next_point = None
+    if coming:
+        day = date.fromisoformat(coming["date"])
+        next_point = {
+            "x": round(left + step * (len(history) + 0.5), 1),
+            "estimate_y": y(coming["estimate"]) if coming.get("estimate") is not None else None,
+            "estimate": coming.get("estimate"),
+            "label": f"{day:%b} {day.day}",
+        }
     grid = []
     for fraction in (0.15, 0.5, 0.85):
         value = high - (high - low) * fraction
@@ -255,7 +268,7 @@ def earnings_chart(history, width=560, height=210):
     return {
         "width": width, "height": height, "left": left, "right": width - right,
         "label_y": height - bottom + 18, "surprise_y": height - bottom + 34,
-        "quarters": quarters, "grid": grid,
+        "quarters": quarters, "next": next_point, "grid": grid,
     }
 
 

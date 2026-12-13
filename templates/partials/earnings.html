@@ -2,31 +2,22 @@
 {% if earnings %}
 <section class="info-card earnings-card" aria-labelledby="earnings-title">
     <h2 id="earnings-title" class="info-card-title">Earnings</h2>
-    {% if earnings.day %}
     <div class="earnings-row">
+        {% if earnings.upcoming %}
         <div>
-            <span class="earnings-label">{% if earnings.upcoming %}Next report{% else %}Last report{% endif %}</span>
             <span class="earnings-date">{{earnings.day|date:"D, M j, Y"}}</span>
             {% if earnings.timing %}<span class="earnings-timing">{{earnings.timing}}</span>{% endif %}
             {% if earnings.estimate is not None %}<span class="earnings-expected">Expected EPS <b>${{earnings.estimate|floatformat:2}}</b></span>{% endif %}
         </div>
-        <div class="earnings-when">
-            {% if earnings.upcoming %}
-                {% if earnings.days == 0 %}<b>Today</b>{% elif earnings.days == 1 %}<b>Tomorrow</b>{% else %}in <b>{{earnings.days}}</b> days{% endif %}
-            {% else %}
-                Next date not announced yet
-            {% endif %}
-        </div>
+        {% else %}
+        <div class="earnings-when">Next date not announced yet</div>
+        {% endif %}
     </div>
-    {% endif %}
     {% if earnings.chart %}
     {% with chart=earnings.chart %}
-    <div class="earnings-chart-head">
-        <span>EPS: estimate vs reported</span>
-        <span class="earnings-record">Beat {{earnings.beats}} of the last {{earnings.quarters}}</span>
-    </div>
+    <div class="earnings-chart-head"><span>EPS: estimate vs reported</span></div>
     <svg class="earnings-chart" viewBox="0 0 {{chart.width}} {{chart.height}}" role="img"
-         aria-label="Earnings per share, estimate vs reported, last {{earnings.quarters}} quarters">
+         aria-label="Earnings per share, estimate vs reported">
         {% for line in chart.grid %}
         <line x1="{{chart.left}}" x2="{{chart.right}}" y1="{{line.y}}" y2="{{line.y}}" class="ec-grid"/>
         <text x="{{chart.left|add:-8}}" y="{{line.y}}" class="ec-axis" text-anchor="end" dominant-baseline="middle">${{line.label}}</text>
@@ -41,6 +32,13 @@
             <text x="{{q.x}}" y="{{chart.surprise_y}}" class="ec-surprise {% if q.beat %}up{% else %}down{% endif %}" text-anchor="middle">{{q.surprise}}</text>
         </g>
         {% endfor %}
+        {% if chart.next %}
+        <g>
+            <title>{{chart.next.label}}: next report{% if chart.next.estimate is not None %}, estimate ${{chart.next.estimate}}{% endif %}</title>
+            {% if chart.next.estimate_y is not None %}<circle cx="{{chart.next.x}}" cy="{{chart.next.estimate_y}}" r="7" class="ec-next"/>{% endif %}
+            <text x="{{chart.next.x}}" y="{{chart.label_y}}" class="ec-axis ec-next-label" text-anchor="middle">{{chart.next.label}}</text>
+        </g>
+        {% endif %}
     </svg>
     <div class="earnings-legend">
         <span><i class="ec-dot ec-estimate"></i>Estimate</span>

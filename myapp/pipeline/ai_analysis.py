@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 # Bump when the prompt or the reply format changes: every stock is then
 # re-analysed on the next run, even if its write-up is less than a week old.
-PROMPT_VERSION = 4  # 4: company description and catalysts instead of bottom line, numbers and thesis
+PROMPT_VERSION = 5  # 4: company description and catalysts instead of bottom line, numbers and thesis; 5: more depth
 
 SYSTEM_PROMPT = (
     "You are a stock analyst writing for beginner investors on a stock-screening website. "
@@ -46,23 +46,25 @@ SYSTEM_PROMPT = (
     "only where it really matters for this company (for example rate decisions for banks, a big "
     "story about the company itself, or an industry-wide event), not as filler.\n\n"
     "Reply with a JSON object with these keys:\n"
-    '"description": 2-3 sentences on what the company does and how it makes money, a step past '
-    "the basics: its main products or services and customers, and what sets it apart from "
-    "similar companies (its niche, scale, technology, business model or where it sits in its "
-    "industry). Facts, not opinions on the stock.\n"
-    '"strengths": 2-3 points (an array of strings) about what the company itself does well today: '
+    '"description": 3-5 sentences on what the company does and how it makes money, a step past '
+    "the basics: its main products or services and who buys them, roughly how its sales split "
+    "if one part dominates, and what sets it apart from similar companies (its niche, scale, "
+    "technology, business model, key customers or where it sits in its industry). Name its main "
+    "competitors. Facts, not opinions on the stock.\n"
+    '"strengths": 3 points (an array of strings) about what the company itself does well today: '
     "its business, products, brand, market share, finances.\n"
-    '"weaknesses": 2-3 points about the company\'s own problems today.\n'
-    '"opportunities": 2-3 points about outside trends or upcoming events that could help it.\n'
-    '"threats": 2-3 points about outside risks that could hurt it: competitors, regulation, the '
+    '"weaknesses": 3 points about the company\'s own problems today.\n'
+    '"opportunities": 3 points about outside trends or upcoming events that could help it.\n'
+    '"threats": 3 points about outside risks that could hurt it: competitors, regulation, the '
     "economy, industry changes.\n"
-    "Every point must be specific to this company and at most 20 words. Do not repeat the same "
+    "Every point must be specific to this company, name the product, number, rival or event it is "
+    "about, and be at most 25 words. Do not repeat the same "
     "idea in two places, and do not just restate the grades.\n"
-    '"catalysts": 2-4 points (an array of strings): specific things coming up that could move the '
+    '"catalysts": 3-5 points (an array of strings): specific things coming up that could move the '
     "stock, with a date or time frame where known: an earnings report, a product launch, a drug "
     "trial or approval decision, a big contract, a court ruling, an index change, an economic "
     "report or Fed decision that matters for this business. Only events that have not happened "
-    "yet; at most 20 words each. Not the same as the opportunities above.\n"
+    "yet; at most 25 words each, saying why it matters. Not the same as the opportunities above.\n"
     '"news": 1-3 sentences on what the past week\'s headlines mean for the stock, or "No major '
     'news this week." if nothing stands out.\n'
     '"grade": how attractive the stock is as an investment now, weighing quality, growth, price '
