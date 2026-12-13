@@ -63,10 +63,10 @@ jobs:
             | python3 -c "import html,re,sys; p=sys.stdin.read(); t=re.sub(r'<[^>]+>', ' ', p[p.find('calendar-page'):]); print(re.sub(r'\s+', ' ', html.unescape(t))[:2500])"
       - name: AI write-up and news on two stock pages
         run: |
-          for ticker in AAPL HKD; do
+          for ticker in AAPL NVDA; do
             echo "===== $ticker"
             curl -s --max-time 30 "https://nixreenr.com/overview?text=$ticker" \
-              | python3 -c "import html,re,sys; p=sys.stdin.read(); s=p.find('id=\"ai-title\"'); t=re.sub(r'<[^>]+>', ' ', p[s:s+30000]); print(re.sub(r'\s+', ' ', html.unescape(t))[:3500])"
+              | python3 -c "import html,re,sys; p=sys.stdin.read(); clean=lambda s: re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', s))); s=p.find('id=\"ai-title\"'); print(clean(p[s:s+30000])[:3500]); e=p.find('earnings-card'); print('--- earnings card:', clean(p[e:e+20000])[:2500] if e > 0 else 'none')"
           done
       - uses: actions/checkout@v5
         if: contains(github.event.head_commit.message, '[probe]') || contains(github.event.head_commit.message, '[screenshots]')
