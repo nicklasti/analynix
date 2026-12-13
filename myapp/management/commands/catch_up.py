@@ -37,6 +37,8 @@ CATCH_UP = {
     # volume for the accumulation grade (prices), past earnings for the stock pages, then
     # every AI write-up redone with a company description and catalysts.
     "flows-2026-12": (["grade_stocks", "update_market", "update_prices", "update_earnings", "ai_analysis"], []),
+    # Dec 13, 2026: AI write-ups with more depth (prompt version 5). Skips stocks already done.
+    "ai-v5-2026-12": (["ai_analysis"], []),
 }
 
 
