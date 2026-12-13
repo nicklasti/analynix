@@ -33,6 +33,9 @@ CATCH_UP = {
         ["backup", "grade_stocks", "update_market", "ai_analysis"],
         [],
     ),
+    # Dec 13, 2026: fund flows in dollars (from the regrade), then the price download
+    # again, now keeping volume, for the daily accumulation grade.
+    "flows-2026-12": (["grade_stocks", "update_prices"], []),
 }
 
 

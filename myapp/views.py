@@ -295,26 +295,38 @@ def _moved(request, name, extra):
 
 
 FLOW_SIDES = (
-    ("buying", "Buying", "-inst_trans", "inst_trans__gt"),
-    ("selling", "Selling", "inst_trans", "inst_trans__lt"),
+    ("buying", "Buying", "inst_flow__gt"),
+    ("selling", "Selling", "inst_flow__lt"),
 )
-FLOW_SORTS = (("flow", "Biggest change"), ("rank", "Best rated"))
+# (value, label, order when buying, order when selling)
+FLOW_SORTS = (
+    ("flow", "Most money", "-inst_flow", "inst_flow"),
+    ("accumulation", "Accumulation", "-up_down_volume", "up_down_volume"),
+    ("rank", "Best rated", "overall_rank", "overall_rank"),
+)
+# Without a size filter, companies under this are left out: on a tiny company a few
+# small funds make a huge percentage change.
+FLOW_MIN_MKT_CAP = 2e9
 
 
 @cached_page
 def fund_flows(request):
-    """Stocks institutions (funds, pensions, banks) bought or sold most over the past
-    3 months, from finviz's "Inst Trans": the change in shares they hold, in percent."""
+    """Stocks institutions (funds, pensions, banks) put the most money into, or pulled
+    the most out of, last quarter (from their 13F filings, via finviz), with the daily
+    accumulation grade from price and volume (see accumulation.py)."""
     side = next((s for s in FLOW_SIDES if s[0] == request.GET.get("side")), FLOW_SIDES[0])
-    sort = request.GET.get("sort") if request.GET.get("sort") in dict(FLOW_SORTS) else "flow"
-    stocks = StockSummary.objects.filter(**{side[3]: 0})
+    sort = next((s for s in FLOW_SORTS if s[0] == request.GET.get("sort")), FLOW_SORTS[0])
+    stocks = StockSummary.objects.filter(**{side[2]: 0})
+    if not request.GET.get("size"):
+        stocks = stocks.filter(mkt_cap__gte=FLOW_MIN_MKT_CAP)
     stocks, filters = _filtered(request, stocks)
     extra = [f"side={side[0]}"] if side[0] != "buying" else []
-    if sort != "flow":
-        extra.append(f"sort={sort}")
+    if sort[0] != "flow":
+        extra.append(f"sort={sort[0]}")
     filters["query"] = "&".join(filter(None, [filters["query"], *extra]))
     filters["hidden"] = [tuple(item.split("=", 1)) for item in extra]
-    order = (F("overall_rank").asc(nulls_last=True), "name") if sort == "rank" else (side[2], "name")
+    field = sort[2] if side[0] == "buying" else sort[3]
+    order = (F(field.lstrip("-")).desc(nulls_last=True) if field.startswith("-") else F(field).asc(nulls_last=True), "name")
     base = filters["base_query"]
     page_obj = Paginator(stocks.order_by(*order), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
     rows = list(page_obj.object_list)
@@ -324,9 +336,10 @@ def fund_flows(request):
         "stocks": rows,
         "filters": filters,
         "side": side[0],
+        "min_size": not request.GET.get("size"),
         "tab_groups": [
-            _tabs(base, {"sort": sort} if sort != "flow" else {}, "side", [(v, label) for v, label, _, _ in FLOW_SIDES], side[0], "buying"),
-            _tabs(base, {"side": side[0]} if side[0] != "buying" else {}, "sort", FLOW_SORTS, sort, "flow"),
+            _tabs(base, {"sort": sort[0]} if sort[0] != "flow" else {}, "side", [(v, label) for v, label, _ in FLOW_SIDES], side[0], "buying"),
+            _tabs(base, {"side": side[0]} if side[0] != "buying" else {}, "sort", [(v, label) for v, label, _, _ in FLOW_SORTS], sort[0], "flow"),
         ],
     }
     return render(request, "fund_flows.html", context)
@@ -422,7 +435,7 @@ def _add_grade_buttons(rows):
     for stock in rows:
         stock.grade_buttons = {
             field: grade_button(getattr(stock, field))
-            for field in ("overall_grade", "performance_grade", "valuation_grade", "ai_grade")
+            for field in ("overall_grade", "performance_grade", "valuation_grade", "ai_grade", "accumulation_grade")
         }
 
 

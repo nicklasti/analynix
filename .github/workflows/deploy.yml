@@ -60,7 +60,7 @@ jobs:
         run: |
           curl -s --max-time 30 https://nixreenr.com/ | grep -o 'name="text" id="text"[^>]*value="[^"]*"' || true
           curl -s --max-time 30 https://nixreenr.com/calendar \
-            | python3 -c "import html,re,sys; p=sys.stdin.read(); t=re.sub(r'<[^>]+>', ' ', p[p.find('Market Calendar'):]); print(re.sub(r'\s+', ' ', html.unescape(t))[:2500])"
+            | python3 -c "import html,re,sys; p=sys.stdin.read(); t=re.sub(r'<[^>]+>', ' ', p[p.find('calendar-page'):]); print(re.sub(r'\s+', ' ', html.unescape(t))[:2500])"
       - name: AI write-up and news on two stock pages
         run: |
           for ticker in AAPL HKD; do

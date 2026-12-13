@@ -168,3 +168,13 @@ def index(sequence, position):
         return sequence[int(position)]
     except (IndexError, TypeError, ValueError, KeyError):
         return None
+
+
+@register.filter
+def money(value):
+    """1.234e9 -> '+$1.23B', -5e8 -> '-$500M'; None -> '–'."""
+    if value is None:
+        return "–"
+    from myapp.pipeline.formatting import human_format
+
+    return ("+" if value >= 0 else "-") + "$" + human_format(abs(value))

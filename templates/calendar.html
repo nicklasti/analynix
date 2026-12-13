@@ -13,8 +13,6 @@
 
 <div class="container-fluid">
     <section class="section calendar-page">
-        <h1 class="list-title">Market Calendar</h1>
-
         {% if brief.summary %}
         <div class="info-card brief-card">
             <h2 class="info-card-title">This week in the markets</h2>
@@ -41,11 +39,11 @@
         {% if fomc %}
         <div class="info-card">
             <h2 class="info-card-title">Fed meetings</h2>
-            <p class="info-card-meta">The Federal Reserve announces its interest-rate decision at 2 pm New York time on the last day of each meeting. <span class="star">*</span> = with new economic projections.</p>
+            <p class="info-card-meta">Announced at 2 pm New York time.</p>
             <div class="fed-meetings">
                 {% for meeting in fomc %}
                 <div class="fed-meeting{% if forloop.first %} next{% endif %}">
-                    <span class="fed-date">{% if meeting.start_day != meeting.end_day %}{{meeting.start_day|date:"M j"}}&ndash;{% if meeting.start_day.month != meeting.end_day.month %}{{meeting.end_day|date:"M j"}}{% else %}{{meeting.end_day|date:"j"}}{% endif %}{% else %}{{meeting.end_day|date:"M j"}}{% endif %}{% if meeting.projections %}<span class="star">*</span>{% endif %}</span>
+                    <span class="fed-date">{{meeting.end_day|date:"M j"}}</span>
                     <span class="fed-year">{{meeting.end_day|date:"Y"}}{% if forloop.first %} &middot; next{% endif %}</span>
                 </div>
                 {% endfor %}

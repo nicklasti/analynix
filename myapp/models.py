@@ -43,6 +43,8 @@ class StockInfo(models.Model):
     price_updated_at = models.DateTimeField(null=True, blank=True)
     prices = models.JSONField(default=dict)  # daily closes, same order as `dates`
     dates = models.JSONField(default=dict)
+    # Volume on up days / volume on down days, last 13 weeks (see accumulation.py).
+    up_down_volume = models.FloatField(null=True, blank=True)
     last_update = models.TextField(default="default")
 
     # Fundamentals: display text and numeric value
@@ -202,12 +204,18 @@ class StockSummary(models.Model):
     inst_own = models.FloatField(null=True, blank=True)
     inst_trans = models.FloatField(null=True, blank=True)
     insider_trans = models.FloatField(null=True, blank=True)
+    # Estimated dollars institutions added (negative: sold) last quarter, and the
+    # daily-volume accumulation ratio and grade (see accumulation.py).
+    inst_flow = models.FloatField(null=True, blank=True)
+    up_down_volume = models.FloatField(null=True, blank=True)
+    accumulation_grade = models.TextField(default="N/A")
 
     class Meta:
         indexes = [
             models.Index(fields=["-overall_score", "name"], name="summary_score_idx"),
             models.Index(fields=["industry", "-overall_score"], name="summary_industry_idx"),
             models.Index(fields=["-dtc", "name"], name="summary_dtc_idx"),
+            models.Index(fields=["-inst_flow", "name"], name="summary_flow_idx"),
         ]
 
     def __str__(self):

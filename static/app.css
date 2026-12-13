@@ -1654,3 +1654,8 @@ a.news-item:active .news-title {
     color: rgb(179, 197, 210);
     font-size: 12px;
 }
+.list-note {
+    margin: 4px 0 10px;
+    color: rgb(179, 197, 210);
+    font-size: 13px;
+}

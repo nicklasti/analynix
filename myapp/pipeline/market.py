@@ -246,7 +246,7 @@ def _big_company_news(on, count=BIG_COMPANIES):
     since = (on - timedelta(days=4)).isoformat()
     news, moves = [], []
     for name, company, cap, saved, facts in rows:
-        items = [i for i in recent_news(saved or [], days=5, ticker=name, company=company) if (i.get("Date") or "") >= since]
+        items = [i for i in recent_news(saved or [], days=max(5, (date.today() - on).days + 5), ticker=name, company=company) if (i.get("Date") or "") >= since]
         for item in items[:3]:
             news.append({"ticker": name, "date": (item.get("Date") or "")[:10], "title": item.get("Article")})
         week = fact_number((facts or {}).get("Perf Week")) if isinstance(facts, dict) else None

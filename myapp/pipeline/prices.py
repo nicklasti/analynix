@@ -6,6 +6,7 @@ import time
 from django.conf import settings
 from django.utils import timezone
 
+from myapp.accumulation import refresh_summary_grades, up_down_volume
 from myapp.models import StockInfo
 
 from .formatting import display_timestamp
@@ -14,12 +15,14 @@ log = logging.getLogger(__name__)
 
 
 def _closes(frame, ticker):
-    """(dates, closes) for one ticker in a multi-ticker yfinance download."""
+    """(dates, closes, volumes) for one ticker in a multi-ticker yfinance download."""
     if frame is None or ticker not in frame.columns.get_level_values(0):
-        return [], []
-    closes = frame[ticker]["Close"].dropna()
-    dates = [day.strftime("%Y-%m-%d") for day in closes.index]
-    return dates, [round(float(price), 2) for price in closes]
+        return [], [], []
+    data = frame[ticker].dropna(subset=["Close"])
+    dates = [day.strftime("%Y-%m-%d") for day in data.index]
+    closes = [round(float(price), 2) for price in data["Close"]]
+    volumes = [None if volume != volume else float(volume) for volume in data["Volume"]] if "Volume" in data else []
+    return dates, closes, volumes
 
 
 def update_prices(tickers=None, batch_size=100, delay=None):
@@ -50,7 +53,7 @@ def update_prices(tickers=None, batch_size=100, delay=None):
             failed.extend(batch)
             continue
         for ticker in batch:
-            dates, closes = _closes(frame, ticker)
+            dates, closes, volumes = _closes(frame, ticker)
             if not closes:
                 failed.append(ticker)
                 continue
@@ -58,12 +61,15 @@ def update_prices(tickers=None, batch_size=100, delay=None):
                 prices=closes,
                 dates=dates,
                 stock_price=closes[-1],
+                up_down_volume=up_down_volume(closes, volumes) if volumes else None,
                 price_updated_at=timezone.now(),
                 last_update=display_timestamp(),
             )
             updated += 1
         log.info("Prices: %d/%d stocks done", min(start + batch_size, len(names)), len(names))
         time.sleep(delay)
+    if updated:
+        refresh_summary_grades()
     if failed:
         log.warning("No price data for %d stocks: %s", len(failed), ", ".join(failed[:50]))
     return {"updated": updated, "failed": len(failed)}

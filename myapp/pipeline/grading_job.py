@@ -15,6 +15,7 @@ from myapp.grading import (
     grade_stocks,
     metric_values,
 )
+from myapp.accumulation import accumulation_grades, institutional_flow
 from myapp.models import GroupStats, StockInfo, StockSummary
 from myapp.stats import fact_number, group_medians
 
@@ -30,6 +31,7 @@ INPUT_FIELDS = (
     "industry",
     "sector",
     "mkt_cap",
+    "up_down_volume",
     "revenue",
     "rev_growth_float",
     "ebitda_growth_float",
@@ -162,6 +164,7 @@ def _fact(stock, key):
 
 def rebuild_summary(stocks):
     """Replace the list table (StockSummary) with the freshly graded stocks."""
+    accumulation = accumulation_grades({stock.name: stock.up_down_volume for stock in stocks})
     rows = [
         StockSummary(
             name=stock.name,
@@ -184,6 +187,9 @@ def rebuild_summary(stocks):
             inst_own=_fact(stock, "Inst Own"),
             inst_trans=_fact(stock, "Inst Trans"),
             insider_trans=_fact(stock, "Insider Trans"),
+            inst_flow=institutional_flow(stock.mkt_cap, _fact(stock, "Inst Own"), _fact(stock, "Inst Trans")),
+            up_down_volume=stock.up_down_volume,
+            accumulation_grade=accumulation[stock.name],
         )
         for stock in stocks
     ]

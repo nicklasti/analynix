@@ -107,6 +107,7 @@ class NewPagesTests(TestCase):
             StockInfo.objects.create(
                 name=name, company_name=f"{name} Inc", industry="Software", sector="Technology",
                 overall_grade="B", overall_grade_num=90 - rank, overall_rank=rank, rated_count=3,
+                mkt_cap=50e9, up_down_volume=1.5 - rank / 10,
                 key_facts={"Inst Trans": inst, "Inst Own": "70.1%", "Insider Trans": "-1.2%"},
             )
         rebuild_summary(list(StockInfo.objects.all()))
@@ -115,6 +116,9 @@ class NewPagesTests(TestCase):
         response = self.client.get("/fundflows")
         self.assertEqual([s.name for s in response.context["stocks"]], ["UPP"])
         self.assertContains(response, "+12.50%")
+        # 70.1% of $50B held now, up 12.5%: about $3.9B added.
+        self.assertContains(response, "+$3.89B")
+        self.assertEqual(response.context["stocks"][0].accumulation_grade, "B")  # best of three
         response = self.client.get("/fundflows", {"side": "selling"})
         self.assertEqual([s.name for s in response.context["stocks"]], ["DWN"])
         self.assertContains(response, 'name="side" value="selling"')  # filters keep the tab
@@ -134,7 +138,7 @@ class NewPagesTests(TestCase):
                                       "themes": [], "watch": [], "trending": {"ticker": "UPP", "reason": "x"}})
         response = self.client.get("/calendar")
         self.assertEqual(response.status_code, 200)
-        for text in ("Retail Sales MoM", "Calm week.", "Fed meetings", "Jan 27", "Earnings coming up", "today"):
+        for text in ("Retail Sales MoM", "Calm week.", "Fed meetings", "Jan 28", "Announced at 2 pm", "Earnings coming up", "today"):
             self.assertContains(response, text)
 
 
@@ -197,3 +201,23 @@ class LinkPreviewTests(TestCase):
     def test_pages_point_at_their_picture(self):
         self.assertContains(self.client.get("/about"), "/preview/default.png")
         self.assertContains(self.client.get("/rankings"), "/preview/rankings.png")
+
+
+class AccumulationTests(SimpleTestCase):
+    def test_up_down_volume(self):
+        from myapp.accumulation import up_down_volume
+
+        closes = [10 + (i % 2) for i in range(80)]  # up, down, up, down...
+        volumes = [200 if i % 2 else 100 for i in range(80)]  # heavier on up days
+        self.assertAlmostEqual(up_down_volume(closes, volumes), 2.0, delta=0.1)
+        self.assertIsNone(up_down_volume(closes[:20], volumes[:20]))
+
+    def test_grades_and_flow(self):
+        from myapp.accumulation import accumulation_grades, institutional_flow
+
+        grades = accumulation_grades({"A": 2.0, "B": 1.0, "C": 0.5, "D": None})
+        self.assertEqual(grades["D"], "N/A")
+        self.assertLess("ABCDF".index(grades["A"][0]), "ABCDF".index(grades["C"][0]))
+        self.assertAlmostEqual(institutional_flow(100e9, 50, 100), 25e9)
+        self.assertLess(institutional_flow(100e9, 50, -20), 0)
+        self.assertIsNone(institutional_flow(None, 50, 10))
