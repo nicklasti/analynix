@@ -38,7 +38,8 @@ CATCH_UP = {
     # every AI write-up redone with a company description and catalysts.
     "flows-2026-12": (["grade_stocks", "update_market", "update_prices", "update_earnings", "ai_analysis"], []),
     # Dec 13, 2026: AI write-ups with more depth (prompt version 5). Skips stocks already done.
-    "ai-v5-2026-12": (["ai_analysis"], []),
+    # (Its first run hit an expired OpenAI key; this one waits for a working key.)
+    "ai-v5b-2026-12": (["ai_analysis"], []),
 }
 
 
@@ -84,10 +85,13 @@ class Command(BaseCommand):
             side = [threading.Thread(target=self.run_step, args=(step,), daemon=True) for step in alongside]
             for thread in side:
                 thread.start()
-            for step in steps:
-                self.run_step(step)
+            failed = [step for step in steps if not self.run_step(step)]
             for thread in side:
                 thread.join()
+            if failed:
+                # Not marked done, so the next server start tries again.
+                self.stdout.write(self.style.ERROR(f"Catch-up {name}: {', '.join(failed)} failed; will retry next start"))
+                continue
             marker.write_text(datetime.now(UTC).isoformat())
             self.stdout.write(self.style.SUCCESS(f"Catch-up {name}: done"))
 
@@ -96,7 +100,11 @@ class Command(BaseCommand):
         try:
             if step == "backup":
                 self.stdout.write(f"Database backed up to {backup_database()}")
+            elif step == "ai_analysis":
+                call_command(step, "--strict")  # a bad API key leaves the catch-up to retry
             else:
                 call_command(step)
         except Exception:
             log.exception("Catch-up step %s failed", step)
+            return False
+        return True

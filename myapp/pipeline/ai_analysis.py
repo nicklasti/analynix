@@ -237,6 +237,11 @@ def _out_of_credits(error):
     )
 
 
+def _bad_key(error):
+    """The API key is wrong or expired (HTTP 401): every request would fail."""
+    return getattr(error, "status_code", None) == 401 or getattr(error, "code", None) == "invalid_api_key"
+
+
 def run_ai_analysis(tickers=None, limit=None, max_age_days=7, workers=AI_WORKERS):
     """Write up each graded stock whose write-up is missing, older than max_age_days
     or from an older prompt (see PROMPT_VERSION). Several requests run at once.
@@ -262,6 +267,8 @@ def run_ai_analysis(tickers=None, limit=None, max_age_days=7, workers=AI_WORKERS
         except Exception as error:
             if _out_of_credits(error):
                 summary["skipped"] = "the OpenAI account has no credits (add some at platform.openai.com)"
+            elif _bad_key(error):
+                summary["skipped"] = "the OpenAI API key is wrong or expired (set a new OPENAI_API_KEY)"
             else:
                 log.warning("AI analysis failed for %s: %s", name, error)
             summary["failed"] += 1
@@ -279,7 +286,7 @@ def run_ai_analysis(tickers=None, limit=None, max_age_days=7, workers=AI_WORKERS
         for name in names:
             if summary.get("skipped"):
                 # Every further request would fail the same way.
-                log.error("OpenAI account has no credits left; stopping the AI analysis")
+                log.error("Stopping the AI analysis: %s", summary["skipped"])
                 break
             # Read in this thread; the workers only talk to OpenAI.
             stock = StockInfo.objects.defer("prices", "dates").filter(name=name).first()

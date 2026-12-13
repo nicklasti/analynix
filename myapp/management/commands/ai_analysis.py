@@ -1,4 +1,4 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from myapp.pipeline.ai_analysis import run_ai_analysis
 from myapp.pipeline.grading_job import regrade_all
@@ -21,6 +21,12 @@ class Command(BaseCommand):
             help="Skip stocks analysed within this many days (default 7), so a stopped run can resume.",
         )
 
+        parser.add_argument(
+            "--strict",
+            action="store_true",
+            help="Fail (instead of just warning) when nothing could be written, e.g. a bad API key.",
+        )
+
     def handle(self, *args, **options):
         tickers = [ticker.upper() for ticker in options["tickers"]] or None
         summary = run_ai_analysis(tickers=tickers, limit=options["limit"], max_age_days=options["max_age_days"])
@@ -38,3 +44,5 @@ class Command(BaseCommand):
             regrade_all()
             self.stdout.write("Overall grades updated to include the new AI grades.")
         clear_pages()  # so visitors see the new data right away
+        if options["strict"] and summary.get("skipped") and not summary.get("analysed"):
+            raise CommandError(f"AI analysis did not run: {summary['skipped']}")
