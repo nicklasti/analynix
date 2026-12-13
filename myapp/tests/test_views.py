@@ -240,3 +240,24 @@ class ViewTests(TestCase):
             self.assertContains(response, 'id="install-prompt"')
             self.assertContains(response, '<link href="/static/app.css" rel="stylesheet">')  # phone layout
             self.assertContains(response, 'width=device-width, initial-scale=1')
+
+
+class SearchTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from myapp.models import StockSummary
+        StockSummary.objects.create(name="NVDA", company_name="NVIDIA Corp", mkt_cap=4e12)
+        StockSummary.objects.create(name="NVDS", company_name="Some Leveraged ETF", mkt_cap=1e8)
+        StockSummary.objects.create(name="N", company_name="Netsol", mkt_cap=5e7)
+        StockInfo.objects.create(name="NVDA", company_name="NVIDIA Corp")
+
+    def test_suggestions_match_ticker_and_name(self):
+        results = self.client.get("/api/search", {"q": "nvidia"}).json()["results"]
+        self.assertEqual(results[0], {"ticker": "NVDA", "company": "NVIDIA Corp"})
+        tickers = [r["ticker"] for r in self.client.get("/api/search", {"q": "n"}).json()["results"]]
+        self.assertEqual(tickers[0], "N")  # exact ticker first
+        self.assertEqual(self.client.get("/api/search", {"q": " "}).json()["results"], [])
+
+    def test_company_name_search_redirects(self):
+        response = self.client.get("/overview", {"text": "Nvidia"})
+        self.assertRedirects(response, "/overview?text=NVDA", fetch_redirect_response=False)

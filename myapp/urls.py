@@ -17,6 +17,7 @@ urlpatterns = [
     path("preview/stock/<str:ticker>.png", views.preview_stock, name="preview_stock"),
     path("preview/<slug:page>.png", views.preview_page, name="preview_page"),
     path("random", views.random_stock, name="random_stock"),
+    path("api/search", views.stock_search, name="stock_search"),
     path("api/quote", views.live_quote, name="live_quote"),
     path("ads.txt", views.ads_txt, name="ads_txt"),
     path("manifest.webmanifest", views.manifest, name="manifest"),

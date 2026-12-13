@@ -1808,3 +1808,20 @@ a.news-item:active .news-title {
     fill: #7c9cec;
     font-weight: bold;
 }
+
+/* Search suggestions (app.js) */
+form.has-suggest { position: relative; }
+.search-suggest {
+    position: absolute; left: 0; right: 0; top: 100%; z-index: 1050;
+    margin: 4px 0 0; padding: 4px 0; list-style: none; text-align: left;
+    background: #1f2a33; border: 1px solid #3a4a57; border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45); max-height: 60vh; overflow-y: auto;
+    min-width: 240px;
+}
+.search-suggest li {
+    display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; cursor: pointer;
+    text-transform: none;
+}
+.search-suggest li.active, .search-suggest li:hover { background: #2c3a46; }
+.search-suggest-ticker { font-weight: 700; color: #fff; min-width: 56px; }
+.search-suggest-name { color: #aab8c4; font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

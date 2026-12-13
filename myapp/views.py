@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.core.paginator import Paginator
-from django.db.models import F
+from django.db.models import F, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -109,6 +109,11 @@ def overview(request):
     ticker = request.GET.get("text", "").strip().upper()
     if not ticker:
         return redirect("index")
+    if not StockInfo.objects.filter(name=ticker).exists():
+        # A company name typed in the search box ("nvidia"): go to the best match.
+        matches = search_matches(ticker, limit=1)
+        if matches:
+            return redirect(f"{reverse('overview')}?text={quote(matches[0]['ticker'])}")
     stock = get_object_or_404(StockInfo, name=ticker)
     # Only show AI analyses from the current pipeline (they have an "as_of" date).
     # The 2023 ones discuss the old, miscalculated grades, so they'd contradict the page.
@@ -481,6 +486,42 @@ def live_quote(request):
     price, as_of = current_price(stock)
     response = JsonResponse({"ticker": stock.name, "price": price, "as_of": as_of.isoformat() if as_of else None})
     response["Cache-Control"] = "no-store"
+    return response
+
+
+def search_matches(text, limit=8):
+    """Stocks whose ticker starts with, or whose company name contains, the text:
+    exact ticker first, then ticker starts, then name starts, then the rest; bigger companies first."""
+    text = text.strip()
+    if not text:
+        return []
+    upper, lower = text.upper(), text.lower()
+    rows = StockSummary.objects.filter(Q(name__istartswith=text) | Q(company_name__icontains=text))
+    rows = rows.values_list("name", "company_name", "mkt_cap")[:400]
+
+    def order(row):
+        name, company, cap = row
+        company = (company or "").lower()
+        if name == upper:
+            tier = 0
+        elif name.startswith(upper):
+            tier = 1
+        elif company.startswith(lower):
+            tier = 2
+        elif any(word.startswith(lower) for word in company.split()):
+            tier = 3
+        else:
+            tier = 4
+        return (tier, -(cap or 0), name)
+
+    return [{"ticker": name, "company": company} for name, company, _ in sorted(rows, key=order)[:limit]]
+
+
+def stock_search(request):
+    """Suggestions for the search box as JSON, shown while typing."""
+    text = request.GET.get("q", "")[:40]
+    response = JsonResponse({"results": search_matches(text)})
+    response["Cache-Control"] = "public, max-age=600"
     return response
 
 

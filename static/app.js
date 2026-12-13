@@ -116,3 +116,98 @@
         button.querySelector(".more-label").textContent = open ? "Show less" : "Show more";
     });
 })();
+
+// Search boxes: suggestions appear while typing (ticker or company name), tap one to open it.
+(function () {
+    function attach(input) {
+        var form = input.form;
+        var box = document.createElement("ul");
+        box.className = "search-suggest";
+        box.hidden = true;
+        form.classList.add("has-suggest");
+        form.appendChild(box);
+        var timer, active = -1, items = [], last = "";
+
+        function go(ticker) {
+            location.href = form.getAttribute("action") + "?text=" + encodeURIComponent(ticker);
+        }
+        function hide() {
+            box.hidden = true;
+            active = -1;
+        }
+        function highlight(index) {
+            active = index;
+            Array.prototype.forEach.call(box.children, function (li, i) {
+                li.classList.toggle("active", i === index);
+            });
+        }
+        function show(results) {
+            items = results;
+            box.innerHTML = "";
+            results.forEach(function (row, i) {
+                var li = document.createElement("li");
+                var t = document.createElement("span");
+                t.className = "search-suggest-ticker";
+                t.textContent = row.ticker;
+                var c = document.createElement("span");
+                c.className = "search-suggest-name";
+                c.textContent = row.company;
+                li.appendChild(t);
+                li.appendChild(c);
+                li.addEventListener("mousedown", function (event) {
+                    event.preventDefault(); // keep focus so the tap isn't lost
+                    go(row.ticker);
+                });
+                box.appendChild(li);
+            });
+            box.hidden = !results.length;
+            active = -1;
+        }
+        input.addEventListener("input", function () {
+            clearTimeout(timer);
+            var text = input.value.trim();
+            if (!text) {
+                hide();
+                return;
+            }
+            timer = setTimeout(function () {
+                last = text;
+                fetch("/api/search?q=" + encodeURIComponent(text))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (last === text && input.value.trim() === text) {
+                            show(data.results || []);
+                        }
+                    })
+                    .catch(function () {});
+            }, 150);
+        });
+        input.addEventListener("keydown", function (event) {
+            if (box.hidden) {
+                return;
+            }
+            if (event.key === "ArrowDown") {
+                event.preventDefault();
+                highlight(Math.min(active + 1, items.length - 1));
+            } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                highlight(Math.max(active - 1, 0));
+            } else if (event.key === "Enter" && active >= 0) {
+                event.preventDefault();
+                go(items[active].ticker);
+            } else if (event.key === "Escape") {
+                hide();
+            }
+        });
+        input.addEventListener("blur", function () { setTimeout(hide, 150); });
+    }
+
+    function init() {
+        Array.prototype.forEach.call(document.querySelectorAll('form[action="overview"] input[name="text"]'), attach);
+    }
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+    } else {
+        init();
+    }
+})();
