@@ -148,6 +148,7 @@ def overview(request):
         "targets": analyst_targets(stock, facts),
         "squeeze": squeeze_info(stock, facts),
         "earnings": earnings_info(facts, saved=report.earnings),
+        "earnings_call": call_highlights(report.earnings_call),
     }
     return render(request, "overview.html", context)
 
@@ -218,6 +219,17 @@ def earnings_info(facts, on=None, saved=None):
             coming = {"date": info["day"].isoformat(), "estimate": info.get("estimate")}
         info["chart"] = earnings_chart(history, coming)
     return info or None
+
+
+def call_highlights(call):
+    """The last earnings call's Q&A highlights for the earnings card, or None."""
+    if not isinstance(call, dict) or not call.get("highlights"):
+        return None
+    try:
+        day = date.fromisoformat(call.get("date", ""))
+    except ValueError:
+        day = None
+    return {**call, "day": day}
 
 
 def earnings_chart(history, coming=None, width=560, height=210):

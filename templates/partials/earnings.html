@@ -1,7 +1,8 @@
-{# Earnings: the next report date (finviz) and past quarters' estimate vs reported EPS (Yahoo), above the news. #}
-{% if earnings %}
+{# Earnings: the next report date (finviz, Yahoo or Nasdaq), past quarters' estimate vs reported EPS (Yahoo) and the last call's Q&A highlights (Motley Fool + AI), above the news. #}
+{% if earnings or earnings_call %}
 <section class="info-card earnings-card" aria-labelledby="earnings-title">
     <h2 id="earnings-title" class="info-card-title">Earnings</h2>
+    {% if earnings %}
     <div class="earnings-row">
         {% if earnings.upcoming %}
         <div>
@@ -13,6 +14,7 @@
         <div class="earnings-when">Next date not announced yet</div>
         {% endif %}
     </div>
+    {% endif %}
     {% if earnings.chart %}
     {% with chart=earnings.chart %}
     <div class="earnings-chart-head"><span>EPS: estimate vs reported</span></div>
@@ -46,6 +48,18 @@
         <span><i class="ec-dot ec-miss"></i>Missed</span>
     </div>
     {% endwith %}
+    {% endif %}
+    {% if earnings_call %}
+    <div class="call-qa">
+        <div class="earnings-chart-head"><span>Last call Q&amp;A{% if earnings_call.day %} &middot; {{earnings_call.day|date:"n/j"}}{% endif %}</span></div>
+        {% for pair in earnings_call.highlights %}
+        <div class="qa-pair">
+            <p class="qa-q"><b>Q:</b> {{pair.q}}</p>
+            <p class="qa-a"><b>A:</b> {{pair.a}}</p>
+        </div>
+        {% endfor %}
+        <a class="qa-source" href="{{earnings_call.url}}" target="_blank" rel="noopener nofollow">Full transcript (Motley Fool)</a>
+    </div>
     {% endif %}
 </section>
 {% endif %}

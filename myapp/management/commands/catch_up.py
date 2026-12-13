@@ -37,6 +37,9 @@ CATCH_UP = {
     # volume for the accumulation grade (prices), past earnings for the stock pages, then
     # every AI write-up redone with a company description and catalysts.
     "flows-2026-12": (["grade_stocks", "update_market", "update_prices", "update_earnings", "ai_analysis"], []),
+    # Dec 13, 2026: Q&A highlights from each stock's last earnings call, and Nasdaq's next
+    # earnings date where finviz and Yahoo have none (before the write-ups, which use both).
+    "calls-2026-12": (["update_earnings_calls", "update_earnings --missing-next"], []),
     # Dec 13, 2026: AI write-ups with more depth, Yahoo's next earnings date and m/d dates
     # (prompt version 6). Not marked done until the OpenAI key works.
     "ai-v6-2026-12": (["ai_analysis"], []),
@@ -103,7 +106,7 @@ class Command(BaseCommand):
             elif step == "ai_analysis":
                 call_command(step, "--strict")  # a bad API key leaves the catch-up to retry
             else:
-                call_command(step)
+                call_command(*step.split())  # e.g. "update_earnings --missing-next"
         except Exception:
             log.exception("Catch-up step %s failed", step)
             return False

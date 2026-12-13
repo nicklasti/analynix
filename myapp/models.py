@@ -277,6 +277,9 @@ class CompanyReport(models.Model):
     commentary_inputs = models.TextField(default="", blank=True)
     # {"history": [{"date", "estimate", "actual", "surprise"}, ...], "next": {...}} (pipeline/earnings.py)
     earnings = models.JSONField(default=dict, blank=True)
+    # Q&A highlights from the last earnings call (Motley Fool transcript, summarised by AI):
+    # {"url", "date", "quarter", "highlights": [{"q", "a"}, ...]}
+    earnings_call = models.JSONField(default=dict, blank=True)
     updated = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):

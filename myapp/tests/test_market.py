@@ -291,3 +291,57 @@ class ReportDateTests(TestCase):
         CompanyReport.objects.create(name="YDT", earnings={"history": [], "next": {"date": "2027-01-28", "estimate": None}})
         payload = stock_payload(stock, on=date(2026, 12, 13))
         self.assertEqual(payload["next_earnings_report"], "1/28")
+
+
+class EarningsCallTests(TestCase):
+    def test_sitemap_links_by_ticker(self):
+        from myapp.pipeline import earnings_calls
+        xml = (
+            "<loc>https://www.fool.com/earnings/call-transcripts/2026/12/10/ciena-cien-q4-2026-earnings-call-transcript/</loc>"
+            "<loc>https://www.fool.com/earnings/call-transcripts/2026/09/04/ciena-cien-q3-2026-earnings-call-transcript/</loc>"
+            "<loc>https://www.fool.com/investing/2026/12/10/some-article/</loc>"
+        )
+        with mock.patch.object(earnings_calls.requests, "get", return_value=SimpleNamespace(text=xml, raise_for_status=lambda: None)):
+            links = earnings_calls.transcript_links(on=date(2026, 12, 13))
+        self.assertEqual(list(links), ["CIEN"])
+        self.assertEqual(links["CIEN"]["date"], "2026-12-10")
+        self.assertEqual(links["CIEN"]["quarter"], "Q4 2026")
+
+    def test_qa_part_starts_at_the_questions(self):
+        from myapp.pipeline.earnings_calls import qa_part, transcript_text
+        page = '<nav>menu</nav><div class="article-body">' + "Prepared remarks. " * 50 + \
+            "Operator: We will now begin the question-and-answer session. Q: demand? A: strong." + \
+            "</div>This article is a transcript of this conference call footer"
+        text = transcript_text(page)
+        self.assertNotIn("menu", text)
+        self.assertNotIn("footer", text)
+        self.assertTrue(qa_part(text).startswith("question-and-answer session"))
+
+    def test_card_shows_highlights(self):
+        from myapp.models import CompanyReport
+        from myapp.views import call_highlights
+        call = call_highlights({"url": "u", "date": "2026-12-10", "highlights": [{"q": "Demand?", "a": "Strong."}]})
+        self.assertEqual(call["day"], date(2026, 12, 10))
+        self.assertIsNone(call_highlights({}))
+
+
+class NasdaqDateTests(TestCase):
+    def test_parses_announcement(self):
+        from myapp.pipeline import earnings
+        body = {"data": {"announcement": "Earnings announcement* for AAPL: Feb 4, 2027"}}
+        reply = SimpleNamespace(json=lambda: body, raise_for_status=lambda: None)
+        with mock.patch.object(earnings.requests, "get", return_value=reply):
+            self.assertEqual(earnings.nasdaq_next("AAPL", on=date(2026, 12, 13))["date"], "2027-02-04")
+            self.assertIsNone(earnings.nasdaq_next("AAPL", on=date(2027, 3, 1)))
+
+    def test_date_only_keeps_saved_quarters(self):
+        from myapp.models import CompanyReport
+        from myapp.pipeline import earnings
+        StockInfo.objects.create(name="KEEP")
+        CompanyReport.objects.create(name="KEEP", earnings={"history": [{"date": "2026-10-01", "estimate": 1, "actual": 1.1, "surprise": 10}], "next": None})
+        with mock.patch.object(earnings, "fetch_earnings", side_effect=RuntimeError("yahoo down")), \
+             mock.patch.object(earnings, "nasdaq_next", return_value={"date": "2027-01-20", "estimate": None, "source": "nasdaq"}):
+            earnings.update_earnings(["KEEP"])
+        saved = CompanyReport.objects.get(name="KEEP").earnings
+        self.assertEqual(len(saved["history"]), 1)
+        self.assertEqual(saved["next"]["date"], "2027-01-20")

@@ -21,8 +21,9 @@ SCHEDULE = [
     # Weeknights after the US market closes (5:30 pm New York time in winter):
     # closing prices for the charts, fresh headlines, the economic calendar and the
     # market brief, then AI write-ups for any stock that doesn't have one from the
-    # past week (usually none, so it's cheap).
-    ((0, 1, 2, 3, 4), 22, 30, ("update_prices", "update_news", "update_market", "update_earnings --recent", "ai_analysis")),
+    # past week (usually none, so it's cheap). New earnings call transcripts get their
+    # Q&A highlights before the write-ups, which use them.
+    ((0, 1, 2, 3, 4), 22, 30, ("update_prices", "update_news", "update_market", "update_earnings --recent", "update_earnings_calls", "ai_analysis")),
     # Saturday 1 am New York time: fundamentals, prices, grades, EBITDA, headlines, AI.
     ((5,), 6, 0, ("update_all",)),
 ]

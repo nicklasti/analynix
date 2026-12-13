@@ -35,7 +35,9 @@ SYSTEM_PROMPT = (
     "(never 'I' or 'you').\n\n"
     "You are given the company's profile, its numbers next to the median of similar companies "
     "with a letter grade for each (how it ranks against them), extra statistics, recent analyst "
-    "rating changes and the past week's headlines. Combine these with what you know about the "
+    "rating changes, the past week's headlines and, when available, highlights from the Q&A of "
+    "its last earnings call (last_earnings_call: what analysts asked and what management said; "
+    "use these for what the business is focused on and what the next report should show). Combine these with what you know about the "
     "company: its products, customers, competitors, market position and industry trends. Do not "
     "invent recent events or numbers; recent events must come from the headlines given.\n\n"
     "The first message tells you today's date, what is moving the whole market this week and the "
@@ -142,7 +144,9 @@ def stock_payload(stock, on=None):
     # finviz shows the last earnings date until the next one is set: say which it is.
     payload["more_statistics"].pop("Earnings", None)
     on = on or market_today()
-    report = CompanyReport.objects.filter(name=stock.name).values_list("earnings", flat=True).first()
+    report, call = CompanyReport.objects.filter(name=stock.name).values_list("earnings", "earnings_call").first() or (None, None)
+    if isinstance(call, dict) and call.get("highlights"):
+        payload["last_earnings_call"] = {"date": call.get("date"), "q_and_a": call["highlights"]}
     found = report_date(facts, report, on)
     if found:
         day, timing, ahead = found

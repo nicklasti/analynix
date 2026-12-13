@@ -1825,3 +1825,12 @@ form.has-suggest { position: relative; }
 .search-suggest li.active, .search-suggest li:hover { background: #2c3a46; }
 .search-suggest-ticker { font-weight: 700; color: #fff; min-width: 56px; }
 .search-suggest-name { color: #aab8c4; font-size: .9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Last earnings call Q&A (earnings card) */
+.call-qa { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
+.qa-pair { margin: 10px 0 12px; }
+.qa-pair p { margin: 0 0 4px; line-height: 1.4; }
+.qa-q { color: #aab8c4; }
+.qa-a { color: #e6edf3; }
+.qa-pair b { color: #7fa6f0; margin-right: 4px; }
+.qa-source { font-size: .85em; color: #7fa6f0; }
