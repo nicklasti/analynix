@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 # Bump when the prompt or the reply format changes: every stock is then
 # re-analysed on the next run, even if its write-up is less than a week old.
-PROMPT_VERSION = 6  # 6: next earnings date from Yahoo too, m/d dates, earnings catalyst says what matters; 4: company description and catalysts instead of bottom line, numbers and thesis; 5: more depth
+PROMPT_VERSION = 7  # 7: strengths/weaknesses about the business, not metrics; 6: next earnings date from Yahoo too, m/d dates, earnings catalyst says what matters; 4: company description and catalysts instead of bottom line, numbers and thesis; 5: more depth
 
 SYSTEM_PROMPT = (
     "You are a stock analyst writing for beginner investors on a stock-screening website. "
@@ -54,9 +54,16 @@ SYSTEM_PROMPT = (
     "if one part dominates, and what sets it apart from similar companies (its niche, scale, "
     "technology, business model, key customers or where it sits in its industry). Name its main "
     "competitors. Facts, not opinions on the stock.\n"
-    '"strengths": 3 points (an array of strings) about what the company itself does well today: '
-    "its business, products, brand, market share, finances.\n"
-    '"weaknesses": 3 points about the company\'s own problems today.\n'
+    '"strengths": 3 points (an array of strings) about what the business itself does well today: '
+    "products customers prefer and why, pricing power, cost or scale advantages, customer lock-in, "
+    "market position against named rivals, management execution, a strong balance sheet.\n"
+    '"weaknesses": 3 points about the business\'s own problems today: products losing ground, '
+    "reliance on one customer, product or region, rising costs, weak execution, heavy debt, "
+    "a business model under pressure.\n"
+    "Strengths and weaknesses are about the business, not the stock: never about valuation "
+    "(P/E, P/S, price vs. 52-week high), the share price, beta, short interest, ownership or the "
+    "grades on the page, and never a list of ratios. Use a number only to back up a business point "
+    "(e.g. 'Services, now 26% of sales, earn far higher margins than hardware').\n"
     '"opportunities": 3 points about outside trends or upcoming events that could help it.\n'
     '"threats": 3 points about outside risks that could hurt it: competitors, regulation, the '
     "economy, industry changes.\n"
