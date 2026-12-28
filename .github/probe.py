@@ -1,52 +1,36 @@
-"""Checks Motley Fool's sitemaps for earnings call transcript links.
+"""Checks the SEC's XBRL "frames" API (every company's value for one item and period)
+and Yahoo's bulk price download, for the track record back-test.
 
 Run by the status job when a commit message contains [probe]. Not used by the site.
 """
 
-import re
+import time
 
 import requests
 
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-    "Accept-Language": "en-US,en;q=0.9",
-}
+UA = {"User-Agent": "Nixreenr research contact@nixreenr.com"}
+for url in (
+    "https://data.sec.gov/api/xbrl/frames/us-gaap/Revenues/USD/CY2015Q2.json",
+    "https://data.sec.gov/api/xbrl/frames/us-gaap/RevenueFromContractWithCustomerExcludingAssessedTax/USD/CY2019.json",
+    "https://data.sec.gov/api/xbrl/frames/us-gaap/NetIncomeLoss/USD/CY2019Q4.json",
+    "https://data.sec.gov/api/xbrl/frames/us-gaap/StockholdersEquity/USD/CY2019Q4I.json",
+    "https://data.sec.gov/api/xbrl/frames/dei/EntityCommonStockSharesOutstanding/shares/CY2019Q4I.json",
+    "https://www.sec.gov/files/company_tickers.json",
+):
+    start = time.time()
+    r = requests.get(url, headers=UA, timeout=60)
+    print("=====", url, r.status_code, len(r.content), f"{time.time() - start:.1f}s", flush=True)
+    if r.ok and "frames" in url:
+        data = r.json()
+        rows = data.get("data", [])
+        print("  rows", len(rows), "keys", list(data)[:8], "sample", rows[:2])
+    elif r.ok:
+        print("  ", r.text[:300])
+    time.sleep(0.2)
 
-r = requests.get("https://www.fool.com/robots.txt", headers=HEADERS, timeout=25)
-maps = re.findall(r"(?im)^sitemap:\s*(\S+)", r.text)
-print("robots", r.status_code, maps, flush=True)
-seen = set()
-queue = list(maps) + ["https://www.fool.com/sitemap.xml", "https://www.fool.com/sitemap/"]
-fetched = 0
-while queue and fetched < 25:
-    url = queue.pop(0)
-    if url in seen:
-        continue
-    seen.add(url)
-    fetched += 1
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=25)
-    except Exception as error:  # noqa: BLE001
-        print("=====", url, "failed", error)
-        continue
-    locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", r.text)
-    transcripts = [l for l in locs if "call-transcript" in l]
-    print("=====", url, r.status_code, len(r.text), "locs", len(locs), "transcripts", len(transcripts), transcripts[:2], flush=True)
-    subs = [l for l in locs if l.endswith(".xml") or "sitemap" in l]
-    print("   sub-sitemaps e.g.", subs[:8])
-    # follow ones that look like transcripts or recent months
-    for sub in subs:
-        if any(k in sub for k in ("transcript", "2026/12", "2026-12", "2026/11", "earnings")):
-            queue.insert(0, sub)
-    if not transcripts:
-        queue += [s for s in subs[:3]]
+import yfinance as yf
 
-r = requests.get("https://www.fool.com/earnings/call-transcripts/2026/12/10/ciena-cien-q4-2026-earnings-call-transcript/", headers=HEADERS, timeout=25)
-html = r.text
-body = html[html.find('class="article-body'):]
-end = body.find("Premium Investing Services")
-text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body[:end if end > 0 else None]))
-at = text.find("Q&amp;A", 30000)
-print("transcript chars", len(text), "Q&A at", at)
-print(text[at:at + 1500])
-print("..... end:", text[-600:])
+start = time.time()
+frame = yf.download(["AAPL", "MSFT", "SPY", "IWM", "NVDA"], start="2012-01-01", interval="1mo", auto_adjust=False, actions=True, progress=False, group_by="ticker")
+print("yf monthly", frame.shape, f"{time.time() - start:.1f}s")
+print(frame["AAPL"].loc["2020-07-01":"2020-10-01"])
