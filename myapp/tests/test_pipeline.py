@@ -446,7 +446,7 @@ class UpdateAllTests(SimpleTestCase):
             started.write_text(f"{datetime.now(UTC).isoformat()} v{DATA_VERSION}\ndone 0\ndone 1\ndone 2\n")
             steps = self.run_update_all(marker, if_older_than=6)
             self.assertEqual(
-                steps, ["update_news", "update_market", "ai_analysis", "update_reports", "update_earnings", "update_ebitda", "grade_stocks"]
+                steps, ["update_news", "update_market", "ai_analysis", "update_reports", "update_earnings", "update_ebitda", "grade_stocks", "track_record"]
             )
             self.assertIn("done 7", started.read_text())
             # The weekly run (no --if-older-than) always starts from the top.
@@ -484,6 +484,7 @@ class UpdateAllTests(SimpleTestCase):
                 "update_earnings",
                 "update_ebitda",
                 "grade_stocks",
+                "track_record",
             ],
             )
             self.assertTrue(marker.exists())

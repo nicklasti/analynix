@@ -47,6 +47,140 @@ def _new_york(when):
     return when.astimezone(NEW_YORK)
 
 
+TRACK_SERIES = (  # (key, label, css class) for the growth chart, drawn in this order
+    ("SPY", "S&P 500", "tr-spy"),
+    ("QQQ", "Nasdaq-100", "tr-qqq"),
+    ("IWM", "Russell 2000", "tr-iwm"),
+    ("F", "F grades", "tr-f"),
+    ("top", "Top 50", "tr-top"),
+    ("A", "A grades", "tr-a"),
+)
+TRACK_ROWS = (
+    ("top", "Top 50 by score"), ("A", "A grades"), ("B", "B grades"), ("C", "C grades"),
+    ("D", "D grades"), ("F", "F grades"), ("all", "All graded stocks"),
+    ("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"), ("IWM", "Russell 2000"),
+)
+
+
+def pct(value, digits=1, sign=True):
+    """0.1234 -> '+12.3%'; None -> '–'."""
+    if value is None:
+        return "–"
+    return f"{value * 100:{'+' if sign else ''}.{digits}f}%"
+
+
+def growth_chart(months, curves, width=640, height=300):
+    """Lines for growth of $10,000 on a log scale, with yearly ticks and dollar gridlines."""
+    left, right, top, bottom = 58, 92, 12, 28
+    keys = [key for key, _, _ in TRACK_SERIES if curves.get(key)]
+    values = [v for key in keys for v in curves[key] if v > 0] + [10000.0]
+    if not months or not values:
+        return None
+    low, high = math.log(min(values)), math.log(max(values))
+    if high - low < 0.1:
+        high = low + 0.1
+    count = len(months)
+
+    def x(i):
+        return left + (width - left - right) * (i + 1) / count
+
+    def y(value):
+        return top + (height - top - bottom) * (high - math.log(max(value, 1))) / (high - low)
+
+    lines = []
+    for key, label, css in TRACK_SERIES:
+        points = curves.get(key) or []
+        if not points:
+            continue
+        path = [f"{left:.1f},{y(10000):.1f}"] + [f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(points)]
+        lines.append({"key": key, "label": label, "css": css, "points": " ".join(path),
+                      "end_y": y(points[-1]), "end": f"${points[-1] / 1000:,.0f}k"})
+    # Keep the end labels from overlapping.
+    lines_sorted = sorted(lines, key=lambda line: line["end_y"])
+    for before, line in zip(lines_sorted, lines_sorted[1:]):
+        line["end_y"] = max(line["end_y"], before["end_y"] + 13)
+    grid = []
+    for amount in (5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000):
+        if low - 0.05 <= math.log(amount) <= high + 0.05:
+            grid.append({"y": y(amount), "label": f"${amount // 1000}k"})
+    years = []
+    for i, month in enumerate(months):
+        if month.endswith("-01-31"):
+            years.append({"x": x(i), "label": f"'{month[2:4]}"})
+    return {"width": width, "height": height, "left": left, "right_x": width - right, "lines": lines,
+            "grid": grid, "years": years, "label_x": width - right + 6, "base": height - bottom + 16}
+
+
+def regression_rows(regression):
+    rows = []
+    for key, label in (("overall", "Overall score"), ("performance", "Performance grade"), ("valuation", "Valuation grade")):
+        r = regression.get(key) or {}
+        if not r.get("months"):
+            continue
+        p = r.get("spread_p")
+        rows.append({
+            "label": label,
+            "ic": f"{r['ic']:.3f}" if r.get("ic") is not None else "–",
+            "ic_positive": pct(r.get("ic_positive"), 0, sign=False),
+            "ic_t": f"{r['ic_t']:.1f}" if r.get("ic_t") is not None else "–",
+            "slope": pct(r.get("slope_annual")),
+            "slope_t": f"{r['slope_t']:.1f}" if r.get("slope_t") is not None else "–",
+            "spread": pct(r.get("spread_annual")),
+            "spread_p": "< 0.001" if p is not None and p < 0.001 else (f"{p:.3f}" if p is not None else "–"),
+            "significant": p is not None and p < 0.05 and (r.get("spread_annual") or 0) > 0,
+        })
+    return rows
+
+
+@cached_page
+def track_record(request):
+    """How the grades did: a back-test since 2013 against the indexes, with the
+    statistics, and the live record from the weekly grade snapshots."""
+    saved = SiteFact.get("track_record", {}) or {}
+    test = saved.get("backtest") or {}
+    stats = test.get("stats") or {}
+    rows = []
+    for key, label in TRACK_ROWS:
+        st = stats.get(key)
+        if not st:
+            continue
+        rows.append({
+            "key": key, "label": label, "index": key in ("SPY", "QQQ", "IWM"),
+            "cagr": pct(st.get("cagr")), "cagr_up": (st.get("cagr") or 0) >= (stats.get("SPY", {}).get("cagr") or 0),
+            "total": pct(st.get("total"), 0), "drawdown": pct(st.get("max_drawdown"), 0),
+            "sharpe": f"{st['sharpe']:.2f}" if st.get("sharpe") is not None else "–",
+            "beat": pct(st.get("beat_months"), 0, sign=False) if key != "SPY" else "–",
+        })
+    yearly = []
+    for year, row in (test.get("yearly") or {}).items():
+        yearly.append({"year": year, "cells": [{"value": pct(row.get(k), 0), "up": (row.get(k) or 0) >= (row.get("SPY") or 0)}
+                                               for k in ("A", "top", "all", "SPY", "QQQ", "IWM")]})
+    live = saved.get("live") or {}
+    live_rows = []
+    for key, label in TRACK_ROWS:
+        if key in (live.get("total") or {}):
+            live_rows.append({"label": label, "index": key in ("SPY", "QQQ", "IWM"), "total": pct(live["total"][key])})
+    headline = None
+    if stats.get("A") and stats.get("SPY"):
+        headline = {"a": pct(stats["A"].get("cagr")), "top": pct(stats.get("top", {}).get("cagr")),
+                    "spy": pct(stats["SPY"].get("cagr")), "beat": (stats["A"].get("cagr") or 0) > (stats["SPY"].get("cagr") or 0)}
+    context = {
+        "test": test,
+        "start": date.fromisoformat(test["start"]) if test.get("start") else None,
+        "end": date.fromisoformat(test["end"]) if test.get("end") else None,
+        "headline": headline,
+        "chart": growth_chart(test.get("months") or [], test.get("curves") or {}),
+        "rows": rows,
+        "yearly": yearly,
+        "regression": regression_rows(test.get("regression") or {}),
+        "live": live,
+        "live_since": date.fromisoformat(live["since"]) if live.get("since") else None,
+        "live_rows": live_rows,
+        "min_cap": f"${(test.get('settings') or {}).get('min_mkt_cap', 5e8) / 1e6:,.0f}M",
+    }
+    return render(request, "track_record.html", context)
+
+
 def about(request):
     from .management.commands.update_all import finished_marker, read_marker
 

@@ -43,6 +43,8 @@ CATCH_UP = {
     # Dec 13, 2026: AI write-ups with more depth, Yahoo's next earnings date and m/d dates
     # (prompt version 6). Not marked done until the OpenAI key works.
     "ai-v6-2026-12": (["ai_analysis"], []),
+    # Dec 28, 2026: the Track record page (first grade snapshot and the back-test).
+    "track-2026-12": (["track_record"], []),
 }
 
 

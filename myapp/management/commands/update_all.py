@@ -104,6 +104,8 @@ class Command(BaseCommand):
         # EBITDA last: it takes hours, and last week's numbers are fine in the meantime.
         if not options["skip_ebitda"]:
             steps += [("update_ebitda", {}), ("grade_stocks", {})]
+        # Save this week's grades and rerun the back-test for the Track record page.
+        steps.append(("track_record", {}))
         for number, (name, kwargs) in enumerate(steps):
             if number in done:
                 self.stdout.write(f"--- {name}: already done before the restart")

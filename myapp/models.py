@@ -284,3 +284,20 @@ class CompanyReport(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class GradeSnapshot(models.Model):
+    """Each stock's overall grade and price on a Saturday, for the live track record
+    (how each grade did until the next snapshot). Rows for SPY, QQQ and IWM hold the
+    indexes' prices (no grade)."""
+
+    taken = models.DateField()
+    name = models.TextField()
+    overall_score = models.FloatField(null=True, blank=True)
+    overall_grade = models.TextField(default="N/A")
+    price = models.FloatField(null=True, blank=True)
+    mkt_cap = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ("taken", "name")
+        indexes = [models.Index(fields=["taken"], name="snapshot_taken_idx")]

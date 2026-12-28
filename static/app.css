@@ -1842,3 +1842,26 @@ form.has-suggest { position: relative; }
 .calendar-numbers .actual.surprise-good { background: rgba(76, 194, 106, .14); }
 .calendar-numbers .actual.surprise-bad { background: rgba(239, 93, 93, .14); }
 .calendar-numbers .actual em { font-style: normal; font-size: 12px; font-weight: 600; }
+
+/* Track record */
+.tr-headline { font-size: 17px; margin: 6px 0 10px; }
+.tr-headline .up, .tr-table .up { color: #4cc26a; }
+.tr-headline .down, .tr-table .down { color: #ef5d5d; }
+.tr-chart { width: 100%; height: auto; display: block; margin: 6px 0; }
+polyline.tr-line { fill: none; stroke-width: 1.6; stroke-linejoin: round; }
+.tr-end { font-size: 12px; font-weight: 700; stroke: none; }
+.tr-a { stroke: #4cc26a; fill: #4cc26a; color: #4cc26a; }
+.tr-top { stroke: #7fa6f0; fill: #7fa6f0; color: #7fa6f0; }
+.tr-f { stroke: #ef5d5d; fill: #ef5d5d; color: #ef5d5d; }
+.tr-spy { stroke: #e6edf3; fill: #e6edf3; color: #e6edf3; }
+.tr-qqq { stroke: #c49bf0; fill: #c49bf0; color: #c49bf0; }
+.tr-iwm { stroke: #e8b04a; fill: #e8b04a; color: #e8b04a; }
+polyline.tr-line.tr-spy, polyline.tr-line.tr-qqq, polyline.tr-line.tr-iwm { stroke-dasharray: 5 3; stroke-width: 1.3; }
+polyline.tr-a.tr-line, polyline.tr-top.tr-line { stroke-width: 2.2; }
+.tr-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: #aab8c4; }
+.tr-swatch { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: currentColor; }
+.tr-legend .tr-swatch { stroke: none; }
+.tr-table td, .tr-table th { white-space: nowrap; }
+.tr-index td { color: #aab8c4; }
+.tr-notes { padding-left: 18px; margin: 10px 0 4px; color: #c8d3dc; font-size: 14px; }
+.tr-notes li { margin-bottom: 6px; }

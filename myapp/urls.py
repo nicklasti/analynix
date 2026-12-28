@@ -13,6 +13,7 @@ urlpatterns = [
     path("rankings", views.rankings, name="rankings"),
     path("fundflows", views.fund_flows, name="fund_flows"),
     path("calendar", views.calendar, name="calendar"),
+    path("trackrecord", views.track_record, name="track_record"),
     path("shortsqueeze", views.shortsqueeze, name="shortsqueeze"),
     path("preview/stock/<str:ticker>.png", views.preview_stock, name="preview_stock"),
     path("preview/<slug:page>.png", views.preview_page, name="preview_page"),
