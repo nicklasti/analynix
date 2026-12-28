@@ -18,7 +18,7 @@
             <h2 class="info-card-title">Back-test since {{start|date:"Y"}}</h2>
             <p class="info-card-meta">Every month from {{start|date:"M Y"}} to {{end|date:"M Y"}}, stocks were graded using only what was public then, and bought in equal amounts by grade. Growth of $10,000, dividends included.</p>
             {% if headline %}
-            <p class="tr-headline">A-graded stocks returned <b class="{% if headline.beat %}up{% else %}down{% endif %}">{{headline.a}} a year</b>; the top 50 by score {{headline.top}}; the S&amp;P 500 {{headline.spy}}.</p>
+            <p class="tr-headline">A grades returned <b class="{% if headline.beat %}up{% else %}down{% endif %}">{{headline.a}} a year</b> and F grades {{headline.f}}, vs {{headline.all}} for all graded stocks bought equally and {{headline.spy}} for the S&amp;P 500.</p>
             {% endif %}
             {% if chart %}
             <svg class="tr-chart" viewBox="0 0 {{chart.width}} {{chart.height}}" role="img" aria-label="Growth of $10,000 by grade vs the indexes">
@@ -65,6 +65,7 @@
         {% if regression %}
         <div class="info-card">
             <h2 class="info-card-title">Do higher scores lead to higher returns?</h2>
+            {% if verdict %}<p class="tr-headline">{{verdict}}</p>{% endif %}
             <p class="info-card-meta">Each month, every stock's score (0–100) against its return the next month, {{test.stocks_per_month}} stocks a month on average. Returns are a year.</p>
             <div class="table-scroll">
             <table class="data-table tr-table">

@@ -132,6 +132,18 @@ def regression_rows(regression):
     return rows
 
 
+def regression_verdict(overall):
+    """One plain sentence on whether the overall score predicted returns."""
+    p, spread = overall.get("spread_p"), overall.get("spread_annual")
+    if p is None or spread is None:
+        return ""
+    if p < 0.05 and spread > 0:
+        return f"Yes: the top fifth of scores beat the bottom fifth by {pct(spread)} a year, more than luck would explain."
+    if p < 0.05:
+        return f"No: the top fifth of scores trailed the bottom fifth by {pct(-spread, sign=False)} a year."
+    return f"Not clearly: the top fifth of scores beat the bottom fifth by {pct(spread)} a year, but a gap that size could be luck."
+
+
 @cached_page
 def track_record(request):
     """How the grades did: a back-test since 2013 against the indexes, with the
@@ -162,8 +174,9 @@ def track_record(request):
             live_rows.append({"label": label, "index": key in ("SPY", "QQQ", "IWM"), "total": pct(live["total"][key])})
     headline = None
     if stats.get("A") and stats.get("SPY"):
-        headline = {"a": pct(stats["A"].get("cagr")), "top": pct(stats.get("top", {}).get("cagr")),
-                    "spy": pct(stats["SPY"].get("cagr")), "beat": (stats["A"].get("cagr") or 0) > (stats["SPY"].get("cagr") or 0)}
+        headline = {"a": pct(stats["A"].get("cagr")), "f": pct(stats.get("F", {}).get("cagr")),
+                    "all": pct(stats.get("all", {}).get("cagr")), "spy": pct(stats["SPY"].get("cagr")),
+                    "beat": (stats["A"].get("cagr") or 0) > (stats.get("all", {}).get("cagr") or 0)}
     context = {
         "test": test,
         "start": date.fromisoformat(test["start"]) if test.get("start") else None,
@@ -173,6 +186,7 @@ def track_record(request):
         "rows": rows,
         "yearly": yearly,
         "regression": regression_rows(test.get("regression") or {}),
+        "verdict": regression_verdict((test.get("regression") or {}).get("overall") or {}),
         "live": live,
         "live_since": date.fromisoformat(live["since"]) if live.get("since") else None,
         "live_rows": live_rows,

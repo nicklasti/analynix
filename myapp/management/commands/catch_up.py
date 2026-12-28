@@ -45,6 +45,8 @@ CATCH_UP = {
     "ai-v6-2026-12": (["ai_analysis"], []),
     # Dec 28, 2026: the Track record page (first grade snapshot and the back-test).
     "track-2026-12": (["track_record"], []),
+    # The first run's top-vs-bottom-fifth numbers sorted tied scores by return: redo it.
+    "track-2026-12b": (["track_record"], []),
 }
 
 

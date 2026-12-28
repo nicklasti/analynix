@@ -120,7 +120,7 @@ class PageTests(TestCase):
                                       "live": {"since": "2027-01-02", "periods": 0}})
         page = self.client.get("/trackrecord").content.decode()
         self.assertIn("Back-test since 2013", page)
-        self.assertIn("A-graded stocks returned", page)
+        self.assertIn("A grades returned", page)
         self.assertIn("Top vs bottom fifth", page)
         self.assertIn("tr-line tr-a", page)
         self.assertIn("first results show after next Saturday", page.replace("The first", "first"))
@@ -128,3 +128,13 @@ class PageTests(TestCase):
     def test_page_before_any_results(self):
         page = self.client.get("/trackrecord").content.decode()
         self.assertIn("The back-test is running", page)
+
+
+class TieTests(SimpleTestCase):
+    def test_tied_scores_are_not_sorted_by_return(self):
+        # Everyone has the same score: there should be no gap between the fifths.
+        rows = [(f"T{n}", 50.0, "C", "C", "C", (n % 7 - 3) / 100) for n in range(100)]
+        history = {date(2020, m, 28): rows for m in range(1, 13)}
+        result = backtest.regression(history, lambda row: row[1])
+        self.assertAlmostEqual(result["spread_annual"], (sum(r[5] for r in rows[80:]) - sum(r[5] for r in rows[:20])) / 20 * 12)
+        self.assertLess(abs(result["spread_annual"]), 0.2)

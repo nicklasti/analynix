@@ -424,7 +424,9 @@ def regression(history, score_of):
             ics.append(ic)
         if b is not None:
             slopes.append(b)
-        ordered = sorted(pairs)
+        # By score only: ties keep their (alphabetical) order. Sorting the pairs would
+        # break ties by return and put the winners in the top fifth.
+        ordered = sorted(pairs, key=lambda pair: pair[0])
         fifth = len(ordered) // 5
         spreads.append(mean([y for _, y in ordered[-fifth:]]) - mean([y for _, y in ordered[:fifth]]))
     ic, ic_t, ic_p = t_test(ics)
