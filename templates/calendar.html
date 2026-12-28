@@ -13,18 +13,6 @@
 
 <div class="container-fluid">
     <section class="section calendar-page">
-        {% if brief.themes %}
-        <div class="info-card brief-card">
-            <h2 class="info-card-title">This week in the markets</h2>
-            <p class="info-card-meta">Written by AI from the day's headlines{% if brief_date %} &middot; {{brief_date|date:"D, M j"}}{% endif %}</p>
-            <div class="brief-themes">
-                {% for theme in brief.themes %}
-                <div class="brief-theme"><strong>{{theme.title}}</strong><span>{{theme.detail}}</span></div>
-                {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-
         {% if brief.trending_stocks %}
         <div class="info-card">
             <h2 class="info-card-title">Trending</h2>
@@ -85,7 +73,7 @@
 
         <div class="info-card">
             <h2 class="info-card-title">Economic calendar</h2>
-            <p class="info-card-meta">US reports that move markets. Times are New York time. <span class="impact impact-3">High</span> <span class="impact impact-2">Medium</span> <span class="impact impact-1">Low</span> impact.</p>
+            <p class="info-card-meta">US reports that move markets. Times are New York time. <span class="impact impact-3">High</span> <span class="impact impact-2">Medium</span> impact. <span class="surprise-good">Green</span>: better than expected, <span class="surprise-bad">red</span>: worse.</p>
             {% for week in weeks %}
             <h3 class="calendar-week{% if week.current %} current{% endif %}">{{week.title}}</h3>
             {% for day in week.days %}
@@ -98,7 +86,7 @@
                         <span class="calendar-time">{{event.time|default:"All day"}}</span>
                         <span class="calendar-name"><span class="impact impact-{{event.tier}}"></span> {{event.event}}{% if event.period %} <small class="muted">{{event.period}}</small>{% endif %}</span>
                         <span class="calendar-numbers">
-                            {% if event.actual %}<span><small>Actual</small> <b>{{event.actual}}</b></span>{% endif %}
+                            {% if event.actual %}<span class="actual{% if event.surprise %} surprise-{{event.surprise}}{% endif %}"><small>Actual</small> <b>{{event.actual}}</b>{% if event.surprise == "good" %} <em>better than expected</em>{% elif event.surprise == "bad" %} <em>worse than expected</em>{% endif %}</span>{% endif %}
                             {% if event.forecast %}<span><small>Forecast</small> {{event.forecast}}</span>{% endif %}
                             {% if event.previous %}<span><small>Previous</small> {{event.previous}}</span>{% endif %}
                         </span>
@@ -111,6 +99,18 @@
             <p>The calendar is being loaded; check back after tonight's update.</p>
             {% endfor %}
         </div>
+
+        {% if brief.themes %}
+        <div class="info-card brief-card">
+            <h2 class="info-card-title">This week in the markets</h2>
+            <p class="info-card-meta">Written by AI from the day's headlines{% if brief_date %} &middot; {{brief_date|date:"D, M j"}}{% endif %}</p>
+            <div class="brief-themes">
+                {% for theme in brief.themes %}
+                <div class="brief-theme"><strong>{{theme.title}}</strong><span>{{theme.detail}}</span></div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
 
     </section>
 </div>

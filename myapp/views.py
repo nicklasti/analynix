@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import math
 import random
+import re
 from urllib.parse import quote
 
 from django.conf import settings
@@ -435,6 +436,37 @@ HIGH_IMPACT = (
 )
 
 
+# Reports where a lower number than expected is the good news (prices, unemployment, claims).
+LOWER_IS_BETTER = ("inflation", "cpi", "ppi", "pce price", "price index", "unemployment", "jobless", "claims")
+# Reports where a higher number is good news. Anything else (rate decisions, trade balance) is left uncolored.
+HIGHER_IS_BETTER = (
+    "gdp", "payroll", "retail sales", "ism", "pmi", "confidence", "sentiment", "housing starts",
+    "building permits", "home sales", "durable goods", "industrial production", "factory orders",
+    "jolts", "job openings", "adp", "personal income", "personal spending", "employment change",
+)
+
+
+def _number(text):
+    match = re.search(r"-?\d+(?:\.\d+)?", str(text or "").replace(",", ""))
+    return float(match.group(0)) if match else None
+
+
+def surprise(event):
+    """"good" or "bad" if a released report beat or missed the forecast (from the
+    economy's point of view), "" if it matched, isn't out yet or has no clear direction."""
+    actual, forecast = _number(event.get("actual")), _number(event.get("forecast"))
+    if actual is None or forecast is None or actual == forecast:
+        return ""
+    name = (event.get("event") or "").lower()
+    if any(key in name for key in LOWER_IS_BETTER):
+        better = actual < forecast
+    elif any(key in name for key in HIGHER_IS_BETTER):
+        better = actual > forecast
+    else:
+        return ""
+    return "good" if better else "bad"
+
+
 def impact_tier(event):
     """3 (high), 2 (medium), 1 (low) or 0 (not shown) for a calendar event."""
     importance = event.get("importance", 1)
@@ -468,8 +500,11 @@ def calendar(request):
             day = start + timedelta(days=n)
             iso = day.isoformat()
             events = days.get(iso, [])
-            if offset in (-1, 2):
-                events = [e for e in events if e["tier"] >= 2]  # last week and two weeks out: no low ones
+            # Only the reports that move markets: medium and high this week and next,
+            # just the high ones for last week and two weeks out.
+            events = [e for e in events if e["tier"] >= (3 if offset in (-1, 2) else 2)]
+            for event in events:
+                event["surprise"] = surprise(event)
             if events or iso in fed_days:
                 week_days.append({"date": day, "iso": iso, "events": events, "fed": iso in fed_days, "today": day == on, "past": day < on})
         if week_days:

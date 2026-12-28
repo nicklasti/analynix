@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 # Bump when the prompt or the reply format changes: every stock is then
 # re-analysed on the next run, even if its write-up is less than a week old.
-PROMPT_VERSION = 7  # 7: strengths/weaknesses about the business, not metrics; 6: next earnings date from Yahoo too, m/d dates, earnings catalyst says what matters; 4: company description and catalysts instead of bottom line, numbers and thesis; 5: more depth
+PROMPT_VERSION = 7  # 7: strengths/weaknesses about the business, not metrics; no economic-report catalysts; 6: next earnings date from Yahoo too, m/d dates, earnings catalyst says what matters; 4: company description and catalysts instead of bottom line, numbers and thesis; 5: more depth
 
 SYSTEM_PROMPT = (
     "You are a stock analyst writing for beginner investors on a stock-screening website. "
@@ -72,8 +72,9 @@ SYSTEM_PROMPT = (
     "idea in two places, and do not just restate the grades.\n"
     '"catalysts": 3-5 points (an array of strings): specific things coming up that could move the '
     "stock, with a date or time frame where known: an earnings report, a product launch, a drug "
-    "trial or approval decision, a big contract, a court ruling, an index change, an economic "
-    "report or Fed decision that matters for this business. Only events that have not happened "
+    "trial or approval decision, a big contract, a court ruling, an index change, an investor day. "
+    "Only events specific to this company: never Fed decisions, inflation, jobs, GDP, retail sales "
+    "or other economic reports, which move every stock and are obvious. Only events that have not happened "
     "yet; at most 25 words each, saying why it matters. Not the same as the opportunities above. "
     "For the earnings report, give its date and say what the company most needs to show about "
     "the business, e.g. 'On 1/28, update on data-center demand and whether margins hold.' Never "

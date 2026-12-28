@@ -162,7 +162,7 @@ class NewPagesTests(TestCase):
         page = response.content.decode()
         self.assertLess(page.index("Earnings coming up"), page.index("Economic calendar"))
         tiers = {e["event"]: e["tier"] for week in response.context["weeks"] for day in week["days"] for e in day["events"]}
-        self.assertEqual(tiers, {"Retail Sales MoM": 2, "Core Inflation Rate MoM": 3, "Wholesale Inventories MoM": 1})
+        self.assertEqual(tiers, {"Retail Sales MoM": 2, "Core Inflation Rate MoM": 3})  # low-impact reports are no longer shown
 
 
 @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "pages-test"}})
@@ -345,3 +345,14 @@ class NasdaqDateTests(TestCase):
         saved = CompanyReport.objects.get(name="KEEP").earnings
         self.assertEqual(len(saved["history"]), 1)
         self.assertEqual(saved["next"]["date"], "2027-01-20")
+
+
+class SurpriseTests(SimpleTestCase):
+    def test_direction_depends_on_the_report(self):
+        from myapp.views import surprise
+        self.assertEqual(surprise({"event": "Inflation Rate YoY", "actual": "2.9%", "forecast": "3.1%"}), "good")
+        self.assertEqual(surprise({"event": "Non Farm Payrolls", "actual": "120K", "forecast": "180K"}), "bad")
+        self.assertEqual(surprise({"event": "Initial Jobless Claims", "actual": "240K", "forecast": "225K"}), "bad")
+        self.assertEqual(surprise({"event": "GDP Growth Rate QoQ", "actual": "3.1%", "forecast": "2.5%"}), "good")
+        self.assertEqual(surprise({"event": "Fed Interest Rate Decision", "actual": "4.5%", "forecast": "4.25%"}), "")
+        self.assertEqual(surprise({"event": "Retail Sales MoM", "actual": "", "forecast": "0.4%"}), "")
