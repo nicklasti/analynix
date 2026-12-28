@@ -63,6 +63,9 @@ jobs:
             | python3 -c "import html,re,sys; p=sys.stdin.read(); t=re.sub(r'<[^>]+>', ' ', p[p.find('calendar-page'):]); print(re.sub(r'\s+', ' ', html.unescape(t))[:2500])"
       - name: AI write-up and news on two stock pages
         run: |
+          echo "===== track record"
+          curl -s --max-time 30 https://nixreenr.com/trackrecord \
+            | python3 -c "import html,re,sys; p=sys.stdin.read(); s=p.find('track-page'); print(re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', p[s:])))[:5000])"
           for ticker in AAPL NVDA; do
             echo "===== $ticker"
             curl -s --max-time 30 "https://nixreenr.com/overview?text=$ticker" \
