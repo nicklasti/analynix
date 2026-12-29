@@ -47,6 +47,8 @@ CATCH_UP = {
     "track-2026-12": (["track_record"], []),
     # The first run's top-vs-bottom-fifth numbers sorted tied scores by return: redo it.
     "track-2026-12b": (["track_record"], []),
+    # Dec 29, 2026: test other grading formulas (results in the log and SiteFact).
+    "experiments-2026-12": (["grade_experiments"], []),
 }
 
 

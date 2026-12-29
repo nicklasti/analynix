@@ -98,6 +98,14 @@ def live_record():
     }
 
 
+def cache_path():
+    """Where the back-test's downloaded data is kept between runs (next to the database)."""
+    from django.conf import settings
+    from pathlib import Path
+
+    return str(Path(settings.DATABASES["default"]["NAME"]).parent / "backtest_data.pickle")
+
+
 def update_track_record(backtest=True):
     """Snapshot, live record and (optionally) the back-test, saved for the page."""
     take_snapshot()
@@ -108,7 +116,7 @@ def update_track_record(backtest=True):
             name: (sector, industry)
             for name, sector, industry in StockSummary.objects.values_list("name", "sector", "industry")
         }
-        saved["backtest"] = run_backtest(universe)
+        saved["backtest"] = run_backtest(universe, cache=cache_path())
     saved["updated"] = date.today().isoformat()
     SiteFact.put("track_record", saved)
     return saved

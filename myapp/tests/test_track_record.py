@@ -138,3 +138,17 @@ class TieTests(SimpleTestCase):
         result = backtest.regression(history, lambda row: row[1])
         self.assertAlmostEqual(result["spread_annual"], (sum(r[5] for r in rows[80:]) - sum(r[5] for r in rows[:20])) / 20 * 12)
         self.assertLess(abs(result["spread_annual"]), 0.2)
+
+
+class ExperimentTests(SimpleTestCase):
+    def test_formulas_run_and_find_the_signal(self):
+        from myapp.pipeline import grade_experiments
+        universe, ciks, fundamentals, prices = fake_market(stocks=200, years=(2010, 2022))
+        with mock.patch.object(grade_experiments, "load_data", return_value=(ciks, fundamentals, prices)):
+            result = grade_experiments.run_experiments(universe, end=date(2022, 12, 31))
+        current = result["formulas"]["current"]
+        self.assertGreater(current["choose"]["regression"]["spread_annual"], 0)
+        self.assertIn("top_fifth_by_size", current["check"])
+        self.assertTrue(grade_experiments.summary_lines(result))
+        # Momentum and the fake market's quality both exist in the data.
+        self.assertIn("qvm", result["formulas"])

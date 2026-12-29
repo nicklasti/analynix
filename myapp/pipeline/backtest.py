@@ -139,8 +139,9 @@ def fetch_fundamentals(last_year, wanted=None):
     each quarter end. {"revenue": {(y, q): {cik: v}}, "income": ..., "equity": ..., "shares": ...}"""
     session = requests.Session()
     quarters = [(y, q) for y in range(FIRST_YEAR, last_year + 1) for q in (1, 2, 3, 4)]
-    data = {"revenue": defaultdict(dict), "income": defaultdict(dict), "equity": {}, "shares": {}}
-    annual = {"revenue": defaultdict(dict), "income": defaultdict(dict)}
+    data = {"revenue": defaultdict(dict), "income": defaultdict(dict), "gross": defaultdict(dict),
+            "equity": {}, "shares": {}, "assets": {}}
+    annual = {"revenue": defaultdict(dict), "income": defaultdict(dict), "gross": defaultdict(dict)}
 
     def merge(target, values):
         for cik, value in values.items():
@@ -150,18 +151,21 @@ def fetch_fundamentals(last_year, wanted=None):
         for tag in REVENUE_TAGS:
             merge(annual["revenue"][year], _frame(session, "us-gaap", tag, "USD", f"CY{year}", wanted))
         merge(annual["income"][year], _frame(session, "us-gaap", "NetIncomeLoss", "USD", f"CY{year}", wanted))
+        merge(annual["gross"][year], _frame(session, "us-gaap", "GrossProfit", "USD", f"CY{year}", wanted))
     for year, quarter in quarters:
         period = f"CY{year}Q{quarter}"
         for tag in REVENUE_TAGS:
             merge(data["revenue"][year, quarter], _frame(session, "us-gaap", tag, "USD", period, wanted))
         merge(data["income"][year, quarter], _frame(session, "us-gaap", "NetIncomeLoss", "USD", period, wanted))
+        merge(data["gross"][year, quarter], _frame(session, "us-gaap", "GrossProfit", "USD", period, wanted))
+        data["assets"][year, quarter] = _frame(session, "us-gaap", "Assets", "USD", period + "I", wanted)
         data["equity"][year, quarter] = _frame(session, "us-gaap", "StockholdersEquity", "USD", period + "I", wanted)
         data["shares"][year, quarter] = _frame(session, "dei", "EntityCommonStockSharesOutstanding", "shares", period + "I", wanted)
         log.info("Track record: filings for %s loaded", period)
 
     # Most companies don't report the fourth quarter on its own: it's the year minus
     # the first three quarters.
-    for key in ("revenue", "income"):
+    for key in ("revenue", "income", "gross"):
         for year in range(FIRST_YEAR, last_year + 1):
             q4 = data[key][year, 4]
             for cik, total in annual[key][year].items():
@@ -281,9 +285,61 @@ def month_inputs(month, universe, ciks, fundamentals, prices):
             "ps": cap / revenue if revenue and revenue > 0 else None,
             "pb": cap / equity if equity and equity > 0 else None,
         }
+        values.update(extra_factors(month, price, fundamentals, cik, year, quarter, cap, shares, income, equity, revenue))
         stocks.append(StockData(name=ticker, industry=industry, sector=sector, values=values))
         caps[ticker] = cap
     return stocks, caps
+
+
+def months_back(month, count):
+    """The month end `count` months before `month`."""
+    year, number = month.year, month.month - count
+    while number <= 0:
+        year, number = year - 1, number + 12
+    return month_ends(date(year, number, 1), date(year, number, 28) + timedelta(days=4))[0]
+
+
+def extra_factors(month, price, fundamentals, cik, year, quarter, cap, shares, income, equity, revenue):
+    """Measures for testing other grading formulas (pipeline/grade_experiments.py)."""
+    total = price["total"]
+    values = {}
+    # Momentum: the past year's return, leaving out the latest month (short-term moves
+    # tend to reverse).
+    start, skip = total.get(months_back(month, 12)), total.get(months_back(month, 1))
+    if start and skip:
+        values["momentum"] = skip / start - 1
+    # Volatility: how much the monthly return swung over the past year.
+    returns = []
+    for back in range(12):
+        later, earlier = total.get(months_back(month, back)), total.get(months_back(month, back + 1))
+        if later and earlier:
+            returns.append(later / earlier - 1)
+    if len(returns) >= 10:
+        values["volatility"] = stdev(returns)
+    assets = fundamentals.get("assets", {}).get((year, quarter), {}).get(cik)
+    year_ago = previous(year, quarter, 4)
+    assets_before = fundamentals.get("assets", {}).get(year_ago, {}).get(cik)
+    gross = trailing(fundamentals.get("gross", {}), cik, year, quarter)
+    if gross is not None and assets and assets > 0:
+        values["gross_profitability"] = gross / assets
+    if income is not None and equity and equity > 0:
+        values["roe"] = income / equity
+    if income is not None and assets and assets > 0:
+        values["roa"] = income / assets
+    if assets and assets_before and assets_before > 0:
+        values["asset_growth"] = assets / assets_before - 1
+    shares_before = fundamentals["shares"].get(year_ago, {}).get(cik)
+    if shares_before:
+        before_month = month_ends(quarter_end(*year_ago), quarter_end(*year_ago))[0]
+        shares_before *= split_factor_after(price["splits"], before_month)
+        values["share_change"] = shares / shares_before - 1
+    if income is not None:
+        values["earnings_yield"] = income / cap
+    if equity is not None:
+        values["book_yield"] = equity / cap
+    if revenue:
+        values["sales_yield"] = revenue / cap
+    return values
 
 
 def next_month(month):
@@ -504,13 +560,39 @@ def summarise(history, benchmark_prices):
     }
 
 
-def run_backtest(universe, end=None):
-    """Grade every month since START and summarise. `universe`: {ticker: (sector, industry)}."""
-    end = end or date.today()
+CACHE_VERSION = 2  # bump when fetch_fundamentals or fetch_prices change what they return
+
+
+def load_data(universe, end, cache=None, max_age_days=6):
+    """(ciks, fundamentals, prices), downloaded or read back from `cache` (a file path)
+    if that's under max_age_days old, so formula tests don't refetch everything."""
+    import pickle
+    from pathlib import Path
+
+    if cache and Path(cache).exists() and time.time() - Path(cache).stat().st_mtime < max_age_days * 86400:
+        try:
+            with open(cache, "rb") as handle:
+                saved = pickle.load(handle)
+            if saved.get("version") == CACHE_VERSION:
+                log.info("Track record: using saved data from %s", cache)
+                return saved["ciks"], saved["fundamentals"], saved["prices"]
+        except Exception as error:  # noqa: BLE001
+            log.warning("Track record: saved data unreadable (%s); downloading again", error)
     ciks = sec_ciks()
     tickers = [t for t in universe if t in ciks] + list(BENCHMARKS)
     fundamentals = fetch_fundamentals(end.year, wanted={ciks[t] for t in universe if t in ciks})
-    prices = fetch_prices(tickers, date(START.year - 1, 12, 1))
+    fundamentals = {k: dict(v) for k, v in fundamentals.items()}  # plain dicts pickle smaller
+    prices = fetch_prices(tickers, date(START.year - 2, 1, 1))
+    if cache:
+        with open(cache, "wb") as handle:
+            pickle.dump({"version": CACHE_VERSION, "ciks": ciks, "fundamentals": fundamentals, "prices": prices}, handle)
+    return ciks, fundamentals, prices
+
+
+def run_backtest(universe, end=None, cache=None):
+    """Grade every month since START and summarise. `universe`: {ticker: (sector, industry)}."""
+    end = end or date.today()
+    ciks, fundamentals, prices = load_data(universe, end, cache)
     months = [m for m in month_ends(START, end) if next_month(m) <= end]
     history = grade_history(universe, ciks, fundamentals, prices, months)
     return summarise(history, {t: prices.get(t) for t in BENCHMARKS})
