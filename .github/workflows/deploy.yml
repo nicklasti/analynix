@@ -94,6 +94,20 @@ jobs:
           name: screenshots
           path: screenshots/
           retention-days: 7
+      - name: Back-test data (commits marked [backtest-data])
+        if: contains(github.event.head_commit.message, '[backtest-data]')
+        run: |
+          mkdir -p backtest-data
+          flyctl ssh sftp get /data/backtest_data.pickle backtest-data/backtest_data.pickle --app nixreenz || echo "fetch failed"
+          ls -la backtest-data
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.head_commit.message, '[backtest-data]')
+        with:
+          name: backtest-data
+          path: backtest-data/
+          retention-days: 3
       - name: Machine state
         run: |
           flyctl status --app nixreenz || true
