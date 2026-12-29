@@ -598,6 +598,18 @@ def _number(text):
     return float(match.group(0)) if match else None
 
 
+def clock_time(hhmm, day):
+    """'08:30' on a winter day -> '8:30 AM EST' (EDT in summer); '' -> ''."""
+    try:
+        hour, minute = (int(part) for part in str(hhmm).split(":")[:2])
+    except (TypeError, ValueError):
+        return ""
+    from zoneinfo import ZoneInfo
+
+    zone = datetime(day.year, day.month, day.day, 12, tzinfo=ZoneInfo("America/New_York")).tzname()
+    return f"{(hour - 1) % 12 + 1}:{minute:02d} {'AM' if hour < 12 else 'PM'} {zone}"
+
+
 def surprise(event):
     """"good" or "bad" if a released report beat or missed the forecast (from the
     economy's point of view), "" if it matched, isn't out yet or has no clear direction."""
@@ -652,8 +664,10 @@ def calendar(request):
             events = [e for e in events if e["tier"] >= (3 if offset in (-1, 2) else 2)]
             for event in events:
                 event["surprise"] = surprise(event)
+                event["time_label"] = clock_time(event.get("time"), day)
             if events or iso in fed_days:
-                week_days.append({"date": day, "iso": iso, "events": events, "fed": iso in fed_days, "today": day == on, "past": day < on})
+                week_days.append({"date": day, "iso": iso, "events": events, "fed": iso in fed_days, "today": day == on, "past": day < on,
+                                  "zone": clock_time("12:00", day).split()[-1]})
         if week_days:
             weeks.append({"title": title, "days": week_days, "current": offset == 0})
     earnings = [e for e in saved.get("earnings", []) if e["date"] >= on.isoformat()]

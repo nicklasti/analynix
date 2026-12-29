@@ -358,3 +358,13 @@ class SurpriseTests(SimpleTestCase):
         self.assertEqual(surprise({"event": "GDP Growth Rate QoQ", "actual": "3.1%", "forecast": "2.5%"}), "good")
         self.assertEqual(surprise({"event": "Fed Interest Rate Decision", "actual": "4.5%", "forecast": "4.25%"}), "")
         self.assertEqual(surprise({"event": "Retail Sales MoM", "actual": "", "forecast": "0.4%"}), "")
+
+
+class ClockTimeTests(SimpleTestCase):
+    def test_labels(self):
+        from datetime import date
+        from myapp.views import clock_time
+        self.assertEqual(clock_time("08:30", date(2026, 12, 29)), "8:30 AM EST")
+        self.assertEqual(clock_time("14:00", date(2026, 7, 1)), "2:00 PM EDT")
+        self.assertEqual(clock_time("00:15", date(2026, 12, 29)), "12:15 AM EST")
+        self.assertEqual(clock_time("", date(2026, 12, 29)), "")
