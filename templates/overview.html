@@ -19,7 +19,25 @@
         <div class="card-text-white bg-dark">
             <div class="card-body p-2">
                 <div class="darktheme">
-                    <h4 class="bolded stock-heading">{% logo stock.name 26 %}<span>{{stock.company_name}}&nbsp&nbsp{{stock.name}}&nbsp&nbsp<span id="live-price" data-ticker="{{stock.name}}">${{stock.stock_price|floatformat:2}}</span></span></h4>
+                    <h4 class="bolded stock-heading">{% logo stock.name 26 %}<span>{{stock.company_name}}&nbsp&nbsp{{stock.name}}&nbsp&nbsp<span id="live-price" data-ticker="{{stock.name}}">${{stock.stock_price|floatformat:2}}</span></span><button type="button" class="share-btn" id="share-btn" data-url="https://nixreenr.com/overview?text={{stock.name|urlencode}}" data-title="{{stock.company_name}} ({{stock.name}}) on Nixreenr" aria-label="Share this stock"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="share-done" hidden>Link copied</span></button></h4>
+                    <script>
+                    (function () {
+                        var button = document.getElementById("share-btn");
+                        if (!button) { return; }
+                        button.addEventListener("click", function () {
+                            var url = button.dataset.url, title = button.dataset.title;
+                            if (navigator.share) {
+                                navigator.share({ title: title, url: url }).catch(function () {});
+                                return;
+                            }
+                            var done = button.querySelector(".share-done");
+                            (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+                                done.hidden = false;
+                                setTimeout(function () { done.hidden = true; }, 1800);
+                            }).catch(function () { window.prompt("Copy this link:", url); });
+                        });
+                    })();
+                    </script>
                     <h6 style="color: rgb(179, 197, 210)">Last Updated {{stock.last_update}}</h6>
                     <h6 style="color:rgb(255, 255, 255)"><span class="bolded">Sector:</span>&nbsp{{stock.sector}}&nbsp</h6>
                     <h6 style="color:rgb(255, 255, 255)"><span class="bolded">Industry:</span>&nbsp{{stock.industry}}</h6>

@@ -1866,8 +1866,12 @@ polyline.tr-a.tr-line, polyline.tr-top.tr-line { stroke-width: 2.2; }
 .tr-notes { padding-left: 18px; margin: 10px 0 4px; color: #c8d3dc; font-size: 14px; }
 .tr-notes li { margin-bottom: 6px; }
 
-.tr-big { display: flex; gap: 12px; margin: 6px 0 14px; flex-wrap: wrap; }
-.tr-big > div { flex: 1 1 0; min-width: 90px; color: rgb(179, 197, 210); font-size: 13px; }
-.tr-big span { display: block; font-size: 26px; font-weight: 700; color: #fff; line-height: 1.2; }
+.tr-big { display: flex; gap: 8px; margin: 4px 0 12px; }
+.tr-big > div { flex: 1 1 0; background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 8px 10px; color: rgb(179, 197, 210); font-size: 12px; line-height: 1.3; }
+.tr-big span { display: block; font-size: 17px; font-weight: 700; color: #fff; }
 .tr-big span.up { color: #5cb85c; }
 .tr-big span.down { color: #d9534f; }
+
+.share-btn { background: none; border: 0; color: #7c9cec; padding: 2px 4px; margin-left: 8px; cursor: pointer; vertical-align: middle; position: relative; line-height: 0; }
+.share-btn:hover, .share-btn:focus { color: #fff; }
+.share-done { position: absolute; top: 100%; right: 0; white-space: nowrap; font-size: 12px; line-height: 1.4; background: #293b45; color: #fff; padding: 2px 8px; border-radius: 6px; }

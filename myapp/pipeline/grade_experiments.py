@@ -156,7 +156,8 @@ def run_experiments(universe, end=None, cache=None, formulas=None):
         "generated": date.today().isoformat(),
         "split": SPLIT.isoformat(),
         "formulas": {
-            name: {"choose": evaluate(history, caps, benchmarks, choose), "check": evaluate(history, caps, benchmarks, check)}
+            name: {"choose": evaluate(history, caps, benchmarks, choose), "check": evaluate(history, caps, benchmarks, check),
+                   "full": evaluate(history, caps, benchmarks, months)}
             for name, history in histories.items()
         },
     }

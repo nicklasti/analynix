@@ -18,9 +18,9 @@
             <h2 class="info-card-title">How the grades did since {{start|date:"Y"}}</h2>
             {% if headline %}
             <div class="tr-big">
-                <div><span class="up">{{headline.a}}</span>A grades, a year</div>
-                <div><span class="down">{{headline.f}}</span>F grades, a year</div>
-                <div><span>{{headline.spy}}</span>S&amp;P 500, a year</div>
+                <div><span class="{% if headline.a_beats %}up{% endif %}">{{headline.a}}</span>A grades</div>
+                <div><span class="down">{{headline.f}}</span>F grades</div>
+                <div><span>{{headline.spy}}</span>S&amp;P 500</div>
             </div>
             {% endif %}
             {% if chart %}
@@ -40,24 +40,29 @@
             <div class="tr-legend">
                 {% for line in chart.lines reversed %}<span><i class="tr-swatch {{line.css}}"></i>{{line.label}}</span>{% endfor %}
             </div>
-            <p class="info-card-meta">$10,000 put into each group in {{start|date:"M Y"}}, dividends included.</p>
+            <p class="info-card-meta">Yearly return, and $10,000 put into each group in {{start|date:"M Y"}}, dividends included. Stocks re-graded and re-bought every month.</p>
             {% endif %}
         </div>
 
         <div class="info-card">
             <h2 class="info-card-title">By grade</h2>
+            <div class="table-scroll">
             <table class="data-table tr-table">
-                <thead><tr><th></th><th>A year</th><th>$10,000 became</th></tr></thead>
+                <thead><tr><th></th><th>A year</th><th>$10k became</th><th>Worst drop</th><th class="phone-hide">Months beating S&amp;P</th></tr></thead>
                 <tbody>
                 {% for row in rows %}
                 <tr class="{% if row.index %}tr-index{% endif %}">
                     <td>{{row.label}}</td>
-                    <td><b>{{row.cagr}}</b></td>
+                    <td class="{% if row.beats %}up{% elif row.trails %}down{% endif %}"><b>{{row.cagr}}</b></td>
                     <td>{{row.grew}}</td>
+                    <td>{{row.drop}}</td>
+                    <td class="phone-hide">{{row.beat_months}}</td>
                 </tr>
                 {% endfor %}
                 </tbody>
             </table>
+            </div>
+            <p class="info-card-meta">Green: beat the S&amp;P 500; red: trailed it. Worst drop: the biggest fall from a high, start to bottom.</p>
             {% if verdict %}<p class="info-card-meta">{{verdict}}</p>{% endif %}
         </div>
 
@@ -68,7 +73,7 @@
                 <thead><tr><th>Year</th><th>A grades</th><th>F grades</th><th>S&amp;P 500</th></tr></thead>
                 <tbody>
                 {% for row in yearly %}
-                <tr><td>{{row.year}}</td>{% for cell in row.cells %}<td>{{cell}}</td>{% endfor %}</tr>
+                <tr><td>{{row.year}}</td>{% for cell in row.cells %}<td class="{{cell.css}}">{{cell.value}}</td>{% endfor %}</tr>
                 {% endfor %}
                 </tbody>
             </table>

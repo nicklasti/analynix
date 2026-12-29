@@ -121,7 +121,7 @@ class PageTests(TestCase):
         page = self.client.get("/trackrecord").content.decode()
         self.assertIn("How the grades did since 2013", page)
         self.assertIn("How the grades did since", page)
-        self.assertIn("$10,000 became", page)
+        self.assertIn("$10k became", page)
         self.assertIn("tr-line tr-a", page)
         self.assertIn("first results show after next Saturday", page.replace("The first", "first"))
 

@@ -72,9 +72,9 @@ jobs:
               | python3 -c "import html,re,sys; p=sys.stdin.read(); clean=lambda s: re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', s))); s=p.find('id=\"ai-title\"'); print(clean(p[s:s+30000])[:3500]); e=p.find('earnings-card'); print('--- earnings card:', clean(p[e:e+20000])[:2500] if e > 0 else 'none')"
           done
       - uses: actions/checkout@v5
-        if: contains(github.event.head_commit.message, '[probe]') || contains(github.event.head_commit.message, '[screenshots]')
+        if: contains(github.event.head_commit.message, '[probe]') || contains(github.event.head_commit.message, '[screenshots]') || contains(github.event.head_commit.message, '[backtest-data]')
       - uses: actions/setup-python@v6
-        if: contains(github.event.head_commit.message, '[probe]') || contains(github.event.head_commit.message, '[screenshots]')
+        if: contains(github.event.head_commit.message, '[probe]') || contains(github.event.head_commit.message, '[screenshots]') || contains(github.event.head_commit.message, '[backtest-data]')
         with:
           python-version: "3.14"
       - name: Data source samples (commits marked [probe])
@@ -98,16 +98,16 @@ jobs:
         if: contains(github.event.head_commit.message, '[backtest-data]')
         run: |
           mkdir -p backtest-data
-          flyctl ssh sftp get /data/backtest_data.pickle backtest-data/backtest_data.pickle --app nixreenz || echo "fetch failed"
+          timeout 900 flyctl ssh sftp get /data/backtest_data.pickle backtest-data/backtest_data.pickle --app nixreenz || echo "fetch failed"
+          flyctl ssh console --app nixreenz -C "python manage.py shell -c \"import json; from myapp.models import StockSummary; print(json.dumps({n: [s, i] for n, s, i in StockSummary.objects.values_list('name', 'sector', 'industry')}))\"" > backtest-data/universe.json || echo "universe failed"
           ls -la backtest-data
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-      - uses: actions/upload-artifact@v4
+      - name: Grade formula experiments (commits marked [backtest-data])
         if: contains(github.event.head_commit.message, '[backtest-data]')
-        with:
-          name: backtest-data
-          path: backtest-data/
-          retention-days: 3
+        run: |
+          pip install -q -r requirements.txt
+          DJANGO_DEBUG=1 python .github/experiments.py backtest-data
       - name: Machine state
         run: |
           flyctl status --app nixreenz || true

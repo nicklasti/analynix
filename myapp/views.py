@@ -53,9 +53,10 @@ TRACK_SERIES = (  # (key, label, css class) for the growth chart, drawn in this 
     ("F", "F grades", "tr-f"),
     ("A", "A grades", "tr-a"),
 )
+GROUP_KEYS = ("A", "B", "C", "D", "F")
 TRACK_ROWS = (
     ("A", "A grades"), ("B", "B grades"), ("C", "C grades"), ("D", "D grades"), ("F", "F grades"),
-    ("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"),
+    ("all", "All graded stocks"), ("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"), ("IWM", "Russell 2000"),
 )
 
 
@@ -132,13 +133,21 @@ def track_record(request):
         st = stats.get(key)
         if not st or st.get("total") is None:
             continue
+        spy_cagr = (stats.get("SPY") or {}).get("cagr") or 0
         rows.append({
-            "label": label, "index": key in ("SPY", "QQQ", "IWM"), "cagr": pct(st.get("cagr")),
-            "grew": f"${10000 * (1 + st['total']):,.0f}",
+            "label": label, "index": key in ("SPY", "QQQ", "IWM", "all"), "cagr": pct(st.get("cagr")),
+            "beats": key in GROUP_KEYS and (st.get("cagr") or 0) > spy_cagr,
+            "trails": key in GROUP_KEYS and (st.get("cagr") or 0) < spy_cagr,
+            "grew": f"${10000 * (1 + st['total']):,.0f}", "drop": pct(st.get("max_drawdown"), 0),
+            "beat_months": pct(st.get("beat_months"), 0, sign=False) if key in GROUP_KEYS else "",
         })
     yearly = []
     for year, row in (test.get("yearly") or {}).items():
-        yearly.append({"year": year, "cells": [pct(row.get(k), 0) for k in ("A", "F", "SPY")]})
+        spy_year = row.get("SPY") or 0
+        yearly.append({"year": year, "cells": [
+            {"value": pct(row.get(k), 0), "css": ("up" if (row.get(k) or 0) > spy_year else "down") if k == "A" else ""}
+            for k in ("A", "F", "SPY")
+        ]})
     live = saved.get("live") or {}
     live_rows = []
     for key, label in TRACK_ROWS:
@@ -147,7 +156,8 @@ def track_record(request):
     headline = None
     if stats.get("A") and stats.get("SPY"):
         headline = {"a": pct(stats["A"].get("cagr")), "f": pct(stats.get("F", {}).get("cagr")),
-                    "spy": pct(stats["SPY"].get("cagr"))}
+                    "spy": pct(stats["SPY"].get("cagr")),
+                    "a_beats": (stats["A"].get("cagr") or 0) > (stats["SPY"].get("cagr") or 0)}
     context = {
         "test": test,
         "start": date.fromisoformat(test["start"]) if test.get("start") else None,

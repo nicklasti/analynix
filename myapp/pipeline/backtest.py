@@ -302,7 +302,7 @@ def months_back(month, count):
 def extra_factors(month, price, fundamentals, cik, year, quarter, cap, shares, income, equity, revenue):
     """Measures for testing other grading formulas (pipeline/grade_experiments.py)."""
     total = price["total"]
-    values = {}
+    values = {"mkt_cap": cap}
     # Momentum: the past year's return, leaving out the latest month (short-term moves
     # tend to reverse).
     start, skip = total.get(months_back(month, 12)), total.get(months_back(month, 1))
