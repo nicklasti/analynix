@@ -160,7 +160,9 @@ class NewPagesTests(TestCase):
         self.assertNotContains(response, "Calm week.")  # the summary isn't shown
         self.assertNotContains(response, "Tiny Report")  # finviz's low ones aren't shown
         page = response.content.decode()
-        self.assertLess(page.index("Earnings coming up"), page.index("Economic calendar"))
+        order = ["Fed meetings", "Economic calendar", "Trending", "Earnings coming up", "This week in the markets"]
+        found = [page.index(title) for title in order if title in page]
+        self.assertEqual(found, sorted(found))
         tiers = {e["event"]: e["tier"] for week in response.context["weeks"] for day in week["days"] for e in day["events"]}
         self.assertEqual(tiers, {"Retail Sales MoM": 2, "Core Inflation Rate MoM": 3})  # low-impact reports are no longer shown
 

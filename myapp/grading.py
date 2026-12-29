@@ -28,8 +28,9 @@ book value is negative (often just the result of large buybacks).
 
 Overall grade
 -------------
-A stock's metric percentiles are averaged using WEIGHTS (with the AI analyst's
-grade added when there is a current one). That average is ranked against every
+A stock's percentiles for the four QUALITY_METRICS are averaged (WEIGHTS; the
+performance and valuation metrics and the AI grade are shown but don't count, because
+the back-test found they didn't predict returns). That average is ranked against every
 other stock, which gives the overall score (0-100: the share of all stocks it
 beats) and, through the same cutoffs, the overall letter grade. A stock needs at
 least MIN_METRICS graded metrics to get an overall grade.
@@ -85,9 +86,9 @@ LOW_GRADES = GRADES[GRADES.index("D") :]
 # group for it; smaller industries are compared within their sector.
 MIN_PEERS = 10
 
-# A stock needs at least this many graded metrics (of 12) to get an overall grade,
-# which leaves out preferred shares and companies with almost no data.
-MIN_METRICS = 4
+# A stock needs at least this many of the weighted (quality) measures to get an
+# overall grade. Banks have no gross profit, so 2 of the 4 is enough.
+MIN_METRICS = 2
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ class Metric:
     grade_field: str  # StockInfo field that stores the letter grade
     label: str
     higher_is_better: bool
+    peers: str = "industry"  # "industry" (falling back to sector, then market) or "market"
 
 
 METRICS = (
@@ -113,19 +115,31 @@ METRICS = (
     Metric("pb", "pb_grade", "P/B (MRQ)", False),
 )
 
-# The two groups the stock page shows the metrics in, each with its own grade.
+# The quality measures the overall grade is built from. The back-test (Dec 2026,
+# pipeline/grade_experiments.py) found these predicted returns; the twelve above did
+# not. Their grades are stored in StockInfo.quality (grade_field is the key there).
+QUALITY_METRICS = (
+    Metric("gross_profitability", "gross_profitability", "Gross profit / assets", True),
+    Metric("roe", "roe", "Return on equity", True),
+    Metric("share_change", "share_change", "Change in share count (1 yr)", False, "market"),
+    Metric("asset_growth", "asset_growth", "Asset growth (1 yr)", False, "market"),
+)
+
+# The groups the stock page shows the metrics in, each with its own grade.
 CATEGORIES = {
     "performance": ("revenue", "rev_growth", "ebitda_growth", "eps_growth_fwd", "profit", "profit_margin"),
     "valuation": ("pe", "fwdpe", "peg", "eps", "ps", "pb"),
+    "quality": tuple(m.key for m in QUALITY_METRICS),
 }
 MIN_CATEGORY_METRICS = 2
 
-# How much each metric counts toward the overall grade.
-WEIGHTS = {metric.key: 1.0 for metric in METRICS}
+# How much each metric counts toward the overall grade: only the quality measures.
+# The performance and valuation metrics are still graded and shown, but didn't
+# predict returns in the back-test.
+WEIGHTS = {metric.key: 1.0 for metric in QUALITY_METRICS}
 
-# The AI analyst's grade counts as much as one metric. (The old scheme counted
-# it five times over, and a missing AI grade cost a stock 35 points.)
-AI_WEIGHT = 1.0
+# The AI analyst's grade is shown but doesn't count: the back-test can't check it.
+AI_WEIGHT = 0.0
 
 
 def _band_midpoints():
@@ -193,6 +207,7 @@ class StockResult:
     rated_count: int = 0  # how many stocks have an overall grade
     industry_rank: int | None = None  # 1 = best rated stock in its industry
     industry_count: int = 0  # rated stocks in its industry
+    quality_grades: dict = field(default_factory=dict)  # quality metric key -> letter grade
 
 
 def grade_stocks(stocks):
@@ -201,7 +216,7 @@ def grade_stocks(stocks):
     peer_groups = {stock.name: {} for stock in stocks}
     peer_medians = {stock.name: {} for stock in stocks}
 
-    for metric in METRICS:
+    for metric in METRICS + QUALITY_METRICS:
         graded = [s for s in stocks if s.values.get(metric.key) is not None]
         by_industry, by_sector = defaultdict(list), defaultdict(list)
         for stock in graded:
@@ -212,7 +227,9 @@ def grade_stocks(stocks):
         for stock in stocks:
             # The peer group depends only on the stock's industry and sector, so
             # stocks without this number still get one (for the median shown).
-            if len(by_industry[stock.industry]) >= MIN_PEERS:
+            if metric.peers == "market":
+                level, label, members = "market", None, graded
+            elif len(by_industry[stock.industry]) >= MIN_PEERS:
                 level, label, members = "industry", stock.industry, by_industry[stock.industry]
             elif len(by_sector[stock.sector]) >= MIN_PEERS:
                 level, label, members = "sector", stock.sector, by_sector[stock.sector]
@@ -265,6 +282,7 @@ def grade_stocks(stocks):
         score = overall.get(stock.name)
         results[stock.name] = StockResult(
             grades={m.grade_field: letter_grade(stock_percentiles.get(m.key)) for m in METRICS},
+            quality_grades={m.key: letter_grade(stock_percentiles.get(m.key)) for m in QUALITY_METRICS},
             percentiles=stock_percentiles,
             peer_groups=peer_groups[stock.name],
             peer_medians=peer_medians[stock.name],
@@ -331,3 +349,63 @@ def current_ai_grade(analysis):
         return None
     grade = analysis.get("grade")
     return grade if grade in GRADES else None
+
+
+# --- Quality measures from the yearly statements -----------------------------------
+
+# A share count that changed by about one of these ratios in a year was most likely a
+# stock split, which Yahoo's statements don't always adjust for: left out.
+SPLIT_RATIOS = (2, 3, 4, 5, 8, 10, 15, 20, 25, 30, 40, 50, 100)
+
+
+def _statement_row(financials, statement, label):
+    table = (financials or {}).get(statement) or {}
+    for row in table.get("rows") or []:
+        if row.get("label") == label:
+            return row.get("values") or []
+    return []
+
+
+def _last_two(values):
+    """(latest, the year before) from a row's values (oldest first), skipping blanks at the end."""
+    numbers = [v for v in values]
+    while numbers and numbers[-1] is None:
+        numbers.pop()
+    if not numbers:
+        return None, None
+    return numbers[-1], numbers[-2] if len(numbers) >= 2 else None
+
+
+def looks_like_split(ratio):
+    for split in SPLIT_RATIOS:
+        for target in (split, 1 / split):
+            if abs(ratio / target - 1) < 0.03:
+                return True
+    return False
+
+
+def quality_values(financials, roe_percent=None):
+    """The quality measures for one stock from its yearly statements
+    (CompanyReport.financials) and finviz's ROE (percent, TTM). None = missing."""
+    gross, _ = _last_two(_statement_row(financials, "income", "Gross profit"))
+    income, _ = _last_two(_statement_row(financials, "income", "Net income"))
+    assets, assets_before = _last_two(_statement_row(financials, "balance", "Total assets"))
+    equity, _ = _last_two(_statement_row(financials, "balance", "Shareholders' equity"))
+    shares, shares_before = _last_two(_statement_row(financials, "balance", "Shares outstanding"))
+
+    values = {"gross_profitability": None, "roe": None, "share_change": None, "asset_growth": None}
+    if gross is not None and assets and assets > 0:
+        values["gross_profitability"] = gross / assets
+    if roe_percent is not None:
+        values["roe"] = roe_percent / 100
+    elif income is not None and equity and equity > 0:
+        values["roe"] = income / equity
+    if values["roe"] is not None and not (equity is None or equity > 0) and roe_percent is not None:
+        values["roe"] = None  # negative equity makes ROE meaningless
+    if assets and assets_before and assets_before > 0:
+        values["asset_growth"] = assets / assets_before - 1
+    if shares and shares_before and shares_before > 0:
+        ratio = shares / shares_before
+        if not looks_like_split(ratio):
+            values["share_change"] = ratio - 1
+    return values

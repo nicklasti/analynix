@@ -15,13 +15,16 @@
     <section class="section track-page">
         {% if test.start %}
         <div class="info-card">
-            <h2 class="info-card-title">Back-test since {{start|date:"Y"}}</h2>
-            <p class="info-card-meta">Every month from {{start|date:"M Y"}} to {{end|date:"M Y"}}, stocks were graded using only what was public then, and bought in equal amounts by grade. Growth of $10,000, dividends included.</p>
+            <h2 class="info-card-title">How the grades did since {{start|date:"Y"}}</h2>
             {% if headline %}
-            <p class="tr-headline">A grades returned <b class="{% if headline.beat %}up{% else %}down{% endif %}">{{headline.a}} a year</b> and F grades {{headline.f}}, vs {{headline.all}} for all graded stocks bought equally and {{headline.spy}} for the S&amp;P 500.</p>
+            <div class="tr-big">
+                <div><span class="up">{{headline.a}}</span>A grades, a year</div>
+                <div><span class="down">{{headline.f}}</span>F grades, a year</div>
+                <div><span>{{headline.spy}}</span>S&amp;P 500, a year</div>
+            </div>
             {% endif %}
             {% if chart %}
-            <svg class="tr-chart" viewBox="0 0 {{chart.width}} {{chart.height}}" role="img" aria-label="Growth of $10,000 by grade vs the indexes">
+            <svg class="tr-chart" viewBox="0 0 {{chart.width}} {{chart.height}}" role="img" aria-label="Growth of $10,000: A grades, F grades and the S&amp;P 500">
                 {% for line in chart.grid %}
                 <line x1="{{chart.left}}" x2="{{chart.right_x}}" y1="{{line.y}}" y2="{{line.y}}" class="ec-grid"/>
                 <text x="{{chart.left|add:-6}}" y="{{line.y}}" class="ec-axis" text-anchor="end" dominant-baseline="middle">{{line.label}}</text>
@@ -37,79 +40,38 @@
             <div class="tr-legend">
                 {% for line in chart.lines reversed %}<span><i class="tr-swatch {{line.css}}"></i>{{line.label}}</span>{% endfor %}
             </div>
+            <p class="info-card-meta">$10,000 put into each group in {{start|date:"M Y"}}, dividends included.</p>
             {% endif %}
         </div>
 
         <div class="info-card">
             <h2 class="info-card-title">By grade</h2>
-            <div class="table-scroll">
             <table class="data-table tr-table">
-                <thead><tr><th></th><th>A year</th><th class="phone-hide">Total</th><th>Worst drop</th><th class="phone-hide">Sharpe</th><th>Beat S&amp;P</th></tr></thead>
+                <thead><tr><th></th><th>A year</th><th>$10,000 became</th></tr></thead>
                 <tbody>
                 {% for row in rows %}
                 <tr class="{% if row.index %}tr-index{% endif %}">
                     <td>{{row.label}}</td>
-                    <td class="{% if not row.index %}{% if row.cagr_up %}up{% else %}down{% endif %}{% endif %}"><b>{{row.cagr}}</b></td>
-                    <td class="phone-hide">{{row.total}}</td>
-                    <td>{{row.drawdown}}</td>
-                    <td class="phone-hide">{{row.sharpe}}</td>
-                    <td>{{row.beat}}</td>
+                    <td><b>{{row.cagr}}</b></td>
+                    <td>{{row.grew}}</td>
                 </tr>
                 {% endfor %}
                 </tbody>
             </table>
-            </div>
-            <p class="info-card-meta">Beat S&amp;P: share of months it did better than the S&amp;P 500. Sharpe: return for the ups and downs taken (higher is better).</p>
+            {% if verdict %}<p class="info-card-meta">{{verdict}}</p>{% endif %}
         </div>
-
-        {% if regression %}
-        <div class="info-card">
-            <h2 class="info-card-title">Do higher scores lead to higher returns?</h2>
-            {% if verdict %}<p class="tr-headline">{{verdict}}</p>{% endif %}
-            <p class="info-card-meta">Each month, every stock's score (0–100) against its return the next month, {{test.stocks_per_month}} stocks a month on average. Returns are a year.</p>
-            <div class="table-scroll">
-            <table class="data-table tr-table">
-                <thead><tr><th></th><th>Top vs bottom fifth</th><th>p-value</th><th class="phone-hide">Score 100 vs 0</th><th>Rank corr.</th><th class="phone-hide">Months positive</th></tr></thead>
-                <tbody>
-                {% for r in regression %}
-                <tr>
-                    <td>{{r.label}}</td>
-                    <td class="{% if r.significant %}up{% endif %}"><b>{{r.spread}}</b></td>
-                    <td>{{r.spread_p}}</td>
-                    <td class="phone-hide">{{r.slope}} a year <small class="muted">(t {{r.slope_t}})</small></td>
-                    <td>{{r.ic}}</td>
-                    <td class="phone-hide">{{r.ic_positive}}</td>
-                </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-            </div>
-            <ul class="tr-notes">
-                <li><b>Top vs bottom fifth:</b> how much more the top 20% of scores returned than the bottom 20%. A p-value under 0.05 means a gap this size would rarely happen by luck.</li>
-                <li><b>Rank correlation:</b> how well the score order matched the return order each month (0 = no link, 1 = perfect). In stock picking, 0.03–0.05 that holds up over years is considered useful.</li>
-                <li><b>Score 100 vs 0:</b> the regression's estimate of the extra return for the best possible score over the worst.</li>
-            </ul>
-        </div>
-        {% endif %}
 
         {% if yearly %}
         <div class="info-card">
             <h2 class="info-card-title">Year by year</h2>
-            <div class="table-scroll">
             <table class="data-table tr-table">
-                <thead><tr><th>Year</th><th>A grades</th><th>Top 50</th><th class="phone-hide">All graded</th><th>S&amp;P 500</th><th class="phone-hide">Nasdaq-100</th><th class="phone-hide">Russell 2000</th></tr></thead>
+                <thead><tr><th>Year</th><th>A grades</th><th>F grades</th><th>S&amp;P 500</th></tr></thead>
                 <tbody>
                 {% for row in yearly %}
-                <tr>
-                    <td>{{row.year}}</td>
-                    {% for cell in row.cells %}
-                    <td class="{% if forloop.counter == 3 or forloop.counter > 4 %}phone-hide {% endif %}{% if forloop.counter <= 3 %}{% if cell.up %}up{% else %}down{% endif %}{% endif %}">{{cell.value}}</td>
-                    {% endfor %}
-                </tr>
+                <tr><td>{{row.year}}</td>{% for cell in row.cells %}<td>{{cell}}</td>{% endfor %}</tr>
                 {% endfor %}
                 </tbody>
             </table>
-            </div>
         </div>
         {% endif %}
         {% else %}
@@ -141,11 +103,9 @@
         <div class="info-card">
             <h2 class="info-card-title">How it was tested</h2>
             <ul class="tr-notes">
-                <li>Grades come from the site's own grading code. Company numbers come from SEC filings, counted only 45 days after a quarter ended (75 for the fourth quarter), when they'd have been public. Prices and dividends come from Yahoo.</li>
-                <li>Graded on revenue, revenue growth, earnings, profit margin, EPS, P/E, P/S and P/B. Analyst forecasts, EBITDA growth and the AI grade are left out: there's no free record of past forecasts, and the AI knows what happened next.</li>
-                <li>Companies worth over {{min_cap}} at the time. Bought at each month's close in equal amounts, sold a month later. No trading costs or taxes.</li>
-                <li>Only companies listed today are included. Ones that went bankrupt or were bought out are missing, which makes every grade look somewhat better than it would have been.</li>
-                <li>The grading rules were written in 2026, so the back-test has some hindsight the live record doesn't. The live record is the honest test.</li>
+                <li>Each month, every company worth over {{min_cap}} was graded with the site's formula, using only SEC filings that were public at the time. Then it was held for a month.</li>
+                <li>The grade is based on business quality: gross profit compared with assets, return on equity, and whether the company is issuing shares or growing its assets fast.</li>
+                <li>No trading costs or taxes. Companies that went bankrupt or were bought out are missing, which flatters the results somewhat. The formula was picked in 2026, so the weekly live record is the real test.</li>
             </ul>
             <p class="info-card-meta">Past results don't predict future returns. Not financial advice.</p>
         </div>

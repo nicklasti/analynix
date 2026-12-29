@@ -20,6 +20,7 @@ from .models import CompanyReport, GroupStats, SiteFact, StockInfo, StockSummary
 from .page_cache import cached_page
 from .display import price_return, squeeze_verdict, statement_tables
 from .stats import PERFORMANCE_MORE, SHARES_ROWS, VALUATION_MORE, fact_number, fact_rows
+from .pipeline.formatting import percent
 from .pipeline.market import today as market_today
 from .pipeline.market import report_date, trending_ticker
 from .pipeline.news import recent_news
@@ -49,16 +50,12 @@ def _new_york(when):
 
 TRACK_SERIES = (  # (key, label, css class) for the growth chart, drawn in this order
     ("SPY", "S&P 500", "tr-spy"),
-    ("QQQ", "Nasdaq-100", "tr-qqq"),
-    ("IWM", "Russell 2000", "tr-iwm"),
     ("F", "F grades", "tr-f"),
-    ("top", "Top 50", "tr-top"),
     ("A", "A grades", "tr-a"),
 )
 TRACK_ROWS = (
-    ("top", "Top 50 by score"), ("A", "A grades"), ("B", "B grades"), ("C", "C grades"),
-    ("D", "D grades"), ("F", "F grades"), ("all", "All graded stocks"),
-    ("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"), ("IWM", "Russell 2000"),
+    ("A", "A grades"), ("B", "B grades"), ("C", "C grades"), ("D", "D grades"), ("F", "F grades"),
+    ("SPY", "S&P 500"), ("QQQ", "Nasdaq-100"),
 )
 
 
@@ -111,37 +108,16 @@ def growth_chart(months, curves, width=640, height=300):
             "grid": grid, "years": years, "label_x": width - right + 6, "base": height - bottom + 16}
 
 
-def regression_rows(regression):
-    rows = []
-    for key, label in (("overall", "Overall score"), ("performance", "Performance grade"), ("valuation", "Valuation grade")):
-        r = regression.get(key) or {}
-        if not r.get("months"):
-            continue
-        p = r.get("spread_p")
-        rows.append({
-            "label": label,
-            "ic": f"{r['ic']:.3f}" if r.get("ic") is not None else "–",
-            "ic_positive": pct(r.get("ic_positive"), 0, sign=False),
-            "ic_t": f"{r['ic_t']:.1f}" if r.get("ic_t") is not None else "–",
-            "slope": pct(r.get("slope_annual")),
-            "slope_t": f"{r['slope_t']:.1f}" if r.get("slope_t") is not None else "–",
-            "spread": pct(r.get("spread_annual")),
-            "spread_p": "< 0.001" if p is not None and p < 0.001 else (f"{p:.3f}" if p is not None else "–"),
-            "significant": p is not None and p < 0.05 and (r.get("spread_annual") or 0) > 0,
-        })
-    return rows
-
-
 def regression_verdict(overall):
     """One plain sentence on whether the overall score predicted returns."""
     p, spread = overall.get("spread_p"), overall.get("spread_annual")
     if p is None or spread is None:
         return ""
     if p < 0.05 and spread > 0:
-        return f"Yes: the top fifth of scores beat the bottom fifth by {pct(spread)} a year, more than luck would explain."
+        return f"The best-scored fifth of stocks beat the worst fifth by {pct(spread, sign=False)} a year. Statistically, that's very unlikely to be luck."
     if p < 0.05:
-        return f"No: the top fifth of scores trailed the bottom fifth by {pct(-spread, sign=False)} a year."
-    return f"Not clearly: the top fifth of scores beat the bottom fifth by {pct(spread)} a year, but a gap that size could be luck."
+        return f"The best-scored fifth of stocks trailed the worst fifth by {pct(-spread, sign=False)} a year."
+    return f"The best-scored fifth of stocks beat the worst fifth by {pct(spread, sign=False)} a year, but a gap that size could still be luck."
 
 
 @cached_page
@@ -154,19 +130,15 @@ def track_record(request):
     rows = []
     for key, label in TRACK_ROWS:
         st = stats.get(key)
-        if not st:
+        if not st or st.get("total") is None:
             continue
         rows.append({
-            "key": key, "label": label, "index": key in ("SPY", "QQQ", "IWM"),
-            "cagr": pct(st.get("cagr")), "cagr_up": (st.get("cagr") or 0) >= (stats.get("SPY", {}).get("cagr") or 0),
-            "total": pct(st.get("total"), 0), "drawdown": pct(st.get("max_drawdown"), 0),
-            "sharpe": f"{st['sharpe']:.2f}" if st.get("sharpe") is not None else "–",
-            "beat": pct(st.get("beat_months"), 0, sign=False) if key != "SPY" else "–",
+            "label": label, "index": key in ("SPY", "QQQ", "IWM"), "cagr": pct(st.get("cagr")),
+            "grew": f"${10000 * (1 + st['total']):,.0f}",
         })
     yearly = []
     for year, row in (test.get("yearly") or {}).items():
-        yearly.append({"year": year, "cells": [{"value": pct(row.get(k), 0), "up": (row.get(k) or 0) >= (row.get("SPY") or 0)}
-                                               for k in ("A", "top", "all", "SPY", "QQQ", "IWM")]})
+        yearly.append({"year": year, "cells": [pct(row.get(k), 0) for k in ("A", "F", "SPY")]})
     live = saved.get("live") or {}
     live_rows = []
     for key, label in TRACK_ROWS:
@@ -175,8 +147,7 @@ def track_record(request):
     headline = None
     if stats.get("A") and stats.get("SPY"):
         headline = {"a": pct(stats["A"].get("cagr")), "f": pct(stats.get("F", {}).get("cagr")),
-                    "all": pct(stats.get("all", {}).get("cagr")), "spy": pct(stats["SPY"].get("cagr")),
-                    "beat": (stats["A"].get("cagr") or 0) > (stats.get("all", {}).get("cagr") or 0)}
+                    "spy": pct(stats["SPY"].get("cagr"))}
     context = {
         "test": test,
         "start": date.fromisoformat(test["start"]) if test.get("start") else None,
@@ -185,7 +156,6 @@ def track_record(request):
         "chart": growth_chart(test.get("months") or [], test.get("curves") or {}),
         "rows": rows,
         "yearly": yearly,
-        "regression": regression_rows(test.get("regression") or {}),
         "verdict": regression_verdict((test.get("regression") or {}).get("overall") or {}),
         "live": live,
         "live_since": date.fromisoformat(live["since"]) if live.get("since") else None,
@@ -251,6 +221,34 @@ def ads_txt(request):
 COMPARABLES = 5
 
 
+QUALITY_TIPS = {
+    "gross_profitability": "Yearly gross profit compared with everything the company owns. Higher means the business earns more from what it has.",
+    "roe": "Yearly profit as a share of shareholders' equity.",
+    "share_change": "How much the number of shares changed over the latest year. Lower is better: new shares dilute owners, buybacks shrink the count.",
+    "asset_growth": "How fast the company's total assets grew over the latest year. Lower is better: fast expansion tends to be followed by weaker returns.",
+}
+
+
+def quality_rows(stock):
+    """The Quality table on a stock's page: label, value, peer median, grade, tip."""
+    from myapp.grading import QUALITY_METRICS
+
+    quality = stock.quality if isinstance(stock.quality, dict) else {}
+    values, medians, grades = quality.get("values") or {}, quality.get("medians") or {}, quality.get("grades") or {}
+    rows = []
+    for metric in QUALITY_METRICS:
+        value, median_value = values.get(metric.key), medians.get(metric.key)
+        rows.append({
+            "label": metric.label,
+            "value": percent(value),
+            "median": percent(median_value),
+            "peers": "All stocks" if metric.peers == "market" else "",
+            "grade": grade_button(grades.get(metric.key, "N/A")),
+            "tip": QUALITY_TIPS[metric.key],
+        })
+    return rows
+
+
 @cached_page
 def overview(request):
     """The page for one stock: price chart, metrics, grades, AI analysis, financials,
@@ -282,6 +280,7 @@ def overview(request):
         "edgar_link_8k": edgar.format(quote(ticker), "8-K"),
         "edgar_link_10q": edgar.format(quote(ticker), "10-Q"),
         "edgar_link_10k": edgar.format(quote(ticker), "10-K"),
+        "quality_rows": quality_rows(stock),
         "performance_more": fact_rows(PERFORMANCE_MORE, facts, industry_stats, sector_stats),
         "valuation_more": fact_rows(VALUATION_MORE, facts, industry_stats, sector_stats),
         "shares_rows": fact_rows(SHARES_ROWS, facts, industry_stats, sector_stats),

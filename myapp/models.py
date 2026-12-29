@@ -136,6 +136,10 @@ class StockInfo(models.Model):
     # fields above, so they're stored at the end of each row.
     performance_grade = models.TextField(default="N/A")
     valuation_grade = models.TextField(default="N/A")
+    # The quality measures the overall grade is built from (grading.QUALITY_METRICS):
+    # {"values": {key: number}, "grades": {key: letter}, "medians": {key: number},
+    #  "grade": letter for the group}
+    quality = models.JSONField(default=dict, blank=True)
     overall_rank = models.IntegerField(null=True, blank=True)  # 1 = best of all rated stocks
     rated_count = models.IntegerField(default=0)
     industry_rank = models.IntegerField(null=True, blank=True)  # 1 = best in its industry
@@ -171,6 +175,10 @@ class StockInfo(models.Model):
         grades["gpt_grade"] = grade_button(self.ai_grade)
         grades["performance_grade"] = grade_button(self.performance_grade)
         grades["valuation_grade"] = grade_button(self.valuation_grade)
+        quality = self.quality if isinstance(self.quality, dict) else {}
+        grades["quality_grade"] = grade_button(quality.get("grade", "N/A"))
+        for key, letter in (quality.get("grades") or {}).items():
+            grades[f"quality_{key}"] = grade_button(letter)
         return grades
 
 

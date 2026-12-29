@@ -119,9 +119,9 @@ class PageTests(TestCase):
         SiteFact.put("track_record", {"backtest": backtest.summarise(history, {t: prices[t] for t in backtest.BENCHMARKS}),
                                       "live": {"since": "2027-01-02", "periods": 0}})
         page = self.client.get("/trackrecord").content.decode()
-        self.assertIn("Back-test since 2013", page)
-        self.assertIn("A grades returned", page)
-        self.assertIn("Top vs bottom fifth", page)
+        self.assertIn("How the grades did since 2013", page)
+        self.assertIn("How the grades did since", page)
+        self.assertIn("$10,000 became", page)
         self.assertIn("tr-line tr-a", page)
         self.assertIn("first results show after next Saturday", page.replace("The first", "first"))
 

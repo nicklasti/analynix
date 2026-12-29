@@ -49,6 +49,9 @@ CATCH_UP = {
     "track-2026-12b": (["track_record"], []),
     # Dec 29, 2026: test other grading formulas (results in the log and SiteFact).
     "experiments-2026-12": (["grade_experiments"], []),
+    # Dec 29, 2026: the overall grade now comes from the quality measures; regrade, then
+    # redo the back-test with the new formula (from the saved data: minutes, not an hour).
+    "quality-2026-12": (["grade_stocks", "track_record"], []),
 }
 
 

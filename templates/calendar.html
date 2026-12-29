@@ -13,25 +13,6 @@
 
 <div class="container-fluid">
     <section class="section calendar-page">
-        {% if brief.trending_stocks %}
-        <div class="info-card">
-            <h2 class="info-card-title">Trending</h2>
-            <ul class="trending-list">
-                {% for item in brief.trending_stocks %}
-                <li class="trending-item">
-                    <div class="trending-head">
-                        <a class="stock-link" href="./overview?text={{item.ticker}}">{% logo item.ticker 22 %}<span>{{item.ticker}}</span></a>
-                        <span class="trending-company">{{item.company}}</span>
-                        {% if item.week_change_pct is not None %}<span class="trending-move {% if item.week_change_pct >= 0 %}up{% else %}down{% endif %}">{{item.week_change_pct|signed_percent}} this week</span>{% endif %}
-                        <span class="sentiment sentiment-{{item.sentiment}}">{{item.sentiment|capfirst}}</span>
-                    </div>
-                    <p>{{item.why}}</p>
-                </li>
-                {% endfor %}
-            </ul>
-        </div>
-        {% endif %}
-
         {% if fomc %}
         <div class="info-card">
             <h2 class="info-card-title">Fed meetings</h2>
@@ -44,29 +25,6 @@
                     <span class="fed-year">{{meeting.end_day|date:"Y"}}{% if forloop.first %} &middot; next{% endif %}</span>
                 </div>
                 {% endfor %}
-            </div>
-        </div>
-        {% endif %}
-
-        {% if earnings %}
-        <div class="info-card">
-            <h2 class="info-card-title">Earnings coming up</h2>
-            <p class="info-card-meta">Companies worth over $2B reporting in the next two weeks, biggest first.</p>
-            <div class="table-scroll scroll-box">
-            <table class="data-table">
-                <thead><tr><th>Date</th><th>Stock</th><th class="phone-hide">Company</th><th>When</th><th>Mkt Cap</th></tr></thead>
-                <tbody>
-                {% for item in earnings %}
-                <tr>
-                    <td>{{item.day|date:"D, M j"}}</td>
-                    <td><a class="stock-link" href="./overview?text={{item.ticker}}">{% logo item.ticker 20 %}<span>{{item.ticker}}</span></a></td>
-                    <td class="phone-hide">{{item.company}}</td>
-                    <td>{{item.timing|default:"–"}}</td>
-                    <td>{{item.mkt_cap}}</td>
-                </tr>
-                {% endfor %}
-                </tbody>
-            </table>
             </div>
         </div>
         {% endif %}
@@ -99,6 +57,48 @@
             <p>The calendar is being loaded; check back after tonight's update.</p>
             {% endfor %}
         </div>
+
+        {% if brief.trending_stocks %}
+        <div class="info-card">
+            <h2 class="info-card-title">Trending</h2>
+            <ul class="trending-list">
+                {% for item in brief.trending_stocks %}
+                <li class="trending-item">
+                    <div class="trending-head">
+                        <a class="stock-link" href="./overview?text={{item.ticker}}">{% logo item.ticker 22 %}<span>{{item.ticker}}</span></a>
+                        <span class="trending-company">{{item.company}}</span>
+                        {% if item.week_change_pct is not None %}<span class="trending-move {% if item.week_change_pct >= 0 %}up{% else %}down{% endif %}">{{item.week_change_pct|signed_percent}} this week</span>{% endif %}
+                        <span class="sentiment sentiment-{{item.sentiment}}">{{item.sentiment|capfirst}}</span>
+                    </div>
+                    <p>{{item.why}}</p>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if earnings %}
+        <div class="info-card">
+            <h2 class="info-card-title">Earnings coming up</h2>
+            <p class="info-card-meta">Companies worth over $2B reporting in the next two weeks, biggest first.</p>
+            <div class="table-scroll scroll-box">
+            <table class="data-table">
+                <thead><tr><th>Date</th><th>Stock</th><th class="phone-hide">Company</th><th>When</th><th>Mkt Cap</th></tr></thead>
+                <tbody>
+                {% for item in earnings %}
+                <tr>
+                    <td>{{item.day|date:"D, M j"}}</td>
+                    <td><a class="stock-link" href="./overview?text={{item.ticker}}">{% logo item.ticker 20 %}<span>{{item.ticker}}</span></a></td>
+                    <td class="phone-hide">{{item.company}}</td>
+                    <td>{{item.timing|default:"–"}}</td>
+                    <td>{{item.mkt_cap}}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+        {% endif %}
 
         {% if brief.themes %}
         <div class="info-card brief-card">

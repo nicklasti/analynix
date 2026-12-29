@@ -11,6 +11,7 @@ from myapp.grading import (
     LOW_GRADES,
     METRICS,
     NO_GRADE,
+    QUALITY_METRICS,
     TOP_GRADES,
     StockData,
     current_ai_grade,
@@ -22,7 +23,7 @@ from myapp.grading import (
 
 
 def make_stock(name, industry="Banks", sector="Financial", ai_grade=None, **values):
-    all_values = {metric.key: None for metric in METRICS}
+    all_values = {metric.key: None for metric in METRICS + QUALITY_METRICS}
     all_values.update(values)
     return StockData(name, industry, sector, all_values, ai_grade)
 
@@ -42,6 +43,10 @@ def full_stock(name, rank, industry="Banks", sector="Financial", **overrides):
         "eps": float(rank),
         "ps": 100 - rank,
         "pb": 100 - rank,
+        "gross_profitability": rank / 100,
+        "roe": rank / 50,
+        "share_change": (20 - rank) / 100,
+        "asset_growth": (20 - rank) / 100,
     }
     values.update(overrides)
     return make_stock(name, industry, sector, **values)
@@ -96,10 +101,10 @@ class GradeStocksTests(SimpleTestCase):
 
     def test_missing_metric_is_left_out_not_counted_as_f(self):
         stocks = [full_stock(f"S{rank}", rank) for rank in range(1, 21)]
-        stocks[-1] = full_stock("S20", 20, fwdpe=None)  # the best stock has no forward P/E
+        stocks[-1] = full_stock("S20", 20, roe=None)  # the best stock has no ROE
         result = grade_stocks(stocks)["S20"]
-        self.assertEqual(result.grades["fwdpe_grade"], NO_GRADE)
-        self.assertNotIn("fwdpe", result.percentiles)
+        self.assertEqual(result.quality_grades["roe"], NO_GRADE)
+        self.assertNotIn("roe", result.percentiles)
         self.assertAlmostEqual(result.composite, 97.5)  # same as its other metrics, no penalty
         self.assertEqual(result.overall_grade, "A+")
 
@@ -115,9 +120,15 @@ class GradeStocksTests(SimpleTestCase):
         stocks += [full_stock(f"TINY{rank}", rank, industry="Tiny") for rank in range(1, 4)]
         stocks += [full_stock("ALONE", 5, industry="Alone", sector="Other")]
         results = grade_stocks(stocks)
-        self.assertEqual(set(results["BIG1"].peer_groups.values()), {"industry"})
-        self.assertEqual(set(results["TINY1"].peer_groups.values()), {"sector"})
-        self.assertEqual(set(results["ALONE"].peer_groups.values()), {"market"})
+        industry_only = {m.key for m in METRICS + QUALITY_METRICS if m.peers == "industry"}
+
+        def levels(name):
+            return {v for k, v in results[name].peer_groups.items() if k in industry_only}
+
+        self.assertEqual(levels("BIG1"), {"industry"})
+        self.assertEqual(levels("TINY1"), {"sector"})
+        self.assertEqual(levels("ALONE"), {"market"})
+        self.assertEqual(results["BIG1"].peer_groups["share_change"], "market")  # always vs all stocks
         # The median shown next to a grade comes from the same group as the grade.
         self.assertEqual(results["BIG1"].peer_medians["eps"], 6.5)  # median of 1..12
         self.assertEqual(results["TINY1"].peer_medians["eps"], 5.0)  # median of 1..12 and 1..3
@@ -144,7 +155,7 @@ class GradeStocksTests(SimpleTestCase):
 
     def test_needs_enough_metrics_for_an_overall_grade(self):
         stocks = [full_stock(f"S{rank}", rank) for rank in range(1, 21)]
-        stocks.append(make_stock("SPARSE", revenue=1e9, profit=1e8, eps=1.0))
+        stocks.append(make_stock("SPARSE", revenue=1e9, profit=1e8, eps=1.0, roe=0.1))
         result = grade_stocks(stocks)["SPARSE"]
         self.assertNotEqual(result.grades["grade"], NO_GRADE)
         self.assertEqual(result.overall_grade, NO_GRADE)
@@ -166,6 +177,10 @@ class GradeStocksTests(SimpleTestCase):
                 "pb": rng.lognormvariate(1, 1),
                 "ebitda_growth": rng.choice([None, rng.gauss(0.08, 0.5)]),
                 "eps_growth_fwd": rng.choice([None, rng.gauss(0.1, 0.3)]),
+                "gross_profitability": rng.choice([None, rng.gauss(0.3, 0.2)]),
+                "roe": rng.gauss(0.1, 0.2),
+                "share_change": rng.gauss(0.02, 0.1),
+                "asset_growth": rng.gauss(0.08, 0.2),
             }
             stocks.append(make_stock(f"S{number}", industry=f"I{number % 40}", sector=f"X{number % 8}", **values))
         results = grade_stocks(stocks).values()
@@ -178,15 +193,50 @@ class GradeStocksTests(SimpleTestCase):
         self.assertAlmostEqual(top / 3000, 0.24, delta=0.005)
         self.assertAlmostEqual(low / 3000, 0.24, delta=0.005)
 
-    def test_current_ai_grade_counts_once(self):
+    def test_ai_grade_does_not_count(self):
         stocks = [full_stock(f"S{rank}", rank) for rank in range(1, 21)]
         stocks[0] = full_stock("S1", 1)
         stocks[0].ai_grade = "A+"
         result = grade_stocks(stocks)["S1"]
-        self.assertTrue(result.ai_grade_used)
-        # Every metric at percentile 2.5, plus one A+ (98.5) at the same weight as a metric.
-        count = len(METRICS)
-        self.assertAlmostEqual(result.composite, (count * 2.5 + 98.5) / (count + 1))
+        self.assertFalse(result.ai_grade_used)
+        self.assertAlmostEqual(result.composite, 2.5)
+
+    def test_overall_uses_only_quality(self):
+        # Best on every performance/valuation number, worst on quality: low overall grade.
+        stocks = [full_stock(f"S{rank}", rank) for rank in range(1, 21)]
+        stocks.append(full_stock("FLASHY", 20, gross_profitability=0.0, roe=-1.0, share_change=1.0, asset_growth=1.0))
+        result = grade_stocks(stocks)["FLASHY"]
+        self.assertEqual(result.category_grades["performance"][0], "A")
+        self.assertIn(result.overall_grade, ("F-", "F", "F+"))
+
+
+class QualityInputTests(SimpleTestCase):
+    def financials(self, **rows):
+        def table(items):
+            return {"rows": [{"label": label, "values": values} for label, values in items]}
+        return {
+            "income": table([("Gross profit", rows.get("gross", [40, 50])), ("Net income", [8, 10])]),
+            "balance": table([("Total assets", rows.get("assets", [180, 200])), ("Shareholders' equity", [90, 100]),
+                              ("Shares outstanding", rows.get("shares", [100, 98]))]),
+        }
+
+    def test_values(self):
+        from myapp.grading import quality_values
+        v = quality_values(self.financials(), roe_percent=12.0)
+        self.assertAlmostEqual(v["gross_profitability"], 0.25)
+        self.assertAlmostEqual(v["roe"], 0.12)
+        self.assertAlmostEqual(v["share_change"], -0.02)
+        self.assertAlmostEqual(v["asset_growth"], 200 / 180 - 1)
+        self.assertAlmostEqual(quality_values(self.financials())["roe"], 0.10)  # from the statements
+
+    def test_split_is_not_dilution(self):
+        from myapp.grading import quality_values
+        self.assertIsNone(quality_values(self.financials(shares=[100, 1000]))["share_change"])
+        self.assertAlmostEqual(quality_values(self.financials(shares=[100, 130]))["share_change"], 0.30)
+
+    def test_missing_statements(self):
+        from myapp.grading import quality_values
+        self.assertEqual(set(quality_values({}).values()), {None})
 
 
 class InputTests(SimpleTestCase):

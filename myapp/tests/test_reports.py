@@ -31,6 +31,7 @@ class RankTests(SimpleTestCase):
         self.assertEqual(results["B1"].industry_rank, 12)
         self.assertIn(best.category_grades["performance"], ("A+", "A"))
         self.assertIn(best.category_grades["valuation"], ("A+", "A"))
+        self.assertIn(best.category_grades["quality"], ("A+", "A"))
 
 
 class StatsTests(SimpleTestCase):

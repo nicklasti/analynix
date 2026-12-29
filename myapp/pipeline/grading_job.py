@@ -10,13 +10,15 @@ from myapp.grading import (
     GRADES,
     METRICS,
     NO_GRADE,
+    QUALITY_METRICS,
     StockData,
     current_ai_grade,
     grade_stocks,
     metric_values,
+    quality_values,
 )
 from myapp.accumulation import accumulation_grades, institutional_flow
-from myapp.models import GroupStats, StockInfo, StockSummary
+from myapp.models import CompanyReport, GroupStats, StockInfo, StockSummary
 from myapp.stats import fact_number, group_medians
 
 from .formatting import MISSING, human_format, percent
@@ -81,7 +83,12 @@ OUTPUT_FIELDS = [m.grade_field for m in METRICS] + [
     "rated_count",
     "industry_rank",
     "industry_count",
+    "quality",
 ]
+
+
+def _rounded4(number):
+    return None if number is None else round(number, 4)
 
 
 def _rounded(number):
@@ -91,16 +98,22 @@ def _rounded(number):
 def regrade_all():
     """Grade every stock in the database. Returns {grade: count} for the overall grades."""
     stocks = list(StockInfo.objects.only(*INPUT_FIELDS))
-    data = [
-        StockData(
-            name=stock.name,
-            industry=stock.industry,
-            sector=stock.sector,
-            values=metric_values(stock),
-            ai_grade=current_ai_grade(stock.gpt_analysis),
+    statements = dict(CompanyReport.objects.values_list("name", "financials").iterator(chunk_size=500))
+    data = []
+    quality_inputs = {}
+    for stock in stocks:
+        values = metric_values(stock)
+        quality_inputs[stock.name] = quality_values(statements.get(stock.name), _fact(stock, "ROE"))
+        values.update(quality_inputs[stock.name])
+        data.append(
+            StockData(
+                name=stock.name,
+                industry=stock.industry,
+                sector=stock.sector,
+                values=values,
+                ai_grade=current_ai_grade(stock.gpt_analysis),
+            )
         )
-        for stock in stocks
-    ]
     results = grade_stocks(data)
 
     caps = defaultdict(list)
@@ -121,6 +134,12 @@ def regrade_all():
         stock.industry_rank = result.industry_rank
         stock.industry_count = result.industry_count
         stock.peer_groups = result.peer_groups
+        stock.quality = {
+            "values": {k: _rounded4(v) for k, v in quality_inputs[stock.name].items()},
+            "grades": result.quality_grades,
+            "medians": {m.key: _rounded4(result.peer_medians.get(m.key)) for m in QUALITY_METRICS},
+            "grade": result.category_grades.get("quality", NO_GRADE),
+        }
         # The median of the same peer group the grade compares against.
         peers = result.peer_medians
         stock.avg_rev = human_format(peers.get("revenue"))
