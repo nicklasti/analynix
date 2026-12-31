@@ -31,7 +31,7 @@
 
         <div class="info-card">
             <h2 class="info-card-title">Economic calendar</h2>
-            <p class="info-card-meta"><span class="impact impact-3">Crucial</span> <span class="impact impact-2">Important</span> (times are {{time_zone}})</p>
+            <p class="info-card-meta"><span class="impact impact-3">Critical</span> <span class="impact impact-2">Important</span> (times are {{time_zone}})</p>
             {% for week in weeks %}
             <h3 class="calendar-week{% if week.current %} current{% endif %}">{{week.title}}</h3>
             {% for day in week.days %}

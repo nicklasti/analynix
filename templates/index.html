@@ -9,6 +9,29 @@
 
 <body>
 <main class="landing">
+    {% if tapes %}
+    <div class="tapes" aria-label="Top and lowest rated stocks">
+        {% for label, css, items in tapes %}
+        <div class="tape {{css}}">
+            <span class="tape-label">{{label}}</span>
+            <div class="tape-window">
+                <div class="tape-track">
+                    {% for copy in "12" %}
+                    <div class="tape-items"{% if forloop.last %} aria-hidden="true"{% endif %}>
+                        {% for item in items %}
+                        <a class="tape-item" href="./overview?text={{item.name|urlencode}}"{% if forloop.parentloop.last %} tabindex="-1"{% endif %}>
+                            <b>{{item.name}}</b> <span class="tape-grade">{{item.grade}}</span> {{item.price}}
+                            <span class="{% if item.change >= 0 %}tape-up{% else %}tape-down{% endif %}">{% if item.change >= 0 %}&#9650;{% else %}&#9660;{% endif %}{{item.change_text}}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
     <img class="landing-logo-img" src="{% static 'long_logo_2.svg' %}" alt="Nixreenr" width="520" height="260">
 
     <form class="landing-form" method="GET" action="overview" role="search">

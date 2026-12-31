@@ -37,7 +37,36 @@ def index(request):
     stock = trending_ticker() or (
         StockSummary.objects.filter(overall_rank__isnull=False).order_by("overall_rank").values_list("name", flat=True).first()
     )
-    return render(request, "index.html", {"stock": stock or ""})
+    rated = StockSummary.objects.filter(overall_rank__isnull=False)
+    best = list(rated.order_by("overall_rank").values_list("name", "overall_grade")[:TAPE_SIZE])
+    worst = list(rated.order_by("-overall_rank").values_list("name", "overall_grade")[:TAPE_SIZE])
+    return render(request, "index.html", {"stock": stock or "", "tapes": ticker_tapes(best, worst)})
+
+
+TAPE_SIZE = 20
+
+
+def ticker_tapes(best, worst):
+    """The two scrolling rows on the home page: [(label, css, [{"name", "grade", "price", "change"}])]."""
+    names = [name for name, _ in best + worst]
+    moves = {}
+    for info in StockInfo.objects.filter(name__in=names).only("name", "prices", "dates"):
+        _, closes = _price_series(info)
+        if len(closes) >= 2 and closes[-2]:
+            moves[info.name] = (closes[-1], closes[-1] / closes[-2] - 1)
+
+    def items(rows):
+        out = []
+        for name, grade in rows:
+            if name not in moves:
+                continue
+            price, change = moves[name]
+            out.append({"name": name, "grade": grade, "price": f"{price:,.2f}", "change": change,
+                        "change_text": f"{abs(change) * 100:.2f}%"})
+        return out
+
+    tapes = [("Top rated", "tape-best", items(best)), ("Lowest rated", "tape-worst", items(worst))]
+    return [tape for tape in tapes if tape[2]]
 
 
 def _new_york(when):
