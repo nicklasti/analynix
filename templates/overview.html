@@ -72,7 +72,7 @@
         <table class="table table-hover metrics-table">
             <thead>
                 <tr class="metric-head">
-                    <th scope="col">Quality <span class="metric-group-grade" title="Quality grade: the four measures the stock rating is built from">{{grades.quality_grade}}</span></th>
+                    <th scope="col">Quality <span class="metric-group-grade" title="Quality grade: gross profit / assets, return on equity, share count change and asset growth. With momentum and the metrics below, these make up the stock rating">{{grades.quality_grade}}</span></th>
                     <th scope="col">{{stock.name}}</th>
                     <th scope="col">Industry Median</th>
                     <th scope="col">Grade</th>
@@ -195,7 +195,7 @@
                     <div class="rating-rank"><strong>#{{stock.overall_rank}}</strong> of {{stock.rated_count}} rated stocks</div>
                     {% if stock.industry_rank %}<div class="rating-rank"><strong>#{{stock.industry_rank}}</strong> of {{stock.industry_count}} in {{stock.industry}}</div>{% endif %}
                     {% endif %}
-                    <div class="rating-rank">Based on business quality: see the <a href="./trackrecord">track record</a></div>
+                    <div class="rating-rank">Quality, momentum, performance and valuation: see the <a href="./trackrecord">track record</a></div>
                     <div class="rating-parts">
                         <span>Quality {{grades.quality_grade}}</span>
                         <span>Performance {{grades.performance_grade}}</span>

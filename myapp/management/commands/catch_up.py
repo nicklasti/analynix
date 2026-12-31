@@ -52,6 +52,9 @@ CATCH_UP = {
     # Dec 29, 2026: the overall grade now comes from the quality measures; regrade, then
     # redo the back-test with the new formula (from the saved data: minutes, not an hour).
     "quality-2026-12": (["grade_stocks", "track_record"], []),
+    # Dec 31, 2026: classic metrics, quality and momentum blended, extremes capped,
+    # companies under $300M unrated.
+    "blend-2026-12": (["grade_stocks", "track_record"], []),
 }
 
 

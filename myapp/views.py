@@ -236,17 +236,18 @@ QUALITY_TIPS = {
     "roe": "Yearly profit as a share of shareholders' equity.",
     "share_change": "How much the number of shares changed over the latest year. Lower is better: new shares dilute owners, buybacks shrink the count.",
     "asset_growth": "How fast the company's total assets grew over the latest year. Lower is better: fast expansion tends to be followed by weaker returns.",
+    "momentum": "The stock's return over the past year, leaving out the latest month. Stocks that have risen tend to keep rising for a while.",
 }
 
 
 def quality_rows(stock):
     """The Quality table on a stock's page: label, value, peer median, grade, tip."""
-    from myapp.grading import QUALITY_METRICS
+    from myapp.grading import MOMENTUM, QUALITY_METRICS
 
     quality = stock.quality if isinstance(stock.quality, dict) else {}
     values, medians, grades = quality.get("values") or {}, quality.get("medians") or {}, quality.get("grades") or {}
     rows = []
-    for metric in QUALITY_METRICS:
+    for metric in QUALITY_METRICS + (MOMENTUM,):
         value, median_value = values.get(metric.key), medians.get(metric.key)
         rows.append({
             "label": metric.label,
