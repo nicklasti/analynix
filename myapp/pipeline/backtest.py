@@ -45,7 +45,7 @@ log = logging.getLogger(__name__)
 
 START = date(2013, 1, 31)  # first month graded (needs two years of quarters before it)
 FIRST_YEAR = 2010  # first year of filings fetched
-MIN_MKT_CAP = 500e6  # smaller companies left out: thin trading, patchy filings
+MIN_MKT_CAP = 300e6  # smaller companies left out (and not rated live: grading.MIN_RATED_CAP)
 MIN_PRICE = 2.0
 BENCHMARKS = {"SPY": "S&P 500", "QQQ": "Nasdaq-100", "IWM": "Russell 2000"}
 GROUPS = {
@@ -354,7 +354,7 @@ def forward_return(price, month):
     return end / start - 1 if start > 0 else None
 
 
-def grade_history(universe, ciks, fundamentals, prices, months):
+def grade_history(universe, ciks, fundamentals, prices, months, weights=None):
     """Per month: [(ticker, overall score, overall grade, performance grade, valuation
     grade, next month's return)]."""
     history = {}
@@ -362,7 +362,7 @@ def grade_history(universe, ciks, fundamentals, prices, months):
         stocks, _ = month_inputs(month, universe, ciks, fundamentals, prices)
         if len(stocks) < 100:
             continue
-        results = grade_stocks(stocks)
+        results = grade_stocks(stocks, weights)
         rows = []
         for ticker, result in results.items():
             if result.overall_score is None:

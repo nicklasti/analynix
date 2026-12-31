@@ -201,13 +201,24 @@ class GradeStocksTests(SimpleTestCase):
         self.assertFalse(result.ai_grade_used)
         self.assertAlmostEqual(result.composite, 2.5)
 
-    def test_overall_uses_only_quality(self):
-        # Best on every performance/valuation number, worst on quality: low overall grade.
+    def test_quality_outweighs_the_classic_metrics(self):
+        # Best on every performance/valuation number, worst on quality: below average.
         stocks = [full_stock(f"S{rank}", rank) for rank in range(1, 21)]
         stocks.append(full_stock("FLASHY", 20, gross_profitability=0.0, roe=-1.0, share_change=1.0, asset_growth=1.0))
         result = grade_stocks(stocks)["FLASHY"]
         self.assertEqual(result.category_grades["performance"][0], "A")
-        self.assertIn(result.overall_grade, ("F-", "F", "F+"))
+        self.assertIn(result.overall_grade[0], ("D", "F"))
+
+    def test_extremes_are_capped_and_small_companies_unrated(self):
+        stocks = [full_stock(f"S{rank}", rank) for rank in range(1, 21)]
+        # A reverse split read as a 99% buyback ties with a 10% buyback, no better.
+        stocks.append(full_stock("SPLIT", 10, share_change=-0.99))
+        stocks.append(full_stock("BUYBACK", 10, share_change=-0.10))
+        stocks.append(full_stock("TINY", 20, mkt_cap=50e6))
+        results = grade_stocks(stocks)
+        self.assertEqual(results["SPLIT"].percentiles["share_change"], results["BUYBACK"].percentiles["share_change"])
+        self.assertEqual(results["TINY"].overall_grade, NO_GRADE)
+        self.assertNotEqual(results["TINY"].grades["grade"], NO_GRADE)  # metric grades still shown
 
 
 class QualityInputTests(SimpleTestCase):

@@ -86,9 +86,8 @@ LOW_GRADES = GRADES[GRADES.index("D") :]
 # group for it; smaller industries are compared within their sector.
 MIN_PEERS = 10
 
-# A stock needs at least this many of the weighted (quality) measures to get an
-# overall grade. Banks have no gross profit, so 2 of the 4 is enough.
-MIN_METRICS = 2
+# A stock needs at least this many weighted measures to get an overall grade.
+MIN_METRICS = 4
 
 
 @dataclass(frozen=True)
@@ -133,10 +132,37 @@ CATEGORIES = {
 }
 MIN_CATEGORY_METRICS = 2
 
-# How much each metric counts toward the overall grade: only the quality measures.
-# The performance and valuation metrics are still graded and shown, but didn't
-# predict returns in the back-test.
-WEIGHTS = {metric.key: 1.0 for metric in QUALITY_METRICS}
+# Momentum: the stock's return over the past year, leaving out the latest month
+# (short-term moves tend to reverse). Ranked against every stock.
+MOMENTUM = Metric("momentum", "momentum", "Stock return, past year", True, "market")
+
+# How much each measure counts toward the overall grade. Tested in the back-test
+# (Dec 2026): half the classic performance/valuation metrics, the quality measures and
+# momentum. The others (EBITDA growth, forecasts, PEG) are shown but don't count: there's
+# no record of their past values to test them on.
+CLASSIC_WEIGHTED = ("revenue", "rev_growth", "profit", "profit_margin", "eps", "pe", "ps", "pb")
+WEIGHTS = {
+    **{key: 0.5 / len(CLASSIC_WEIGHTED) for key in CLASSIC_WEIGHTED},
+    **{metric.key: 1.0 / len(QUALITY_METRICS) for metric in QUALITY_METRICS},
+    MOMENTUM.key: 0.5,
+}
+
+# Extreme values are capped before ranking: past these they're almost always odd data
+# (a reverse split read as a 90% buyback, a company winding down read as careful with
+# its assets, gross profit thousands of times a shell company's assets), and they put
+# tiny, struggling companies at the top.
+CLIPS = {
+    "gross_profitability": (None, 2.0),
+    "roe": (-1.0, 1.0),
+    "share_change": (-0.10, 1.0),
+    "asset_growth": (-0.10, 2.0),
+    "momentum": (-0.9, 3.0),
+}
+
+# A stock needs at least this many of the four quality measures, and a market value
+# of at least MIN_RATED_CAP, for an overall grade (the back-test only covers those).
+MIN_QUALITY = 3
+MIN_RATED_CAP = 300e6
 
 # The AI analyst's grade is shown but doesn't count: the back-test can't check it.
 AI_WEIGHT = 0.0
@@ -210,13 +236,26 @@ class StockResult:
     quality_grades: dict = field(default_factory=dict)  # quality metric key -> letter grade
 
 
-def grade_stocks(stocks):
-    """Grade every stock. Returns {ticker: StockResult}."""
+def _clipped(key, value):
+    if value is None or key not in CLIPS:
+        return value
+    low, high = CLIPS[key]
+    if low is not None:
+        value = max(low, value)
+    if high is not None:
+        value = min(high, value)
+    return value
+
+
+def grade_stocks(stocks, weights=None):
+    """Grade every stock. Returns {ticker: StockResult}. `weights` (default WEIGHTS)
+    lets the back-test try other mixes."""
+    weights = WEIGHTS if weights is None else weights
     percentiles = {stock.name: {} for stock in stocks}
     peer_groups = {stock.name: {} for stock in stocks}
     peer_medians = {stock.name: {} for stock in stocks}
 
-    for metric in METRICS + QUALITY_METRICS:
+    for metric in METRICS + QUALITY_METRICS + (MOMENTUM,):
         graded = [s for s in stocks if s.values.get(metric.key) is not None]
         by_industry, by_sector = defaultdict(list), defaultdict(list)
         for stock in graded:
@@ -236,7 +275,7 @@ def grade_stocks(stocks):
             else:
                 level, label, members = "market", None, graded
             if (level, label) not in ranks:
-                values = {m.name: m.values[metric.key] for m in members}
+                values = {m.name: _clipped(metric.key, m.values[metric.key]) for m in members}
                 ranks[level, label] = percentile_ranks(values, metric.higher_is_better)
                 medians[level, label] = median(values.values()) if values else None
             peer_groups[stock.name][metric.key] = level
@@ -246,9 +285,14 @@ def grade_stocks(stocks):
 
     composites, used_ai = {}, set()
     for stock in stocks:
-        weighted = [(WEIGHTS.get(k, 0.0), p) for k, p in percentiles[stock.name].items()]
+        weighted = [(weights.get(k, 0.0), p) for k, p in percentiles[stock.name].items()]
         weighted = [(w, p) for w, p in weighted if w > 0]
         if len(weighted) < MIN_METRICS:
+            continue
+        if sum(1 for m in QUALITY_METRICS if m.key in percentiles[stock.name]) < MIN_QUALITY:
+            continue
+        cap = stock.values.get("mkt_cap")
+        if cap is not None and cap < MIN_RATED_CAP:
             continue
         if AI_WEIGHT > 0 and stock.ai_grade in GRADE_MIDPOINTS:
             weighted.append((AI_WEIGHT, GRADE_MIDPOINTS[stock.ai_grade]))
@@ -282,7 +326,7 @@ def grade_stocks(stocks):
         score = overall.get(stock.name)
         results[stock.name] = StockResult(
             grades={m.grade_field: letter_grade(stock_percentiles.get(m.key)) for m in METRICS},
-            quality_grades={m.key: letter_grade(stock_percentiles.get(m.key)) for m in QUALITY_METRICS},
+            quality_grades={m.key: letter_grade(stock_percentiles.get(m.key)) for m in QUALITY_METRICS + (MOMENTUM,)},
             percentiles=stock_percentiles,
             peer_groups=peer_groups[stock.name],
             peer_medians=peer_medians[stock.name],
@@ -409,3 +453,12 @@ def quality_values(financials, roe_percent=None):
         if not looks_like_split(ratio):
             values["share_change"] = ratio - 1
     return values
+
+
+def momentum_from_closes(closes):
+    """The past year's return leaving out the latest month, from daily closes (oldest
+    first): about 252 trading days back to 21 days back. None without a year of prices."""
+    numbers = [c for c in closes or [] if isinstance(c, (int, float)) and c == c and c > 0]
+    if len(numbers) < 253:
+        return None
+    return numbers[-22] / numbers[-253] - 1

@@ -23,56 +23,62 @@ universe = {name: tuple(pair) for name, pair in json.loads((folder / "universe.j
 cache = folder / "backtest_data.pickle"
 os.utime(cache)  # fresh, so load_data uses it
 
-Q = [("gross_profitability", True, 0.25, "industry"), ("roe", True, 0.25, "industry"),
-     ("share_change", False, 0.25, "market"), ("asset_growth", False, 0.25, "market")]
-QM = [("gross_profitability", True, 0.25, "market"), ("roe", True, 0.25, "market"),
-      ("share_change", False, 0.25, "market"), ("asset_growth", False, 0.25, "market")]
-MOM = ("momentum", True, 1, "market")
-SIZE = ("mkt_cap", True, 1, "market")
-LOWVOL = ("volatility", False, 1, "market")
+from myapp import grading  # noqa: E402
+from myapp.pipeline import backtest  # noqa: E402
+from datetime import date  # noqa: E402
+
+ciks, fundamentals, prices = backtest.load_data(universe, date.today(), str(cache))
+months = [m for m in backtest.month_ends(backtest.START, date.today()) if backtest.next_month(m) <= date.today()]
+benchmarks = {t: prices.get(t) for t in backtest.BENCHMARKS}
+CLASSIC = grading.CLASSIC_WEIGHTED
+QUALITY = [m.key for m in grading.QUALITY_METRICS]
 
 
-def w(item, weight):
-    return (item[0], item[1], weight, item[3])
+def mix(classic, quality, momentum):
+    weights = {k: classic / len(CLASSIC) for k in CLASSIC}
+    weights.update({k: quality / len(QUALITY) for k in QUALITY})
+    weights["momentum"] = momentum
+    return {k: v for k, v in weights.items() if v > 0}
 
 
-OLD = [("revenue", True, 1, "industry"), ("rev_growth", True, 1, "industry"), ("profit", True, 1, "industry"),
-       ("profit_margin", True, 1, "industry"), ("eps", True, 1, "industry"), ("pe", False, 1, "industry"),
-       ("ps", False, 1, "industry"), ("pb", False, 1, "industry")]
-
-
-def scaled(items, total):
-    """The same measures, weighted to add up to `total`."""
-    each = total / len(items)
-    return [(k, h, each, scope) for k, h, _, scope in items]
-
-
-formulas = {
-    "old (before)": OLD,
-    "quality (now)": FORMULAS["quality"],
-    "q+mom_half": Q + [w(MOM, 0.5)],
-    "old1+q1": scaled(OLD, 1) + scaled(Q, 1),
-    "old1+q1+mom.5": scaled(OLD, 1) + scaled(Q, 1) + [w(MOM, 0.5)],
-    "old1+q1+mom1": scaled(OLD, 1) + scaled(Q, 1) + [MOM],
-    "old.5+q1+mom.5": scaled(OLD, 0.5) + scaled(Q, 1) + [w(MOM, 0.5)],
-    "old1+q.5+mom.5": scaled(OLD, 1) + scaled(Q, 0.5) + [w(MOM, 0.5)],
-    "old1+q1+mom.5+size.5": scaled(OLD, 1) + scaled(Q, 1) + [w(MOM, 0.5), w(SIZE, 0.5)],
+mixes = {
+    "classic only (old)": mix(1, 0, 0),
+    "quality only": mix(0, 1, 0),
+    "quality + mom.5": mix(0, 1, 0.5),
+    "classic.5 + q + mom.5 (NEW)": mix(0.5, 1, 0.5),
+    "classic.75 + q + mom.5": mix(0.75, 1, 0.5),
+    "classic1 + q + mom.5": mix(1, 1, 0.5),
+    "classic1 + q + mom1": mix(1, 1, 1),
 }
-started = time.time()
-result = run_experiments(universe, cache=str(cache), formulas=formulas)
 
 
-def cagr(stats, key):
-    value = (stats.get(key) or {}).get("cagr")
+def period_cagr(summary, key, low, high):
+    points = [(m, v) for m, v in zip(summary["months"], summary["curves"][key])]
+    inside = [(m, v) for m, v in points if low <= m < high]
+    if len(inside) < 12:
+        return None
+    before = [v for m, v in points if m < low]
+    start = before[-1] if before else 10000.0
+    return (inside[-1][1] / start) ** (12 / len(inside)) - 1
+
+
+def fmt(value):
     return f"{value * 100:+5.1f}" if value is not None else "  n/a"
 
 
-print(f"\n=== RESULTS ({time.time() - started:.0f}s). Yearly returns, %: A / F / top50 / all / SPY")
-for name, periods in result["formulas"].items():
+lines = []
+for name, weights in mixes.items():
+    started = time.time()
+    history = backtest.grade_history(universe, ciks, fundamentals, prices, months, weights)
+    summary = backtest.summarise(history, benchmarks)
     parts = []
-    for period in ("choose", "check", "full"):
-        st = periods[period]
-        r = st["regression"]
-        parts.append(f"{period}: A {cagr(st, 'A')} F {cagr(st, 'F')} t50 {cagr(st, 'top')} all {cagr(st, 'all')} "
-                     f"SPY {cagr(st, 'SPY')} p={r['spread_p'] if r['spread_p'] is not None else 1:.2f}")
-    print(f"RESULT {name:20} | " + " | ".join(parts))
+    for label, low, high in (("13-19", "2000", "2020-01-01"), ("20-26", "2020-01-01", "2100"), ("all", "2000", "2100")):
+        parts.append(f"{label}: A {fmt(period_cagr(summary, 'A', low, high))} B {fmt(period_cagr(summary, 'B', low, high))} "
+                     f"F {fmt(period_cagr(summary, 'F', low, high))} SPY {fmt(period_cagr(summary, 'SPY', low, high))}")
+    r = summary["regression"]["overall"]
+    last = max(history)
+    top = [row[0] for row in sorted(history[last], key=lambda row: -row[1])[:15]]
+    lines.append(f"RESULT {name:28} | " + " | ".join(parts) + f" | p={r['spread_p'] if r['spread_p'] is not None else 1:.2f} | {time.time() - started:.0f}s")
+    lines.append(f"TOPLIST {name:27} {last}: " + " ".join(top))
+    print(lines[-2]); print(lines[-1]); sys.stdout.flush()
+print("=== DONE")

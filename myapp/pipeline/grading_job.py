@@ -1,5 +1,6 @@
 """Recompute every stock's grades and industry comparisons, and save them."""
 
+import json
 import logging
 from collections import Counter, defaultdict
 from statistics import median  # for the industry's median market cap
@@ -10,10 +11,12 @@ from myapp.grading import (
     GRADES,
     METRICS,
     NO_GRADE,
+    MOMENTUM,
     QUALITY_METRICS,
     StockData,
     current_ai_grade,
     grade_stocks,
+    momentum_from_closes,
     metric_values,
     quality_values,
 )
@@ -99,12 +102,22 @@ def regrade_all():
     """Grade every stock in the database. Returns {grade: count} for the overall grades."""
     stocks = list(StockInfo.objects.only(*INPUT_FIELDS))
     statements = dict(CompanyReport.objects.values_list("name", "financials").iterator(chunk_size=500))
+    momentum = {}
+    for name, closes in StockInfo.objects.values_list("name", "prices").iterator(chunk_size=200):
+        if isinstance(closes, str):
+            try:
+                closes = json.loads(closes)
+            except ValueError:
+                closes = []
+        momentum[name] = momentum_from_closes(closes if isinstance(closes, list) else [])
     data = []
     quality_inputs = {}
     for stock in stocks:
         values = metric_values(stock)
         quality_inputs[stock.name] = quality_values(statements.get(stock.name), _fact(stock, "ROE"))
         values.update(quality_inputs[stock.name])
+        values["momentum"] = momentum.get(stock.name)
+        values["mkt_cap"] = stock.mkt_cap
         data.append(
             StockData(
                 name=stock.name,
@@ -135,9 +148,9 @@ def regrade_all():
         stock.industry_count = result.industry_count
         stock.peer_groups = result.peer_groups
         stock.quality = {
-            "values": {k: _rounded4(v) for k, v in quality_inputs[stock.name].items()},
+            "values": {k: _rounded4(v) for k, v in {**quality_inputs[stock.name], "momentum": momentum.get(stock.name)}.items()},
             "grades": result.quality_grades,
-            "medians": {m.key: _rounded4(result.peer_medians.get(m.key)) for m in QUALITY_METRICS},
+            "medians": {m.key: _rounded4(result.peer_medians.get(m.key)) for m in QUALITY_METRICS + (MOMENTUM,)},
             "grade": result.category_grades.get("quality", NO_GRADE),
         }
         # The median of the same peer group the grade compares against.
