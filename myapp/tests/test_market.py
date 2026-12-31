@@ -364,7 +364,10 @@ class ClockTimeTests(SimpleTestCase):
     def test_labels(self):
         from datetime import date
         from myapp.views import clock_time
-        self.assertEqual(clock_time("08:30", date(2026, 12, 29)), "8:30 AM EST")
-        self.assertEqual(clock_time("14:00", date(2026, 7, 1)), "2:00 PM EDT")
-        self.assertEqual(clock_time("00:15", date(2026, 12, 29)), "12:15 AM EST")
+        from myapp.views import new_york_zone
+        self.assertEqual(clock_time("08:30", date(2026, 12, 29)), "8:30 AM")
+        self.assertEqual(clock_time("14:00", date(2026, 7, 1)), "2:00 PM")
+        self.assertEqual(clock_time("00:15", date(2026, 12, 29)), "12:15 AM")
+        self.assertEqual(new_york_zone(date(2026, 12, 29)), "EST")
+        self.assertEqual(new_york_zone(date(2026, 7, 1)), "EDT")
         self.assertEqual(clock_time("", date(2026, 12, 29)), "")

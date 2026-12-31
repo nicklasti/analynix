@@ -610,15 +610,19 @@ def _number(text):
 
 
 def clock_time(hhmm, day):
-    """'08:30' on a winter day -> '8:30 AM EST' (EDT in summer); '' -> ''."""
+    """'08:30' -> '8:30 AM'; '' -> ''."""
     try:
         hour, minute = (int(part) for part in str(hhmm).split(":")[:2])
     except (TypeError, ValueError):
         return ""
+    return f"{(hour - 1) % 12 + 1}:{minute:02d} {'AM' if hour < 12 else 'PM'}"
+
+
+def new_york_zone(day):
+    """'EST' in winter, 'EDT' in summer."""
     from zoneinfo import ZoneInfo
 
-    zone = datetime(day.year, day.month, day.day, 12, tzinfo=ZoneInfo("America/New_York")).tzname()
-    return f"{(hour - 1) % 12 + 1}:{minute:02d} {'AM' if hour < 12 else 'PM'} {zone}"
+    return datetime(day.year, day.month, day.day, 12, tzinfo=ZoneInfo("America/New_York")).tzname()
 
 
 def surprise(event):
@@ -677,8 +681,7 @@ def calendar(request):
                 event["surprise"] = surprise(event)
                 event["time_label"] = clock_time(event.get("time"), day)
             if events or iso in fed_days:
-                week_days.append({"date": day, "iso": iso, "events": events, "fed": iso in fed_days, "today": day == on, "past": day < on,
-                                  "zone": clock_time("12:00", day).split()[-1]})
+                week_days.append({"date": day, "iso": iso, "events": events, "fed": iso in fed_days, "today": day == on, "past": day < on})
         if week_days:
             weeks.append({"title": title, "days": week_days, "current": offset == 0})
     earnings = [e for e in saved.get("earnings", []) if e["date"] >= on.isoformat()]
@@ -691,6 +694,7 @@ def calendar(request):
         "fomc": [{**m, "start_day": date.fromisoformat(m["start"]), "end_day": date.fromisoformat(m["end"])} for m in fomc],
         "earnings": earnings[:40],
         "today": on,
+        "time_zone": new_york_zone(on),
     }
     return render(request, "calendar.html", context)
 

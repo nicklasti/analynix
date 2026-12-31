@@ -31,14 +31,14 @@
 
         <div class="info-card">
             <h2 class="info-card-title">Economic calendar</h2>
-            <p class="info-card-meta"><span class="impact impact-3">High</span> <span class="impact impact-2">Medium</span> impact</p>
+            <p class="info-card-meta"><span class="impact impact-3">Crucial</span> <span class="impact impact-2">Important</span> (times are {{time_zone}})</p>
             {% for week in weeks %}
             <h3 class="calendar-week{% if week.current %} current{% endif %}">{{week.title}}</h3>
             {% for day in week.days %}
             <div class="calendar-day{% if day.today %} today{% endif %}{% if day.past %} past{% endif %}">
                 <div class="calendar-date">{{day.date|date:"D, M j"}}{% if day.today %} <span class="today-tag">today</span>{% endif %}</div>
                 <ul class="calendar-events">
-                    {% if day.fed %}<li class="calendar-event fed-row"><span class="calendar-time">2:00 PM {{day.zone}}</span><span class="calendar-name"><span class="impact impact-3"></span> Fed interest-rate decision</span></li>{% endif %}
+                    {% if day.fed %}<li class="calendar-event fed-row"><span class="calendar-time">2:00 PM</span><span class="calendar-name"><span class="impact impact-3"></span> Fed interest-rate decision</span></li>{% endif %}
                     {% for event in day.events %}
                     <li class="calendar-event">
                         <span class="calendar-time">{{event.time_label|default:"All day"}}</span>
