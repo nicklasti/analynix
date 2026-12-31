@@ -36,20 +36,27 @@ def w(item, weight):
     return (item[0], item[1], weight, item[3])
 
 
+OLD = [("revenue", True, 1, "industry"), ("rev_growth", True, 1, "industry"), ("profit", True, 1, "industry"),
+       ("profit_margin", True, 1, "industry"), ("eps", True, 1, "industry"), ("pe", False, 1, "industry"),
+       ("ps", False, 1, "industry"), ("pb", False, 1, "industry")]
+
+
+def scaled(items, total):
+    """The same measures, weighted to add up to `total`."""
+    each = total / len(items)
+    return [(k, h, each, scope) for k, h, _, scope in items]
+
+
 formulas = {
-    "quality": FORMULAS["quality"],
-    "quality_market": QM,
-    "q+mom": Q + [MOM],
+    "old (before)": OLD,
+    "quality (now)": FORMULAS["quality"],
     "q+mom_half": Q + [w(MOM, 0.5)],
-    "q+size_half": Q + [w(SIZE, 0.5)],
-    "q+size": Q + [SIZE],
-    "q+size+mom": Q + [w(SIZE, 0.5), w(MOM, 0.5)],
-    "q+lowvol": Q + [LOWVOL],
-    "q+mom+lowvol": Q + [w(MOM, 0.5), w(LOWVOL, 0.5)],
-    "q+size+mom+lowvol": Q + [w(SIZE, 0.5), w(MOM, 0.5), w(LOWVOL, 0.5)],
-    "q+value": Q + [("earnings_yield", True, 0.5, "industry")],
-    "gp+roe+mom": [Q[0], Q[1], w(MOM, 0.5)],
-    "qm+size+mom": QM + [w(SIZE, 0.5), w(MOM, 0.5)],
+    "old1+q1": scaled(OLD, 1) + scaled(Q, 1),
+    "old1+q1+mom.5": scaled(OLD, 1) + scaled(Q, 1) + [w(MOM, 0.5)],
+    "old1+q1+mom1": scaled(OLD, 1) + scaled(Q, 1) + [MOM],
+    "old.5+q1+mom.5": scaled(OLD, 0.5) + scaled(Q, 1) + [w(MOM, 0.5)],
+    "old1+q.5+mom.5": scaled(OLD, 1) + scaled(Q, 0.5) + [w(MOM, 0.5)],
+    "old1+q1+mom.5+size.5": scaled(OLD, 1) + scaled(Q, 1) + [w(MOM, 0.5), w(SIZE, 0.5)],
 }
 started = time.time()
 result = run_experiments(universe, cache=str(cache), formulas=formulas)
