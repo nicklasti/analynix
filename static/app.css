@@ -1880,6 +1880,7 @@ polyline.tr-a.tr-line, polyline.tr-top.tr-line { stroke-width: 2.2; }
 .tapes { width: 100vw; max-width: 100vw; margin: 0 -16px clamp(4px, 2.5vh, 22px); display: flex; flex-direction: column; gap: 1px; }
 .tape { display: flex; align-items: stretch; background: #1a262d; font-family: verdana, sans-serif; font-size: 12px; line-height: 26px; white-space: nowrap; overflow: hidden; }
 .tape-label { flex: none; min-width: 96px; text-align: center; padding: 0 8px; font-size: 12px; color: #fff; z-index: 1; }
+a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .tape-best .tape-label { background: #2f7d45; }
 .tape-worst .tape-label { background: #a33b38; }
 .tape-window { flex: 1; overflow: hidden; }
@@ -1897,11 +1898,19 @@ polyline.tr-a.tr-line, polyline.tr-top.tr-line { stroke-width: 2.2; }
 @keyframes tape-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .tape-track { animation: none; } .tape-window { overflow-x: auto; } }
 
-/* Phones: the whole home page fits on one screen, no scrolling. */
+/* Phones: the whole home page fits on one screen, no scrolling (also in the
+   home-screen app, where iOS would otherwise let the page bounce). */
 @media (max-width: 600px) {
+    html:has(body.landing-page), body.landing-page {
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+    /* The landing area keeps clear of the notch itself; the body's standalone padding
+       on top of that made the page taller than the screen. */
+    body.landing-page { position: fixed; inset: 0; width: 100%; margin: 0; padding: 0 !important; }
     .landing {
-        height: 100vh;
-        height: 100dvh;
+        height: 100%;
         min-height: 0;
         overflow: hidden;
         gap: clamp(8px, 2.2vh, 22px);

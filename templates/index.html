@@ -7,13 +7,13 @@
     {% include "partials/head.html" %}
 </head>
 
-<body>
+<body class="landing-page">
 <main class="landing">
     {% if tapes %}
     <div class="tapes" aria-label="Top and lowest rated stocks">
         {% for label, css, items in tapes %}
         <div class="tape {{css}}">
-            <span class="tape-label">{{label}}</span>
+            <a class="tape-label" href="./rankings{% if css == 'tape-worst' %}?sort=worst{% endif %}">{{label}}</a>
             <div class="tape-window">
                 <div class="tape-track">
                     {% for copy in "12" %}
