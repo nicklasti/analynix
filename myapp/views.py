@@ -61,11 +61,11 @@ def ticker_tapes(best, worst):
             if name not in moves:
                 continue
             price, change = moves[name]
-            out.append({"name": name, "grade": grade, "price": f"{price:,.2f}", "change": change,
+            out.append({"name": name, "grade": grade_button(grade), "price": f"{price:,.2f}", "change": change,
                         "change_text": f"{abs(change) * 100:.2f}%"})
         return out
 
-    tapes = [("Top rated", "tape-best", items(best)), ("Lowest rated", "tape-worst", items(worst))]
+    tapes = [("top rated", "tape-best", items(best)), ("lowest rated", "tape-worst", items(worst))]
     return [tape for tape in tapes if tape[2]]
 
 
