@@ -2,7 +2,7 @@ import json
 
 from django.test import TestCase, override_settings
 
-from myapp.models import StockInfo
+from myapp.models import StockSummary, StockInfo
 from myapp.pipeline.grading_job import rebuild_summary
 
 PLAIN_STATIC = {
@@ -182,7 +182,8 @@ class ViewTests(TestCase):
         )
 
     def test_list_columns_line_up(self):
-        # Headers are Rating, Perf., Value, AI.
+        # Headers are Quality, Perf., Value, AI.
+        StockSummary.objects.filter(name="GOOD").update(quality_grade="A+")
         content = self.client.get("/rankings").content.decode()
         row = content[content.index("GOOD Inc") :]
         row = row[: row.index("</tr>")]

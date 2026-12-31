@@ -21,7 +21,7 @@
             <thead>
                 <tr>
                     <th scope="col">Stock</th>
-                    <th scope="col">Rating</th>
+                    <th scope="col" title="Quality grade: gross profit / assets, return on equity, share count change and asset growth">Quality</th>
                     <th scope="col">Perf.</th>
                     <th scope="col">Value</th>
                     <th scope="col">AI</th>
@@ -33,7 +33,7 @@
                 {% for row in comparables.rows %}
                 <tr{% if row.is_this %} class="comps-this"{% endif %}>
                     <td>{% if row.is_this %}<span class="stock-link">{% logo row.name 20 %}<span>{{row.name}}</span></span><span class="company-under comps-name">This stock</span>{% else %}<a class="stock-link" href="./overview?text={{row.name}}">{% logo row.name 20 %}<span>{{row.name}}</span></a><span class="company-under comps-name">{{row.company_name}}</span>{% endif %}</td>
-                    <td>{{row.grade_buttons.overall_grade}}{% if row.industry_rank and comparables.scope == "industry" %}<span class="comps-rank">#{{row.industry_rank}}</span>{% endif %}</td>
+                    <td>{{row.grade_buttons.quality_grade}}{% if row.industry_rank and comparables.scope == "industry" %}<span class="comps-rank">#{{row.industry_rank}}</span>{% endif %}</td>
                     <td>{{row.grade_buttons.performance_grade}}</td>
                     <td>{{row.grade_buttons.valuation_grade}}</td>
                     <td>{{row.grade_buttons.ai_grade}}</td>

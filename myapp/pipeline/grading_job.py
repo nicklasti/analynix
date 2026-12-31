@@ -58,6 +58,7 @@ INPUT_FIELDS = (
     "short_float",
     "short_float_float",
     "key_facts",
+    "quality",
 )
 
 OUTPUT_FIELDS = [m.grade_field for m in METRICS] + [
@@ -212,6 +213,7 @@ def rebuild_summary(stocks):
             industry_count=stock.industry_count,
             performance_grade=stock.performance_grade,
             valuation_grade=stock.valuation_grade,
+            quality_grade=(stock.quality or {}).get("grade", NO_GRADE) if isinstance(stock.quality, dict) else NO_GRADE,
             ai_grade=stock.ai_grade,
             dtc=stock.dtc,
             short_float=stock.short_float,

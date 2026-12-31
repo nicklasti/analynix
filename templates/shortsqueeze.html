@@ -28,7 +28,7 @@
                             <th scope="col">Days to Cover</th>
                             <th scope="col">Short Float</th>
                             <th scope="col" class="phone-hide">Mkt Cap</th>
-                            <th scope="col">Rating</th>
+                            <th scope="col" title="Quality grade: gross profit / assets, return on equity, share count change and asset growth">Quality</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -41,7 +41,7 @@
                             <td>{{stock.dtc|floatformat:2}}</td>
                             <td>{{stock.short_float}}</td>
                             <td class="phone-hide">{{stock.mkt_cap_short}}</td>
-                            <td>{{stock.grade_buttons.overall_grade}}</td>
+                            <td>{{stock.grade_buttons.quality_grade}}</td>
                         </tr>
                         {% empty %}
                         <tr><td colspan="8" class="list-empty">No stocks match these filters. <a href="{{request.path}}">Clear filters</a></td></tr>

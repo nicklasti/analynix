@@ -55,6 +55,8 @@ CATCH_UP = {
     # Dec 31, 2026: classic metrics, quality and momentum blended, extremes capped,
     # companies under $300M unrated.
     "blend-2026-12": (["grade_stocks", "track_record"], []),
+    # Dec 31, 2026: the quality grade in the lists (regrade fills StockSummary).
+    "list-quality-2026-12": (["grade_stocks"], []),
 }
 
 

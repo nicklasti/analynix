@@ -31,7 +31,7 @@
                             <th scope="col" title="Daily price and volume, last 13 weeks: A = heavy buying, F = heavy selling">Accum.</th>
                             <th scope="col" class="phone-hide" title="Share of the stock institutions hold">Inst. own</th>
                             <th scope="col" class="phone-hide" title="Overall rank among every rated stock">Rank</th>
-                            <th scope="col">Rating</th>
+                            <th scope="col" title="Quality grade: gross profit / assets, return on equity, share count change and asset growth">Quality</th>
                             <th scope="col" class="phone-hide">Perf.</th>
                             <th scope="col" class="phone-hide">Value</th>
                             <th scope="col" class="phone-hide">AI</th>
@@ -49,7 +49,7 @@
                             <td>{{stock.grade_buttons.accumulation_grade}}</td>
                             <td class="phone-hide">{% if stock.inst_own is not None %}{{stock.inst_own|floatformat:1}}%{% else %}–{% endif %}</td>
                             <td class="phone-hide">{% if stock.overall_rank %}#{{stock.overall_rank}}{% else %}–{% endif %}</td>
-                            <td>{{stock.grade_buttons.overall_grade}}</td>
+                            <td>{{stock.grade_buttons.quality_grade}}</td>
                             <td class="phone-hide">{{stock.grade_buttons.performance_grade}}</td>
                             <td class="phone-hide">{{stock.grade_buttons.valuation_grade}}</td>
                             <td class="phone-hide">{{stock.grade_buttons.ai_grade}}</td>

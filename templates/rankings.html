@@ -28,7 +28,7 @@
                             <th scope="col" class="phone-hide">Company</th>
                             <th scope="col" class="phone-hide">Industry</th>
                             <th scope="col" class="phone-hide" title="Rank within its industry">In industry</th>
-                            <th scope="col">Rating</th>
+                            <th scope="col" title="Quality grade: gross profit / assets, return on equity, share count change and asset growth">Quality</th>
                             <th scope="col" title="Revenue, growth, earnings and margins compared with similar companies">Perf.</th>
                             <th scope="col" title="P/E, PEG, P/S and P/B compared with similar companies (cheaper is better)">Value</th>
                             <th scope="col" title="The AI analyst's grade">AI</th>
@@ -43,7 +43,7 @@
                             <td class="phone-hide">{{stock.company_name}}</td>
                             <td class="phone-hide">{{stock.industry}}</td>
                             <td class="phone-hide">{% if stock.industry_rank %}#{{stock.industry_rank}} <small class="muted">of {{stock.industry_count}}</small>{% else %}–{% endif %}</td>
-                            <td>{{stock.grade_buttons.overall_grade}}</td>
+                            <td>{{stock.grade_buttons.quality_grade}}</td>
                             <td>{{stock.grade_buttons.performance_grade}}</td>
                             <td>{{stock.grade_buttons.valuation_grade}}</td>
                             <td>{{stock.grade_buttons.ai_grade}}</td>

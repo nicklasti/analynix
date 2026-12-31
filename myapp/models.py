@@ -203,6 +203,7 @@ class StockSummary(models.Model):
     industry_count = models.IntegerField(default=0)
     performance_grade = models.TextField(default="N/A")
     valuation_grade = models.TextField(default="N/A")
+    quality_grade = models.TextField(default="N/A")  # shown in the lists' first grade column
     ai_grade = models.TextField(default="N/A")
     dtc = models.FloatField(null=True, blank=True)
     short_float = models.TextField(default="N/A")

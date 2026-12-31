@@ -779,7 +779,7 @@ def _add_grade_buttons(rows):
     for stock in rows:
         stock.grade_buttons = {
             field: grade_button(getattr(stock, field))
-            for field in ("overall_grade", "performance_grade", "valuation_grade", "ai_grade", "accumulation_grade")
+            for field in ("overall_grade", "quality_grade", "performance_grade", "valuation_grade", "ai_grade", "accumulation_grade")
         }
 
 
