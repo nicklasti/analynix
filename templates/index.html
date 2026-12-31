@@ -32,7 +32,13 @@
         {% endfor %}
     </div>
     {% endif %}
-    <img class="landing-logo-img" src="{% static 'long_logo_2.svg' %}" alt="Nixreenr" width="520" height="260">
+    <div class="landing-logo-img logo-anim" role="img" aria-label="Nixreenr">
+        <div class="logo-spin">
+            <img src="{% static 'logo_outer.png' %}" alt="" width="1200" height="383">
+            <img class="logo-inner" src="{% static 'logo_inner.png' %}" alt="" width="1200" height="383">
+        </div>
+        <img src="{% static 'logo_text.png' %}" alt="" width="1200" height="383">
+    </div>
 
     <form class="landing-form" method="GET" action="overview" role="search">
         <input type="text" name="text" id="text" aria-label="Stock ticker" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" onFocus="this.select()" style="text-transform:uppercase" value="{{stock}}">

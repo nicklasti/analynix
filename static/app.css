@@ -1921,3 +1921,12 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
     .landing-buttons .btn { min-height: clamp(36px, 5.5vh, 46px); font-size: 15px; }
     .landing-foot { font-size: 12px; }
 }
+
+/* ---- Home page logo: the outer sphere turns slowly one way, the inner one the other ---- */
+.logo-anim { position: relative; aspect-ratio: 2000 / 639; width: min(460px, 86vw); max-width: none; max-height: none; }
+.logo-anim img, .logo-spin { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logo-spin { transform-origin: 19.22% 50.47%; animation: logo-turn 48s linear infinite; }
+.logo-inner { transform-origin: 15.5% 49.77%; animation: logo-turn 30s linear infinite reverse; }
+@keyframes logo-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .logo-spin, .logo-inner { animation: none; } }
+@media (max-width: 600px) { .logo-anim { width: min(460px, 86vw, 53vh); } }
