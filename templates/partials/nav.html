@@ -1,7 +1,7 @@
 {% load static %}
 <header class="site-nav{% if compact %} compact{% endif %}" id="site-nav">
     <a href="./" class="site-nav-logo"><img src="{% static 'long_logo_2.svg' %}" width="100" height="50" alt="Nixreenr home"></a>
-    {% if nav_title %}<span class="site-nav-title">{{nav_title}}</span>{% endif %}
+    {% if nav_title %}<h1 class="site-nav-title {{nav_color}}">{{nav_title}}</h1>{% endif %}
     {% if compact %}
     <button type="button" class="site-nav-menu-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav-links" data-menu-toggle>
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>

@@ -2067,10 +2067,14 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .game-pill.main:not(:disabled):hover { background: #7c9cec; color: #1f2d35; }
 .game-pill:disabled { opacity: .45; }
 .word-key.back { font-size: 24px; }
-/* Unbounded Black (SIL Open Font License), only the letters of "games": the closest
-   match to the lettering in the nixreenr logo. */
-@font-face { font-family: "Unbounded Games"; src: url("games/unbounded-games.woff2") format("woff2"); font-display: swap; }
-.site-nav-title { color: #0274d8; font: 900 var(--nav-title-size, 14px)/1 "Unbounded Games", verdana, sans-serif; }
+/* Page name in the menu bar. Unbounded Black (SIL Open Font License), lowercase a-z only:
+   the closest match to the lettering in the nixreenr logo. Colored like the page's button. */
+@font-face { font-family: "Nav Title"; src: url("nav-title.woff2") format("woff2"); font-display: swap; }
+.site-nav-title { margin: 0; color: #0275d8; font: 900 14px/1 "Nav Title", verdana, sans-serif; text-transform: lowercase; }
+.site-nav-title.green { color: #5cb85c; } .site-nav-title.teal { color: #4fd1b5; } .site-nav-title.pink { color: #f58cc4; }
+.site-nav-title.lime { color: #b5e35c; } .site-nav-title.gold { color: #f1c40f; } .site-nav-title.orange { color: #f0ad4e; }
+.site-nav-title.red { color: #d9534f; } .site-nav-title.purple { color: #b98cf5; } .site-nav-title.info { color: #5bc0de; }
+.site-nav-title.custom { color: #0275d8; }
 @media (min-width: 768px) { .site-nav.compact .site-nav-title { position: absolute; left: 50%; transform: translateX(-50%); } .site-nav { position: relative; } }
 @media (max-width: 767.98px) {
     .site-nav { position: relative; }

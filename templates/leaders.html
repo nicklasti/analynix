@@ -7,7 +7,7 @@
 </head>
 
 <body>
-    {% include "partials/nav.html" %}
+    {% include "partials/nav.html" with compact=True nav_title="leaders" nav_color="lime" %}
 
     {% include "partials/ad.html" %}
 
@@ -15,7 +15,6 @@
     <section class="section">
         <div class="row mt-3">
             <div class="col-md-12">
-                <h1 class="list-title">Leaders</h1>
                 {% include "partials/list_tabs.html" %}
                 <div class="table-scroll">
                 <table class="table table-hover stock-list mini-list leaders-list">

@@ -7,7 +7,7 @@
 </head>
 
 <body>
-    {% include "partials/nav.html" %}
+    {% include "partials/nav.html" with compact=True nav_title="rankings" nav_color="green" %}
 
     {% include "partials/ad.html" %}
 
@@ -15,7 +15,6 @@
     <section class="section">
         <div class="row mt-3">
             <div class="col-md-12">
-                <h1 class="list-title">Stock Rankings</h1>
                 {% include "partials/list_tabs.html" %}
                 {% include "partials/list_filters.html" %}
                 {% include "partials/pagination.html" %}
