@@ -18,3 +18,4 @@ t = SiteFact.get("game_trivia:" + d)
 print("CHK trivia", bool(t), len((t or {}).get("questions", [])))
 for q in (t or {}).get("questions", []):
     print("CHK q", q["q"], "|", " / ".join(q["options"]), "| answer:", q["options"][q["answer"]], "|", q["why"])
+# 1757
