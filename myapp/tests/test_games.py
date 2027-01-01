@@ -52,11 +52,15 @@ class DailyGameTests(SimpleTestCase):
     def test_connections_checks(self):
         from myapp.pipeline.daily_games import clean_connections
 
-        good = {"groups": [{"title": f"G{i}", "words": [f"w{i}{j}" for j in range(4)]} for i in range(4)]}
+        letters = "ABCDEFGHIJKLMNOP"
+        good = {"groups": [{"title": f"G{i}", "words": [f"word {letters[i * 4 + j]}".lower() for j in range(4)]} for i in range(4)]}
         self.assertEqual(len(clean_connections(good)), 4)
-        self.assertEqual(clean_connections(good)[0]["words"][0], "W00")
+        self.assertEqual(clean_connections(good)[0]["words"][0], "WORD A")
+        made_up = json.loads(json.dumps(good))
+        made_up["groups"][2]["words"][0] = "CRASH08"
+        self.assertIsNone(clean_connections(made_up))
         dup = json.loads(json.dumps(good))
-        dup["groups"][1]["words"][0] = "w00"
+        dup["groups"][1]["words"][0] = "word a"
         self.assertIsNone(clean_connections(dup))
         self.assertIsNone(clean_connections({"groups": good["groups"][:3]}))
 

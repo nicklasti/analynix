@@ -353,9 +353,10 @@ SPOTLIGHT_PROMPT = (
     '"loved": up to 40 objects, most talked-about first, for stocks getting attention this '
     "week for good reasons (strong results, big deals, upgrades, new products, a rally on "
     'real news): {"ticker", "why": one short sentence, under 18 words, on what happened}.\n'
-    '"hated": up to 40 objects, same form, for stocks under fire for bad reasons (misses, '
-    "cut outlooks, lawsuits, probes, downgrades, a sell-off on real news).\n"
-    "Only stocks with a clear story in the headlines; a stock goes in one list at most. "
+    '"hated": up to 40 objects, same form, for stocks getting heat this week: misses, cut '
+    "outlooks, lawsuits, probes, downgrades, valuation worries, a sector sell-off, or a fall "
+    "on real news. Look hard: most weeks have as many stocks under fire as in favor.\n"
+    "The why must match the list: good news in loved, bad news in hated. "
     "Aim for 20-40 in each list."
 )
 

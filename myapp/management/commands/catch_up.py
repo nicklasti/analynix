@@ -65,6 +65,8 @@ CATCH_UP = {
     "spotlight-2027-01": (["update_market"], []),
     # Jan 1, 2027: the first daily connections puzzle and trivia quiz.
     "games-2027-01": (["make_games"], []),
+    # Better puzzle and Spotlight prompts: redo today's games and the Spotlight lists.
+    "games-2027-01b": (["make_games --force", "update_market"], []),
 }
 
 

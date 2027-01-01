@@ -176,6 +176,8 @@ LOGGING = {
 # are graded on the quantitative metrics alone.
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini")
+# The daily games (puzzle-making needs the stronger model); falls back to OPENAI_MODEL.
+OPENAI_GAMES_MODEL = os.environ.get("OPENAI_GAMES_MODEL", "gpt-5.4")
 
 # Seconds to wait between requests to finviz / Yahoo so they don't block us.
 # (finviz started blocking after about 50 requests a minute with a 1 s delay.)

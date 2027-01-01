@@ -7,38 +7,54 @@ newest saved puzzle (today's, or the day before's if the night job hasn't run ye
 
 import json
 import logging
+import re
 from datetime import timedelta
 
 from django.conf import settings
 
-from myapp.models import SiteFact
+from myapp.models import SiteFact, StockSummary
 
 from .market import _big_company_news, market_headlines, today
 
 log = logging.getLogger(__name__)
 
 CONNECTIONS_PROMPT = (
-    "You make a daily word-grouping puzzle for a stock market website, in the style of a "
-    "'connections' game. Make 16 words or short phrases (1-2 words, max 14 characters "
-    "each) that split into exactly 4 hidden groups of 4. Everything must relate to "
-    "markets, investing, finance, the economy or famous companies and their products. "
-    "Be creative and varied: mix categories like jargon, tickers, company founders, "
-    "things that can 'split', candlestick patterns, Fed words, famous crashes, slang, "
-    "words hidden inside tickers, 'bull ___', etc. Make it tricky: include red herrings "
-    "that seem to fit two groups, but every word must belong to exactly one group, and "
-    "the answer must be clear once known. Difficulty: group 1 easy, 2 medium, 3 hard, 4 "
-    "trickiest (wordplay). Don't reuse any of the recent group titles you are given.\n\n"
-    'Reply with a JSON object: {"groups": [{"title": short group name, "words": [4 words '
+    "You make a daily word-grouping puzzle for a stock market website, like the New York "
+    "Times 'Connections' game. Pick 16 words or short names that split into exactly 4 "
+    "hidden groups of 4. Every group must be about markets, investing, money, the economy "
+    "or well-known companies, their products and founders.\n"
+    "Rules:\n"
+    "- Every entry is a real word, phrase or well-known name that people recognize: no "
+    "made-up abbreviations, no digits, at most 2 words and 14 letters.\n"
+    "- Each entry belongs to exactly one group, and the answer feels obvious once revealed.\n"
+    "- Make it tricky: at least 3 entries should look like they fit a second group (red "
+    "herrings), so the solver must think.\n"
+    "- Groups go from easy (1) to hard (4). Group 4 is wordplay, e.g. words that come "
+    "before or after a market word, hidden words, homophones, things that also mean "
+    "something outside finance.\n"
+    "- Vary the themes day to day; don't reuse any of the recent group titles you are given.\n\n"
+    "Example of the style (don't copy it): {\"groups\": ["
+    "{\"title\": \"Market animals\", \"words\": [\"BULL\", \"BEAR\", \"HAWK\", \"DOVE\"]}, "
+    "{\"title\": \"Things a stock can do\", \"words\": [\"SPLIT\", \"RALLY\", \"DIP\", \"TANK\"]}, "
+    "{\"title\": \"Warren Buffett's companies\", \"words\": [\"GEICO\", \"DAIRY QUEEN\", \"SEE'S\", \"DURACELL\"]}, "
+    "{\"title\": \"___ market\", \"words\": [\"FLEA\", \"BLACK\", \"SUPER\", \"STOCK\"]}]} "
+    "(here TANK and STOCK are red herrings: a tank is also an animal-ish army word, STOCK also "
+    "fits 'things a stock can do' at a glance).\n\n"
+    'Reply with a JSON object: {"groups": [{"title": short group name, "words": [4 entries '
     'in UPPERCASE]}, ... 4 groups, easiest first]}.'
 )
 
 TRIVIA_PROMPT = (
-    "You write a daily 10-question multiple-choice quiz about the latest stock market "
-    "news for a stock website. You get today's date and the latest headlines. Each "
-    "question must be answerable from the headlines and about something that actually "
-    "happened in them (moves, earnings, deals, the economy, the Fed, big companies). Mix "
-    "easy and hard. Keep each question under 20 words, four short answer options, only "
-    "one correct. Never invent facts.\n\n"
+    "You write a daily 10-question multiple-choice quiz about the last day in the stock "
+    "market for a stock website. You get the date, the biggest stock moves, a summary of "
+    "the week, the economic calendar and the latest business headlines. Only ask about "
+    "markets: stocks and their moves, earnings, deals, sectors, indexes, rates, the Fed, "
+    "the economy, commodities, crypto, well-known companies and their leaders. Skip "
+    "general world news and obscure places or people. Good questions teach something "
+    "(e.g. which stock jumped most and why, what a report showed, which sector led). Each "
+    "question must be answerable from what you're given, with three believable wrong "
+    "options from the same category. Mix easy and hard. Under 20 words per question, "
+    "short options, only one correct. Never invent facts.\n\n"
     'Reply with a JSON object: {"questions": [{"q": question, "options": [4 strings], '
     '"answer": index 0-3 of the right option, "why": one short sentence explaining it}, '
     "... exactly 10]}."
@@ -52,8 +68,18 @@ def _client():
 
 
 def _ask(client, prompt, payload):
+    try:
+        return _ask_model(client, prompt, payload, settings.OPENAI_GAMES_MODEL)
+    except Exception as error:
+        if settings.OPENAI_GAMES_MODEL == settings.OPENAI_MODEL:
+            raise
+        log.warning("Games model %s failed (%s); using %s", settings.OPENAI_GAMES_MODEL, error, settings.OPENAI_MODEL)
+        return _ask_model(client, prompt, payload, settings.OPENAI_MODEL)
+
+
+def _ask_model(client, prompt, payload, model):
     response = client.chat.completions.create(
-        model=settings.OPENAI_MODEL,
+        model=model,
         messages=[{"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(payload)}],
         response_format={"type": "json_object"},
     )
@@ -69,7 +95,7 @@ def clean_connections(reply):
             return None
         words = [str(w).strip().upper() for w in group.get("words") or []]
         title = str(group.get("title") or "").strip()
-        if len(words) != 4 or not title or any(not w or len(w) > 16 or w in seen for w in words):
+        if len(words) != 4 or not title or any(not w or len(w) > 16 or w in seen or not re.fullmatch(r"[A-Z][A-Z .'&-]*", w) for w in words):
             return None
         seen.update(words)
         groups.append({"title": title, "words": words})
@@ -114,8 +140,18 @@ def make_trivia(client, on):
         log.warning("finviz market news failed: %s", error)
         headlines = []
     news, moves = _big_company_news(on - timedelta(days=1))
+    brief = SiteFact.get("market_brief", {}) or {}
+    movers = [r for r in (SiteFact.get("movers", {}) or {}).get("rows", []) if r.get("day_pct") is not None]
+    names = dict(StockSummary.objects.filter(mkt_cap__gte=10e9).values_list("name", "company_name"))
+    big_movers = sorted((r for r in movers if r["name"] in names), key=lambda r: r["day_pct"])
+    calendar = (SiteFact.get("economic_calendar", {}) or {}).get("events", [])
+    since = (on - timedelta(days=3)).isoformat()
     payload = {
         "today": on.isoformat(),
+        "week_summary": {"headline": brief.get("headline"), "summary": brief.get("summary"), "themes": brief.get("themes")},
+        "biggest_gainers_last_session": [{"ticker": r["name"], "company": names[r["name"]], "change_pct": r["day_pct"]} for r in big_movers[-8:]],
+        "biggest_losers_last_session": [{"ticker": r["name"], "company": names[r["name"]], "change_pct": r["day_pct"]} for r in big_movers[:8]],
+        "economic_reports": [e for e in calendar if since <= e.get("date", "") <= on.isoformat() and e.get("actual")][:15],
         "market_headlines": headlines,
         "big_company_headlines": news,
         "biggest_stocks_this_week": sorted(moves, key=lambda m: abs(m["week_change_pct"]), reverse=True)[:20],
@@ -129,7 +165,7 @@ def make_trivia(client, on):
     return False
 
 
-def make_games(on=None):
+def make_games(on=None, force=False):
     """Today's connections and trivia (skips one that already exists). Returns what was made."""
     on = on or today()
     if not settings.OPENAI_API_KEY:
@@ -137,7 +173,7 @@ def make_games(on=None):
     client = _client()
     made = {}
     for name, maker in (("connections", make_connections), ("trivia", make_trivia)):
-        if SiteFact.get(f"game_{name}:{on.isoformat()}"):
+        if not force and SiteFact.get(f"game_{name}:{on.isoformat()}"):
             made[name] = "already"
             continue
         try:
