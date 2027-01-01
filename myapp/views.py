@@ -900,6 +900,37 @@ def movers(request):
 SPOTLIGHT_SIDES = (("loved", "getting love"), ("hated", "getting hate"))
 
 
+def love_scores(brief):
+    """How loved or hated each Spotlight stock is, 0 (most hated) to 1 (most loved),
+    relative to the rest of this week's list. Strength of the news (the AI's 1-10) times
+    how much it was in the news (headline count, tempered), negative on the hate side."""
+    raw = {}
+    for side, sign in (("loved", 1), ("hated", -1)):
+        for pick in brief.get(side) or []:
+            if isinstance(pick, dict) and pick.get("ticker"):
+                raw[pick["ticker"]] = sign * (pick.get("strength") or 5) * (1 + math.log2(max(1, pick.get("buzz") or 1)))
+    if not raw:
+        return {}
+    low, high = min(raw.values()), max(raw.values())
+    if high == low:
+        return {t: 0.5 for t in raw}
+    return {t: 0.04 + 0.96 * (v - low) / (high - low) for t, v in raw.items()}
+
+
+def heart(fill, key):
+    """A heart filled from the bottom up to `fill` (0-1)."""
+    from django.utils.safestring import mark_safe
+
+    path = "M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.3 5.3 3.3 1.7-2 3.1-3.3 5.3-3.3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"
+    top = 21 - 17 * fill
+    return mark_safe(
+        f'<svg class="love-heart" width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="{round(fill * 100)}% love">'
+        f'<clipPath id="h-{key}"><rect x="0" y="{top:.1f}" width="24" height="24"/></clipPath>'
+        f'<path d="{path}" fill="#e8508a" clip-path="url(#h-{key})"/>'
+        f'<path d="{path}" fill="none" stroke="#e8508a" stroke-width="1.6"/></svg>'
+    )
+
+
 @cached_page
 def spotlight(request):
     """The stocks in the news this week for good reasons or bad, picked with the market brief."""
@@ -917,7 +948,11 @@ def spotlight(request):
                 prices = []
         closes[name] = [p for p in prices or [] if isinstance(p, (int, float)) and not math.isnan(p)][-6:]
     bars = SiteFact.get("spotlight_bars", {}) or {}
+    love = love_scores(brief)
+    picks.sort(key=lambda p: love.get(p["ticker"], 0.5), reverse=side == "loved")
     for pick in picks:
+        pick["love"] = love.get(pick["ticker"], 0.5)
+        pick["heart"] = heart(pick["love"], pick["ticker"])
         pick["grade"] = grade_button(grades.get(pick["ticker"], NO_GRADE))
         pick["chart"] = candles(bars.get(pick["ticker"])) or sparkline(closes.get(pick["ticker"]))
         week = closes.get(pick["ticker"]) or []

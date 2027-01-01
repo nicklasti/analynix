@@ -352,8 +352,10 @@ SPOTLIGHT_PROMPT = (
     "Reply with a JSON object:\n"
     '"loved": up to 40 objects, most talked-about first, for stocks getting attention this '
     "week for good reasons (strong results, big deals, upgrades, new products, a rally on "
-    'real news): {"ticker", "why": one short sentence, under 18 words, on what happened}.\n'
-    '"hated": up to 40 objects, same form, for stocks getting heat this week: misses, cut '
+    'real news): {"ticker", "why": one short sentence, under 18 words, on what happened, '
+    '"strength": 1-10, how strong the news is for the stock (10 = huge, like a blowout quarter '
+    'or a buyout; 1 = minor)}.\n'
+    '"hated": up to 40 objects, same form (strength = how bad the news is), for stocks getting heat this week: misses, cut '
     "outlooks, lawsuits, probes, downgrades, valuation worries, a sector sell-off, or a fall "
     "on real news. Look hard: most weeks have as many stocks under fire as in favor.\n"
     "The why must match the list: good news in loved, bad news in hated. "
@@ -375,7 +377,7 @@ def spotlight_candidates(on, count=SPOTLIGHT_POOL):
         if not items:
             continue
         week = fact_number((facts or {}).get("Perf Week")) if isinstance(facts, dict) else None
-        out.append({"ticker": name, "company": company, "week_change_pct": week, "headlines": [str(i.get("Article") or "")[:140] for i in items[:4]]})
+        out.append({"ticker": name, "company": company, "week_change_pct": week, "headline_count": len(items), "headlines": [str(i.get("Article") or "")[:140] for i in items[:4]]})
     return out
 
 
@@ -404,7 +406,12 @@ def write_spotlight(client, model, on):
             if ticker not in by_ticker or ticker in seen:
                 continue
             seen.add(ticker)
-            picks.append({"ticker": ticker, "company": by_ticker[ticker]["company"], "why": str(item.get("why") or "").strip()})
+            try:
+                strength = min(10, max(1, int(item.get("strength") or 5)))
+            except (TypeError, ValueError):
+                strength = 5
+            picks.append({"ticker": ticker, "company": by_ticker[ticker]["company"], "why": str(item.get("why") or "").strip(),
+                          "strength": strength, "buzz": by_ticker[ticker].get("headline_count", 1)})
         lists[side] = picks[:SPOTLIGHT_SIZE]
     return lists
 

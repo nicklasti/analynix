@@ -84,3 +84,17 @@ class EbitdaTests(SimpleTestCase):
         self.assertIsNone(ebitda_growth_from(table([-10, 20])))  # off a loss
         self.assertIsNone(ebitda_growth_from(table([20])))
         self.assertIsNone(ebitda_growth_from({}))
+
+
+class LoveScoreTests(TestCase):
+    def test_scale_and_heart(self):
+        from myapp.views import heart, love_scores
+
+        brief = {"loved": [{"ticker": "A", "strength": 9, "buzz": 8}, {"ticker": "B", "strength": 3, "buzz": 1}],
+                 "hated": [{"ticker": "C", "strength": 8, "buzz": 6}]}
+        love = love_scores(brief)
+        self.assertEqual(round(love["A"], 2), 1.0)
+        self.assertEqual(round(love["C"], 2), 0.04)
+        self.assertTrue(love["C"] < love["B"] < love["A"])
+        self.assertIn("clip-path", heart(0.5, "A"))
+        self.assertEqual(love_scores({}), {})

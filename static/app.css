@@ -2083,3 +2083,5 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .site-nav-title[hidden] { display: none !important; }
 .spot-pct { font-size: 12px; white-space: nowrap; padding-left: 2px !important; }
 .spot-pct .up { color: #5cb85c; } .spot-pct .down { color: #d9534f; }
+.spot-love { text-align: center; padding-left: 2px !important; padding-right: 2px !important; }
+.love-heart { display: inline-block; vertical-align: middle; }
