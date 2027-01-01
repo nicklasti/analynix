@@ -55,7 +55,7 @@ class DailyGameTests(SimpleTestCase):
         letters = "ABCDEFGHIJKLMNOP"
         good = {"groups": [{"title": f"G{i}", "words": [f"word {letters[i * 4 + j]}".lower() for j in range(4)]} for i in range(4)]}
         self.assertEqual(len(clean_connections(good)), 4)
-        self.assertEqual(clean_connections(good)[0]["words"][0], "WORD A")
+        self.assertEqual(clean_connections(good)[0]["words"][0], "word a")
         made_up = json.loads(json.dumps(good))
         made_up["groups"][2]["words"][0] = "CRASH08"
         self.assertIsNone(clean_connections(made_up))

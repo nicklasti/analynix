@@ -34,6 +34,7 @@
 
 {% if puzzle %}
 <script src="{% static 'games/share.js' %}"></script>
+<script src="{% static 'games/case.js' %}"></script>
 <script>
 (function () {
     var data = JSON.parse(document.getElementById("conn-data").textContent);
@@ -44,6 +45,9 @@
     var groupOf = {};
     data.groups.forEach(function (g, i) { g.words.forEach(function (w) { groupOf[w] = i; }); });
     var words = Object.keys(groupOf);
+    // Older puzzles came in all capitals; newer ones keep natural case (acronyms, tickers).
+    var allCaps = words.every(function (w) { return w === w.toUpperCase(); });
+    function caseOf(text) { return nxCase(text, allCaps); }
     // Shuffle once per day the same way for everyone (seeded by the date).
     var seed = data.date.split("-").join("") * 1;
     function rand() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
@@ -69,8 +73,8 @@
             var bar = document.createElement("div");
             bar.className = "conn-bar level-" + i + (i === fresh ? " forming" : "");
             bar.innerHTML = "<strong></strong><span></span>";
-            bar.firstChild.textContent = data.groups[i].title;
-            bar.lastChild.textContent = data.groups[i].words.join(", ");
+            bar.firstChild.textContent = nxCase(data.groups[i].title, false);
+            bar.lastChild.textContent = data.groups[i].words.map(caseOf).join(", ");
             solvedBox.appendChild(bar);
         });
         grid.innerHTML = "";
@@ -78,7 +82,7 @@
             var tile = document.createElement("button");
             tile.type = "button";
             tile.className = "conn-tile" + (picked.indexOf(w) >= 0 ? " picked" : "") + (w.length > 8 ? " long" : "");
-            tile.textContent = w;
+            tile.textContent = caseOf(w);
             tile.dataset.word = w;
             grid.appendChild(tile);
         });

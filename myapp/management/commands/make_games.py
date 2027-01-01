@@ -8,8 +8,18 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--force", action="store_true", help="Redo today's puzzles.")
+        parser.add_argument("--fix-tickers", action="store_true", help="Only add missing tickers to today's trivia.")
 
     def handle(self, *args, **options):
+        if options["fix_tickers"]:
+            from myapp.page_cache import clear_pages
+            from myapp.pipeline.daily_games import fix_trivia_tickers
+
+            if not fix_trivia_tickers():
+                raise CommandError("No quiz to fix")
+            clear_pages()
+            self.stdout.write("Tickers added to today's trivia")
+            return
         made = make_games(force=options["force"])
         self.stdout.write(f"Games: {made}")
         if not made or False in made.values():

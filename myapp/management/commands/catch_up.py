@@ -69,6 +69,8 @@ CATCH_UP = {
     "games-2027-01b": (["make_games --force", "update_market"], []),
     # EBITDA growth now comes from the yearly statements (no more three-hour finviz step).
     "ebitda-2027-01": (["grade_stocks"], []),
+    # Tickers after the company names in today's trivia (the puzzles themselves are kept).
+    "trivia-tickers-2027-01": (["make_games --fix-tickers"], []),
 }
 
 

@@ -942,8 +942,9 @@ GAMES = (
 
 
 def day_label(day):
-    """date(2027, 1, 1) -> 'jan 1'."""
-    return f"{day:%b} {day.day}".lower()
+    """date(2027, 1, 1) -> 'jan 1st 2027'."""
+    suffix = "th" if 11 <= day.day % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
+    return f"{day:%b} {day.day}{suffix} {day.year}".lower()
 
 
 def _game_page(request, name, template):

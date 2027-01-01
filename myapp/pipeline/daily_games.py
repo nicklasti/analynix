@@ -34,14 +34,15 @@ CONNECTIONS_PROMPT = (
     "something outside finance.\n"
     "- Vary the themes day to day; don't reuse any of the recent group titles you are given.\n\n"
     "Example of the style (don't copy it): {\"groups\": ["
-    "{\"title\": \"Market animals\", \"words\": [\"BULL\", \"BEAR\", \"HAWK\", \"DOVE\"]}, "
-    "{\"title\": \"Things a stock can do\", \"words\": [\"SPLIT\", \"RALLY\", \"DIP\", \"TANK\"]}, "
-    "{\"title\": \"Warren Buffett's companies\", \"words\": [\"GEICO\", \"DAIRY QUEEN\", \"SEE'S\", \"DURACELL\"]}, "
-    "{\"title\": \"___ market\", \"words\": [\"FLEA\", \"BLACK\", \"SUPER\", \"STOCK\"]}]} "
+    "{\"title\": \"Market animals\", \"words\": [\"bull\", \"bear\", \"hawk\", \"dove\"]}, "
+    "{\"title\": \"Things a stock can do\", \"words\": [\"split\", \"rally\", \"dip\", \"tank\"]}, "
+    "{\"title\": \"Warren Buffett's companies\", \"words\": [\"geico\", \"dairy queen\", \"see's\", \"duracell\"]}, "
+    "{\"title\": \"___ market\", \"words\": [\"flea\", \"black\", \"super\", \"stock\"]}]} "
     "(here TANK and STOCK are red herrings: a tank is also an animal-ish army word, STOCK also "
     "fits 'things a stock can do' at a glance).\n\n"
-    'Reply with a JSON object: {"groups": [{"title": short group name, "words": [4 entries '
-    'in UPPERCASE]}, ... 4 groups, easiest first]}.'
+    'Reply with a JSON object: {"groups": [{"title": short group name, "words": [4 entries]}, '
+    '... 4 groups, easiest first]}. Write entries and titles in lowercase, except acronyms '
+    "and tickers, which stay in capitals (IPO, CPI, NVDA)."
 )
 
 TRIVIA_PROMPT = (
@@ -55,7 +56,8 @@ TRIVIA_PROMPT = (
     "question must be answerable from what you're given, with three believable wrong "
     "options from the same category. Mix easy and hard. Under 20 words per question, "
     "short options, only one correct. Never invent facts. Whenever you name a company, add "
-    "its ticker in parentheses, e.g. Nvidia (NVDA). Write the why without a final period.\n\n"
+    "its ticker in parentheses, e.g. Nvidia (NVDA), in the question, the options and the why. "
+    "Keep acronyms in capitals (CPI, GDP, EIA). Write the why without a final period.\n\n"
     'Reply with a JSON object: {"questions": [{"q": question, "options": [4 strings], '
     '"answer": index 0-3 of the right option, "why": one short sentence explaining it}, '
     "... exactly 10]}."
@@ -94,11 +96,12 @@ def clean_connections(reply):
     for group in (reply or {}).get("groups") or []:
         if not isinstance(group, dict):
             return None
-        words = [str(w).strip().upper() for w in group.get("words") or []]
+        words = [str(w).strip() for w in group.get("words") or []]
         title = str(group.get("title") or "").strip()
-        if len(words) != 4 or not title or any(not w or len(w) > 16 or w in seen or not re.fullmatch(r"[A-Z][A-Z .'&-]*", w) for w in words):
+        keys = [w.upper() for w in words]
+        if len(words) != 4 or not title or any(not w or len(w) > 16 or k in seen or not re.fullmatch(r"[A-Z][A-Z .'&-]*", k) for w, k in zip(words, keys)):
             return None
-        seen.update(words)
+        seen.update(keys)
         groups.append({"title": title, "words": words})
     return groups if len(groups) == 4 else None
 
@@ -134,6 +137,27 @@ def make_connections(client, on):
     return False
 
 
+TICKER_PROMPT = (
+    "Here is a quiz as JSON. After every publicly traded company named in a question, an "
+    "option or a why, add its stock ticker in parentheses, e.g. Nvidia (NVDA), unless it is "
+    "already there. Keep acronyms in capitals. Change nothing else: same questions, same "
+    "order, same answers. Reply with the same JSON shape."
+)
+
+
+def add_tickers(client, questions):
+    """The quiz with tickers after company names (an AI pass), or the quiz unchanged if the
+    reply doesn't line up with it."""
+    try:
+        fixed = clean_trivia(_ask(client, TICKER_PROMPT, {"questions": questions}))
+    except Exception as error:
+        log.warning("Adding tickers failed: %s", error)
+        return questions
+    if not fixed or len(fixed) != len(questions) or any(f["answer"] != q["answer"] for f, q in zip(fixed, questions)):
+        return questions
+    return fixed
+
+
 def make_trivia(client, on):
     try:
         headlines = market_headlines()
@@ -160,6 +184,7 @@ def make_trivia(client, on):
     for _ in range(2):
         questions = clean_trivia(_ask(client, TRIVIA_PROMPT, payload))
         if questions:
+            questions = add_tickers(client, questions)
             SiteFact.put(f"game_trivia:{on.isoformat()}", {"date": on.isoformat(), "questions": questions})
             return True
     log.warning("Trivia: no usable quiz after 2 tries")
@@ -183,6 +208,18 @@ def make_games(on=None, force=False):
             log.warning("Making %s failed: %s", name, error)
             made[name] = False
     return made
+
+
+def fix_trivia_tickers(on=None):
+    """Add missing tickers to a saved quiz (today's by default)."""
+    on = on or today()
+    key = f"game_trivia:{on.isoformat()}"
+    quiz = SiteFact.get(key)
+    if not quiz or not settings.OPENAI_API_KEY:
+        return False
+    quiz["questions"] = add_tickers(_client(), quiz["questions"])
+    SiteFact.put(key, quiz)
+    return True
 
 
 def latest(name, on=None, days_back=3):

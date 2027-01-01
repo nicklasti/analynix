@@ -74,7 +74,7 @@
         line.split("").forEach(function (ch) {
             var key = document.createElement("button");
             key.type = "button";
-            key.className = "word-key" + (ch === "+" || ch === "-" ? " wide" : "");
+            key.className = "word-key" + (ch === "+" || ch === "-" ? " wide" : "") + (ch === "-" ? " back" : "");
             key.textContent = ch === "+" ? "enter" : ch === "-" ? "⌫" : ch;
             key.dataset.key = ch === "+" ? "Enter" : ch === "-" ? "Backspace" : ch;
             row.appendChild(key);

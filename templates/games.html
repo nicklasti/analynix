@@ -7,11 +7,10 @@
 </head>
 
 <body>
-    {% include "partials/nav.html" %}
+    {% include "partials/nav.html" with compact=True nav_title="games" %}
 
 <div class="container-fluid">
-    <section class="section games-page">
-        <h1 class="list-title">games</h1>
+    <section class="section games-page" aria-label="games">
         <div class="games-list">
             {% for game in games %}
             <a class="game-card" href="./{{game.url}}">

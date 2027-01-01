@@ -40,6 +40,7 @@
 {% if puzzle %}
 <div class="trivia-timer" id="trivia-timer" hidden><div class="trivia-timer-bar" id="trivia-timer-bar"></div><span id="trivia-timer-text"></span></div>
 <script src="{% static 'games/share.js' %}"></script>
+<script src="{% static 'games/case.js' %}"></script>
 <script>
 (function () {
     var data = JSON.parse(document.getElementById("trivia-data").textContent);
@@ -98,13 +99,13 @@
         el("trivia-done").hidden = true;
         var q = qs[view], a = state.answers[view];
         el("trivia-progress").textContent = "question " + (view + 1) + " of " + qs.length;
-        el("trivia-q").textContent = q.q;
+        el("trivia-q").textContent = nxCase(q.q);
         optionsBox.innerHTML = "";
         q.options.forEach(function (text, n) {
             var b = document.createElement("button");
             b.type = "button";
             b.className = "trivia-option";
-            b.textContent = text;
+            b.textContent = nxCase(text);
             b.dataset.n = n;
             if (a) {
                 b.disabled = true;
@@ -114,7 +115,7 @@
         });
         if (a) {
             var lead = a.choice === q.answer ? "right, " : a.choice === -1 ? "out of time, " : "not quite, ";
-            el("trivia-why").textContent = lead + tidy(q.why).replace(/^./, function (c) { return c.toLowerCase(); });
+            el("trivia-why").textContent = lead + nxCase(tidy(q.why));
             el("trivia-points").textContent = "+" + points(view);
             el("trivia-nav").hidden = false;
             el("trivia-back").style.visibility = view > 0 ? "visible" : "hidden";
