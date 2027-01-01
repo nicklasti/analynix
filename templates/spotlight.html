@@ -22,15 +22,15 @@
                         <tr>
                             <th scope="col">Stock</th>
                             <th scope="col" title="Overall grade">Grade</th>
-                            <th scope="col">Past week</th>
+                            <th scope="col">Past 5 days</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for pick in picks %}
                         <tr>
-                            <td><a class="stock-link" href="./overview?text={{pick.ticker}}">{% logo pick.ticker 20 %}<span>{{pick.ticker}}</span></a><span class="company-under">{{pick.company}}</span>{% if pick.why %}<span class="spotlight-why">{{pick.why}}</span>{% endif %}</td>
+                            <td><a class="stock-link" href="./overview?text={{pick.ticker}}">{% logo pick.ticker 20 %}<span>{{pick.ticker}}</span></a>{% if pick.why %}<span class="spotlight-why">{{pick.why}}</span>{% endif %}</td>
                             <td>{{pick.grade}}</td>
-                            <td>{{pick.chart}}</td>
+                            <td><div class="spot-week">{{pick.chart}}{% if pick.change is not None %}<span class="{% if pick.change >= 0 %}up{% else %}down{% endif %}">{% if pick.change >= 0 %}+{% endif %}{{pick.change|floatformat:1}}%</span>{% endif %}</div></td>
                         </tr>
                         {% empty %}
                         <tr><td colspan="3" class="list-empty">Nothing here yet. It fills in with the next market update.</td></tr>

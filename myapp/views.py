@@ -817,6 +817,28 @@ def sparkline(closes, width=84, height=26):
     )
 
 
+def candles(bars, width=120, height=30):
+    """A tiny candlestick chart as inline SVG, from [open, high, low, close] bars."""
+    from django.utils.safestring import mark_safe
+
+    bars = [b for b in bars or [] if isinstance(b, (list, tuple)) and len(b) == 4]
+    if len(bars) < 2:
+        return ""
+    low, high = min(b[2] for b in bars), max(b[1] for b in bars)
+    span = (high - low) or 1
+    y = lambda v: height - 1 - (v - low) / span * (height - 2)
+    slot = width / len(bars)
+    body = max(1.0, slot * 0.62)
+    parts = []
+    for i, (o, h, l, c) in enumerate(bars):
+        x = i * slot + slot / 2
+        color = "#5cb85c" if c >= o else "#d9534f"
+        top, bottom = y(max(o, c)), y(min(o, c))
+        parts.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y(h):.1f}" y2="{y(l):.1f}" stroke="{color}" stroke-width="0.8"/>'
+                     f'<rect x="{x - body / 2:.1f}" y="{top:.1f}" width="{body:.1f}" height="{max(0.8, bottom - top):.1f}" fill="{color}"/>')
+    return mark_safe(f'<svg class="spark" width="{width}" height="{height}" viewBox="0 0 {width} {height}" aria-hidden="true">{"".join(parts)}</svg>')
+
+
 MOVER_SIDES = (("up", "Gainers"), ("down", "Losers"))
 MOVER_UNITS = (("pct", "%"), ("usd", "$ mkt cap"))
 MOVER_PERIODS = (("day", "Day"), ("week", "Week"), ("month", "Month"))
@@ -875,7 +897,7 @@ def movers(request):
     return render(request, "movers.html", context)
 
 
-SPOTLIGHT_SIDES = (("loved", "Getting love"), ("hated", "Getting hate"))
+SPOTLIGHT_SIDES = (("loved", "getting love"), ("hated", "getting hate"))
 
 
 @cached_page
@@ -894,9 +916,12 @@ def spotlight(request):
             except ValueError:
                 prices = []
         closes[name] = [p for p in prices or [] if isinstance(p, (int, float)) and not math.isnan(p)][-6:]
+    bars = SiteFact.get("spotlight_bars", {}) or {}
     for pick in picks:
         pick["grade"] = grade_button(grades.get(pick["ticker"], NO_GRADE))
-        pick["chart"] = sparkline(closes.get(pick["ticker"]))
+        pick["chart"] = candles(bars.get(pick["ticker"])) or sparkline(closes.get(pick["ticker"]))
+        week = closes.get(pick["ticker"]) or []
+        pick["change"] = (week[-1] / week[0] - 1) * 100 if len(week) == 6 and week[0] else None
     context = {
         "picks": picks,
         "brief_date": date.fromisoformat(brief["date"]) if brief.get("date") else None,

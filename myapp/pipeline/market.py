@@ -409,6 +409,39 @@ def write_spotlight(client, model, on):
     return lists
 
 
+def spotlight_bars(tickers):
+    """Hourly candles [open, high, low, close] for the past 5 trading days, per ticker, for
+    the Spotlight mini charts. One Yahoo download for the whole list."""
+    import yfinance as yf
+
+    if not tickers:
+        return {}
+    frame = yf.download(list(tickers), period="5d", interval="1h", auto_adjust=True, group_by="ticker",
+                        threads=True, progress=False, multi_level_index=True)
+    bars = {}
+    for ticker in tickers:
+        try:
+            rows = frame[ticker][["Open", "High", "Low", "Close"]].dropna()
+        except KeyError:
+            continue
+        candles = [[round(float(v), 4) for v in row] for row in rows.itertuples(index=False)]
+        if len(candles) >= 2:
+            bars[ticker] = candles
+    return bars
+
+
+def save_spotlight_bars():
+    brief = SiteFact.get("market_brief", {}) or {}
+    tickers = [p["ticker"] for side in ("loved", "hated") for p in brief.get(side) or [] if isinstance(p, dict) and p.get("ticker")]
+    try:
+        bars = spotlight_bars(tickers)
+    except Exception as error:
+        log.warning("Spotlight candles failed: %s", error)
+        return
+    if bars:
+        SiteFact.put("spotlight_bars", bars)
+
+
 def update_market(with_ai=True):
     """Refresh the economic calendar and the week-in-the-markets brief."""
     on = today()
@@ -443,6 +476,7 @@ def update_market(with_ai=True):
             log.warning("Spotlight failed: %s", error)
     if brief:
         SiteFact.put("market_brief", brief)
+        save_spotlight_bars()
     log.info("Market brief: %s; trending %s", brief.get("date"), (brief.get("trending") or {}).get("ticker"))
     return {"events": len(calendar["events"]), "brief": brief.get("date"), "trending": (brief.get("trending") or {}).get("ticker")}
 
