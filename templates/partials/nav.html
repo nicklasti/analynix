@@ -1,7 +1,7 @@
 {% load static %}
 <header class="site-nav{% if compact %} compact{% endif %}" id="site-nav">
     <a href="./" class="site-nav-logo"><img src="{% static 'long_logo_2.svg' %}" width="100" height="50" alt="Nixreenr home"></a>
-    {% if nav_title or nav_carry %}<h1 class="site-nav-title {{nav_color}}" data-nav-title{% if nav_carry %} data-carry hidden{% endif %} title="back to top">{{nav_title|default:""}}</h1>{% endif %}
+    {% if nav_title or nav_carry %}<h1 class="site-nav-title {{nav_color}}" data-nav-title{% if nav_link %} data-link="{{nav_link}}"{% endif %}{% if nav_carry %} data-carry hidden{% endif %} title="back to top">{{nav_title|default:""}}</h1>{% endif %}
     {% if compact %}
     <button type="button" class="site-nav-menu-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav-links" data-menu-toggle>
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -53,11 +53,19 @@
             title.textContent = saved.name;
             title.className = "site-nav-title " + saved.color;
             title.hidden = false;
+            title.title = "back to " + saved.name;
+            title.setAttribute("role", "link");
+            // On a stock page, the name takes you back to the list you came from.
+            title.addEventListener("click", function () { location.href = saved.url || "./"; });
         }
-    } else {
-        sessionStorage.setItem(key, JSON.stringify({ name: title.textContent.trim(), color: title.className.replace("site-nav-title", "").trim() }));
+        return;
+    } else if (!title.dataset.link) {
+        sessionStorage.setItem(key, JSON.stringify({ name: title.textContent.trim(), color: title.className.replace("site-nav-title", "").trim(), url: location.pathname + location.search }));
     }
-    title.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+    title.addEventListener("click", function () {
+        if (title.dataset.link) { location.href = title.dataset.link; return; } // a game: back to the games list
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    });
 })();
 (function () {
     var menu = document.querySelector("[data-menu-toggle]");
