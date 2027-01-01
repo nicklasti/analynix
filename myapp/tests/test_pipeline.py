@@ -395,7 +395,8 @@ class AiGradeParsingTests(SimpleTestCase):
 
 class SchedulerTests(SimpleTestCase):
     def test_next_runs(self):
-        prices, weekly = SCHEDULE
+        prices, weekly, games = SCHEDULE
+        self.assertEqual(next_run(datetime(2026, 11, 14, 6, 0, tzinfo=UTC), *games[:3]), datetime(2026, 11, 14, 5, 5, tzinfo=UTC) + timedelta(days=1))
         monday_night = datetime(2026, 11, 9, 23, 0, tzinfo=UTC)
         self.assertEqual(next_run(monday_night, *prices[:3]), datetime(2026, 11, 10, 22, 30, tzinfo=UTC))
         self.assertEqual(next_run(monday_night, *weekly[:3]), datetime(2026, 11, 14, 6, 0, tzinfo=UTC))

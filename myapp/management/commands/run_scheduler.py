@@ -26,6 +26,9 @@ SCHEDULE = [
     ((0, 1, 2, 3, 4), 22, 30, ("update_prices", "update_news", "update_market", "update_earnings --recent", "update_earnings_calls", "ai_analysis")),
     # Saturday 1 am New York time: fundamentals, prices, grades, EBITDA, headlines, AI.
     ((5,), 6, 0, ("update_all",)),
+    # Every day just after midnight New York time (1:05 am in summer): the day's market
+    # connections puzzle and news trivia.
+    ((0, 1, 2, 3, 4, 5, 6), 5, 5, ("make_games",)),
 ]
 
 
@@ -37,7 +40,7 @@ SKIP_DATES = {"2027-01-01", "2027-01-02"}
 
 
 def skipped(when, commands):
-    return when.date().isoformat() in SKIP_DATES
+    return when.date().isoformat() in SKIP_DATES and "make_games" not in commands
 
 
 def next_run(now, weekdays, hour, minute):
@@ -67,6 +70,6 @@ class Command(BaseCommand):
                     call_command(*command.split())  # e.g. "update_earnings --recent"
                 except Exception:
                     log.exception("Scheduled job %s failed", command)
-            if "update_all" not in commands:
+            if "update_prices" in commands:
                 # Shown on the About page as the last weeknight refresh.
                 SiteFact.put("weeknight_refresh", datetime.now(UTC).isoformat())

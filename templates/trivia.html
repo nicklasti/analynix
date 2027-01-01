@@ -1,0 +1,105 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+<main class="trivia-game" id="trivia-game" data-number="{{number}}">
+    <h1 class="list-title">market trivia {% if number %}<small class="muted">#{{number}}</small>{% endif %}</h1>
+    {% if puzzle %}
+    <p class="trivia-progress" id="trivia-progress"></p>
+    <div class="trivia-card" id="trivia-card">
+        <p class="trivia-q" id="trivia-q"></p>
+        <div class="trivia-options" id="trivia-options"></div>
+        <p class="trivia-why" id="trivia-why"></p>
+        <button type="button" class="btn btn-custom btn-sm" id="trivia-next" hidden>next</button>
+    </div>
+    <div class="word-done" id="trivia-done" hidden>
+        <p class="trivia-score" id="trivia-score"></p>
+        <p class="trivia-marks" id="trivia-marks"></p>
+        <button type="button" class="btn btn-custom" id="trivia-share">share score</button>
+        <p class="word-message" id="trivia-message" role="status"></p>
+        <p class="muted">New quiz at midnight (New York time).</p>
+    </div>
+    {{ puzzle|json_script:"trivia-data" }}
+    {% else %}
+    <p class="word-help">Today's quiz is on its way. Check back in a bit.</p>
+    {% endif %}
+</main>
+
+{% if puzzle %}
+<script src="{% static 'games/share.js' %}"></script>
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById("trivia-data").textContent);
+    var number = document.getElementById("trivia-game").dataset.number;
+    var qs = data.questions;
+    var storeKey = "nx-trivia-" + data.date;
+    var answers = JSON.parse(localStorage.getItem(storeKey) || "[]");
+    var optionsBox = document.getElementById("trivia-options");
+    var next = document.getElementById("trivia-next");
+
+    function marks() { return answers.map(function (a, i) { return a === qs[i].answer ? "💰" : "❌"; }); }
+
+    function show() {
+        var i = answers.length;
+        if (i >= qs.length) { return finish(); }
+        document.getElementById("trivia-progress").textContent = "Question " + (i + 1) + " of " + qs.length;
+        document.getElementById("trivia-q").textContent = qs[i].q;
+        document.getElementById("trivia-why").textContent = "";
+        next.hidden = true;
+        optionsBox.innerHTML = "";
+        qs[i].options.forEach(function (text, n) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "trivia-option";
+            b.textContent = text;
+            b.dataset.n = n;
+            optionsBox.appendChild(b);
+        });
+    }
+
+    optionsBox.addEventListener("click", function (e) {
+        var b = e.target.closest(".trivia-option");
+        var i = answers.length;
+        if (!b || !next.hidden || i >= qs.length) { return; }
+        var n = b.dataset.n * 1;
+        answers.push(n);
+        localStorage.setItem(storeKey, JSON.stringify(answers));
+        Array.prototype.forEach.call(optionsBox.children, function (o, k) {
+            o.disabled = true;
+            if (k === qs[i].answer) { o.classList.add("right"); } else if (k === n) { o.classList.add("wrong"); }
+        });
+        document.getElementById("trivia-why").textContent = (n === qs[i].answer ? "Right! " : "Not quite. ") + qs[i].why;
+        next.textContent = i + 1 === qs.length ? "see score" : "next";
+        next.hidden = false;
+    });
+    next.addEventListener("click", show);
+
+    function finish() {
+        var m = marks(), right = m.filter(function (x) { return x === "💰"; }).length;
+        document.getElementById("trivia-card").hidden = true;
+        document.getElementById("trivia-progress").textContent = "";
+        document.getElementById("trivia-done").hidden = false;
+        document.getElementById("trivia-score").textContent = right + " / " + qs.length;
+        document.getElementById("trivia-marks").textContent = m.join("");
+    }
+
+    document.getElementById("trivia-share").addEventListener("click", function () {
+        var m = marks(), right = m.filter(function (x) { return x === "💰"; }).length;
+        var text = "nixreenr market trivia #" + number + " " + right + "/" + qs.length + "\n" + m.slice(0, 5).join("") + "\n" + m.slice(5).join("") + "\nnixreenr.com/trivia";
+        window.nxShare(text, document.getElementById("trivia-message"));
+    });
+    show();
+})();
+</script>
+{% endif %}
+
+{% include "pwa/install_prompt.html" %}
+</body>
+</html>

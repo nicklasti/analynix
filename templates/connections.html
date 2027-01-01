@@ -1,0 +1,137 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+<main class="conn-game" id="conn-game" data-number="{{number}}">
+    <h1 class="list-title">market connections {% if number %}<small class="muted">#{{number}}</small>{% endif %}</h1>
+    {% if puzzle %}
+    <p class="word-help">Pick four that share something. Four mistakes allowed.</p>
+    <div class="conn-solved" id="conn-solved"></div>
+    <div class="conn-grid" id="conn-grid"></div>
+    <p class="conn-mistakes" id="conn-mistakes"></p>
+    <p class="word-message" id="conn-message" role="status"></p>
+    <div class="conn-actions" id="conn-actions">
+        <button type="button" class="btn btn-outline-light btn-sm" id="conn-shuffle">shuffle</button>
+        <button type="button" class="btn btn-outline-light btn-sm" id="conn-clear">deselect</button>
+        <button type="button" class="btn btn-custom btn-sm" id="conn-submit" disabled>submit</button>
+    </div>
+    <div class="word-done" id="conn-done" hidden>
+        <button type="button" class="btn btn-custom" id="conn-share">share score</button>
+        <p class="muted">New puzzle at midnight (New York time).</p>
+    </div>
+    {{ puzzle|json_script:"conn-data" }}
+    {% else %}
+    <p class="word-help">Today's puzzle is on its way. Check back in a bit.</p>
+    {% endif %}
+</main>
+
+{% if puzzle %}
+<script src="{% static 'games/share.js' %}"></script>
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById("conn-data").textContent);
+    var number = document.getElementById("conn-game").dataset.number;
+    var storeKey = "nx-conn-" + data.date;
+    var state = JSON.parse(localStorage.getItem(storeKey) || "null") || { solved: [], guesses: [], mistakes: 0 };
+    var groupOf = {};
+    data.groups.forEach(function (g, i) { g.words.forEach(function (w) { groupOf[w] = i; }); });
+    var words = Object.keys(groupOf);
+    // Shuffle once per day the same way for everyone (seeded by the date).
+    var seed = data.date.split("-").join("") * 1;
+    function rand() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    function shuffle(list) { for (var i = list.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)); var t = list[i]; list[i] = list[j]; list[j] = t; } return list; }
+    shuffle(words);
+    var picked = [];
+    var grid = document.getElementById("conn-grid");
+    var solvedBox = document.getElementById("conn-solved");
+    var message = document.getElementById("conn-message");
+    var submit = document.getElementById("conn-submit");
+    var MAX_MISTAKES = 4;
+
+    function over() { return state.solved.length === 4 || state.mistakes >= MAX_MISTAKES; }
+    function save() { localStorage.setItem(storeKey, JSON.stringify(state)); }
+
+    function render() {
+        solvedBox.innerHTML = "";
+        var shown = state.solved.slice();
+        if (state.mistakes >= MAX_MISTAKES) {
+            data.groups.forEach(function (g, i) { if (shown.indexOf(i) < 0) { shown.push(i); } });
+        }
+        shown.forEach(function (i) {
+            var bar = document.createElement("div");
+            bar.className = "conn-bar level-" + i;
+            bar.innerHTML = "<strong></strong><span></span>";
+            bar.firstChild.textContent = data.groups[i].title;
+            bar.lastChild.textContent = data.groups[i].words.join(", ");
+            solvedBox.appendChild(bar);
+        });
+        grid.innerHTML = "";
+        words.filter(function (w) { return shown.indexOf(groupOf[w]) < 0; }).forEach(function (w) {
+            var tile = document.createElement("button");
+            tile.type = "button";
+            tile.className = "conn-tile" + (picked.indexOf(w) >= 0 ? " picked" : "") + (w.length > 8 ? " long" : "");
+            tile.textContent = w;
+            tile.dataset.word = w;
+            grid.appendChild(tile);
+        });
+        var left = MAX_MISTAKES - state.mistakes;
+        document.getElementById("conn-mistakes").textContent = over() ? "" : "Mistakes left: " + "💰".repeat(left);
+        submit.disabled = picked.length !== 4;
+        document.getElementById("conn-actions").hidden = over();
+        document.getElementById("conn-done").hidden = !over();
+        if (over() && !message.textContent) {
+            message.textContent = state.solved.length === 4 ? (state.mistakes ? "Solved!" : "Perfect!") : "Out of mistakes. Here are the groups.";
+        }
+    }
+
+    grid.addEventListener("click", function (e) {
+        var tile = e.target.closest(".conn-tile");
+        if (!tile || over()) { return; }
+        var w = tile.dataset.word, at = picked.indexOf(w);
+        if (at >= 0) { picked.splice(at, 1); } else if (picked.length < 4) { picked.push(w); }
+        render();
+    });
+    document.getElementById("conn-shuffle").addEventListener("click", function () { shuffle(words); render(); });
+    document.getElementById("conn-clear").addEventListener("click", function () { picked = []; render(); });
+    submit.addEventListener("click", function () {
+        var key = picked.slice().sort().join("|");
+        if (state.guesses.some(function (g) { return g.slice().sort().join("|") === key; })) { message.textContent = "Already guessed"; return; }
+        state.guesses.push(picked.slice());
+        var counts = {};
+        picked.forEach(function (w) { counts[groupOf[w]] = (counts[groupOf[w]] || 0) + 1; });
+        var best = Math.max.apply(null, Object.keys(counts).map(function (k) { return counts[k]; }));
+        if (best === 4) {
+            state.solved.push(groupOf[picked[0]]);
+            message.textContent = "";
+            picked = [];
+        } else {
+            state.mistakes++;
+            message.textContent = best === 3 ? "One away..." : "Not quite";
+            grid.classList.add("shake");
+            setTimeout(function () { grid.classList.remove("shake"); }, 400);
+        }
+        save();
+        render();
+    });
+    document.getElementById("conn-share").addEventListener("click", function () {
+        var marks = state.guesses.map(function (g) {
+            return g.every(function (w) { return groupOf[w] === groupOf[g[0]]; }) ? "💰" : "❌";
+        }).join("");
+        var result = state.solved.length === 4 ? "solved" : state.solved.length + "/4";
+        window.nxShare("nixreenr market connections #" + number + " " + result + "\n" + marks + "\nnixreenr.com/connections", message);
+    });
+    render();
+})();
+</script>
+{% endif %}
+
+{% include "pwa/install_prompt.html" %}
+</body>
+</html>

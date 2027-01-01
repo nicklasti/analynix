@@ -46,3 +46,25 @@ class LeadersTests(TestCase):
         self.assertIn("text=A", top)
         self.assertNotIn("text=C", top)
         self.assertIn("text=C", bottom)
+
+
+class DailyGameTests(SimpleTestCase):
+    def test_connections_checks(self):
+        from myapp.pipeline.daily_games import clean_connections
+
+        good = {"groups": [{"title": f"G{i}", "words": [f"w{i}{j}" for j in range(4)]} for i in range(4)]}
+        self.assertEqual(len(clean_connections(good)), 4)
+        self.assertEqual(clean_connections(good)[0]["words"][0], "W00")
+        dup = json.loads(json.dumps(good))
+        dup["groups"][1]["words"][0] = "w00"
+        self.assertIsNone(clean_connections(dup))
+        self.assertIsNone(clean_connections({"groups": good["groups"][:3]}))
+
+    def test_trivia_checks(self):
+        from myapp.pipeline.daily_games import clean_trivia
+
+        q = {"q": "Who?", "options": ["a", "b", "c", "d"], "answer": 2, "why": "Because."}
+        self.assertEqual(len(clean_trivia({"questions": [q] * 10})), 10)
+        self.assertIsNone(clean_trivia({"questions": [q] * 5}))
+        bad = dict(q, answer=4)
+        self.assertIsNone(clean_trivia({"questions": [bad] * 10}))

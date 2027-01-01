@@ -63,6 +63,8 @@ CATCH_UP = {
     "movers-2027-01": (["update_movers", "update_all --if-older-than 1"], []),
     # Jan 1, 2027: the longer Spotlight lists (up to 40 a side, from the 400 biggest stocks).
     "spotlight-2027-01": (["update_market"], []),
+    # Jan 1, 2027: the first daily connections puzzle and trivia quiz.
+    "games-2027-01": (["make_games"], []),
 }
 
 

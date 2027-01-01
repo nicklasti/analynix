@@ -1979,3 +1979,32 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .btn-outline-lime:hover, .btn-outline-lime:focus { color: #1f2d35; background: #b5e35c; border-color: #b5e35c; }
 .btn-outline-gold { color: #f1c40f; background: transparent; border-color: #f1c40f; }
 .btn-outline-gold:hover, .btn-outline-gold:focus { color: #1f2d35; background: #f1c40f; border-color: #f1c40f; }
+
+/* ---- Connections ---- */
+.conn-game, .trivia-game { max-width: 520px; margin: 0 auto; padding: 8px 10px 16px; text-align: center; color: #fff; }
+.conn-solved { display: grid; gap: 8px; margin-bottom: 8px; }
+.conn-bar { padding: 10px 8px; border-radius: 8px; color: #1f2d35; }
+.conn-bar strong { display: block; font-size: 14px; text-transform: lowercase; }
+.conn-bar span { font-size: 13px; }
+.level-0 { background: #f1c40f; } .level-1 { background: #6fcf7f; } .level-2 { background: #7fb2f0; } .level-3 { background: #c7a4f7; }
+.conn-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.conn-grid.shake { animation: word-shake .4s; }
+.conn-tile { aspect-ratio: 1.25; border: 0; border-radius: 8px; background: #3d5361; color: #fff; font: bold clamp(10px, 3.2vw, 14px) verdana, sans-serif; padding: 2px; word-break: break-word; touch-action: manipulation; }
+.conn-tile.long { font-size: clamp(9px, 2.6vw, 12px); }
+.conn-tile.picked { background: #7c9cec; color: #10202a; }
+.conn-mistakes { margin: 10px 0 0; font-size: 14px; }
+.conn-actions { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.conn-actions .btn { min-width: 86px; border-radius: 20px; }
+
+/* ---- Trivia ---- */
+.trivia-progress { font-size: 13px; color: rgb(179, 197, 210); margin: 4px 0 10px; }
+.trivia-card { text-align: left; }
+.trivia-q { font-size: 18px; line-height: 1.35; margin-bottom: 12px; }
+.trivia-options { display: grid; gap: 8px; }
+.trivia-option { text-align: left; padding: 12px 14px; border: 1px solid #4a6270; border-radius: 10px; background: #26363f; color: #fff; font-size: 15px; touch-action: manipulation; }
+.trivia-option.right { background: #2f9e55; border-color: #2f9e55; }
+.trivia-option.wrong { background: #b6403c; border-color: #b6403c; }
+.trivia-option:disabled { opacity: 1; color: #fff; }
+.trivia-why { min-height: 20px; margin: 12px 0 8px; font-size: 14px; color: rgb(205, 218, 228); }
+.word-done .trivia-score { font-size: 36px; font-weight: bold; margin: 16px 0 4px; }
+.word-done .trivia-marks { font-size: 22px; letter-spacing: 2px; }

@@ -21,6 +21,7 @@
     <div class="word-keys" id="word-keys"></div>
 </main>
 
+<script src="{% static 'games/share.js' %}"></script>
 <script>
 (function () {
     var root = document.getElementById("word-game");
@@ -151,13 +152,7 @@
             return score(g).map(function (m) { return { c: "💰", p: "🪙", a: "❌" }[m]; }).join("");
         });
         var text = "nixreenr market word #" + number + " " + (won ? guesses.length : "X") + "/6\n" + lines.join("\n") + "\nnixreenr.com/word";
-        if (navigator.share) {
-            navigator.share({ text: text }).catch(function () {});
-        } else if (navigator.clipboard) {
-            navigator.clipboard.writeText(text).then(function () { message.textContent = "Copied! Paste it anywhere."; });
-        } else {
-            window.prompt("Copy your score:", text);
-        }
+        window.nxShare(text, message);
     });
 
     paint();

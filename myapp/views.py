@@ -936,7 +936,27 @@ def leaders(request):
 
 GAMES = (
     {"slug": "word", "name": "market word", "blurb": "Guess the five-letter market word in six tries. New word every day."},
+    {"slug": "connections", "name": "market connections", "blurb": "Find the four hidden groups of four. New puzzle every day."},
+    {"slug": "trivia", "name": "market trivia", "blurb": "Ten questions on the latest market news. New quiz every day."},
 )
+
+
+def _game_page(request, name, template):
+    """A daily AI-made game: the newest saved puzzle, numbered by its date."""
+    from .games import puzzle_number
+    from .pipeline.daily_games import latest
+
+    puzzle = latest(name)
+    context = {"puzzle": puzzle, "number": puzzle_number(date.fromisoformat(puzzle["date"])) if puzzle else None}
+    return render(request, template, context)
+
+
+def connections_game(request):
+    return _game_page(request, "connections", "connections.html")
+
+
+def trivia_game(request):
+    return _game_page(request, "trivia", "trivia.html")
 
 
 def games(request):
