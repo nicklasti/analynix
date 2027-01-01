@@ -7,7 +7,7 @@
 </head>
 
 <body class="game-fit">
-    {% include "partials/nav.html" with compact=True %}
+    {% include "partials/nav.html" with compact=True nav_title="games" nav_color="gold" %}
 
 <main class="word-game" id="word-game" data-number="{{number}}" data-day="{{day}}" data-code="{{code}}" data-words="{% static 'games/words5.txt' %}">
     <h1 class="game-title">{% include "partials/game_icon.html" with slug="word" size=24 %}word <small class="muted">{{day}}</small></h1>

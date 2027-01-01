@@ -7,7 +7,7 @@
 </head>
 
 <body>
-    {% include "partials/nav.html" with compact=True %}
+    {% include "partials/nav.html" with compact=True nav_title="games" nav_color="gold" %}
 
 <main class="trivia-game" id="trivia-game" data-day="{{day}}">
     <h1 class="game-title">{% include "partials/game_icon.html" with slug="trivia" size=24 %}trivia {% if day %}<small class="muted">{{day}}</small>{% endif %}</h1>
