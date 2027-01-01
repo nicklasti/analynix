@@ -2,6 +2,7 @@ from django.core.management.base import BaseCommand
 
 from myapp.pipeline.prices import update_prices
 from myapp.page_cache import clear_pages
+from myapp.pipeline.movers import update_movers
 
 
 class Command(BaseCommand):
@@ -17,4 +18,6 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS("Prices: {updated} stocks updated, {failed} without data.".format(**summary))
         )
+        if not tickers:
+            update_movers()  # the Biggest Movers list
         clear_pages()  # so visitors see the new data right away

@@ -41,7 +41,7 @@ MONTHS = (
     "July", "August", "September", "October", "November", "December",
 )
 
-BRIEF_VERSION = 2
+BRIEF_VERSION = 3
 MARKET_HEADLINES = 60
 BIG_COMPANIES = 60  # whose own headlines and weekly moves the brief reads
 MIN_TRENDING_CAP = 10e9
@@ -254,7 +254,13 @@ BRIEF_PROMPT = (
     '"trending_candidates" list that are most in the news or moving most this week: {"ticker", '
     '"why": 1-2 sentences on what is going on with the company and why it is in focus, '
     '"sentiment": how it is being discussed and traded this week, exactly one of "bullish", '
-    '"bearish" or "mixed"}.'
+    '"bearish" or "mixed"}.\n'
+    '"loved": 4-8 objects for the stocks from "trending_candidates" that investors are most '
+    'excited about this week for good reasons (strong results, big wins, upgrades, a rally on '
+    'real news): {"ticker", "why": one short sentence}.\n'
+    '"hated": 4-8 objects for the candidates getting the most heat this week for bad reasons '
+    '(misses, lawsuits, downgrades, a sell-off on real news): {"ticker", "why": one short sentence}. '
+    'A stock can be in only one of the two lists.'
 )
 
 
@@ -276,7 +282,7 @@ def _big_company_news(on, count=BIG_COMPANIES):
     return news, moves
 
 
-def trending_candidates(moves, count=25):
+def trending_candidates(moves, count=35):
     """The big stocks most in the news or moving most this week."""
     scored = sorted(moves, key=lambda m: m["headlines"] * 2 + abs(m["week_change_pct"]), reverse=True)
     return scored[:count]
@@ -329,6 +335,16 @@ def write_brief(client, model, on, calendar, headlines, news, moves):
             "sentiment": sentiment if sentiment in ("bullish", "bearish", "mixed") else "mixed",
         })
     trending = trending[:8]
+    spotlight = {}
+    for side in ("loved", "hated"):
+        picks = []
+        for item in reply.get(side) or []:
+            ticker = str((item or {}).get("ticker") or "").upper().strip() if isinstance(item, dict) else ""
+            if ticker in by_ticker and ticker not in {p["ticker"] for p in picks} and not any(
+                ticker == p["ticker"] for p in spotlight.get("loved", [])
+            ):
+                picks.append({"ticker": ticker, "company": by_ticker[ticker].get("company", ""), "why": str(item.get("why") or "").strip()})
+        spotlight[side] = picks[:8]
     first = trending[0] if trending else {"ticker": candidates[0]["ticker"] if candidates else "", "why": ""}
     return {
         "date": on.isoformat(),
@@ -336,6 +352,8 @@ def write_brief(client, model, on, calendar, headlines, news, moves):
         "summary": str(reply.get("summary") or "").strip(),
         "themes": themes,
         "trending_stocks": trending,
+        "loved": spotlight["loved"],
+        "hated": spotlight["hated"],
         # The top one, for the home page.
         "trending": {"ticker": first["ticker"], "reason": first.get("why", "")},
         "model": model,

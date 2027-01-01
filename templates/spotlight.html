@@ -1,0 +1,50 @@
+{% load static analynix %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+    {% include "partials/ad.html" %}
+
+<div class="container-fluid align-items-center justify-content-center">
+    <section class="section">
+        <div class="row mt-3">
+            <div class="col-md-12">
+                <h1 class="list-title">Spotlight</h1>
+                {% include "partials/list_tabs.html" %}
+                <div class="table-scroll">
+                <table class="table table-hover stock-list mini-list">
+                    <thead>
+                        <tr>
+                            <th scope="col">Stock</th>
+                            <th scope="col" title="Overall grade">Grade</th>
+                            <th scope="col">Past week</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pick in picks %}
+                        <tr>
+                            <td><a class="stock-link" href="./overview?text={{pick.ticker}}">{% logo pick.ticker 20 %}<span>{{pick.ticker}}</span></a><span class="company-under">{{pick.company}}</span>{% if pick.why %}<span class="spotlight-why">{{pick.why}}</span>{% endif %}</td>
+                            <td>{{pick.grade}}</td>
+                            <td>{{pick.chart}}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="list-empty">Nothing here yet. It fills in with the next market update.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+{% include "pwa/install_prompt.html" %}
+    {% include "partials/ad.html" %}
+</body>
+</html>

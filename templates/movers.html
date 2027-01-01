@@ -1,0 +1,52 @@
+{% load static analynix %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+    {% include "partials/ad.html" %}
+
+<div class="container-fluid align-items-center justify-content-center">
+    <section class="section">
+        <div class="row mt-3">
+            <div class="col-md-12">
+                <h1 class="list-title">Biggest Movers</h1>
+                {% include "partials/list_tabs.html" %}
+                <div class="table-scroll">
+                <table class="table table-hover stock-list mini-list">
+                    <thead>
+                        <tr>
+                            <th scope="col">Stock</th>
+                            <th scope="col" title="Overall grade">Grade</th>
+                            <th scope="col">Past week</th>
+                            <th scope="col">Change</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in rows %}
+                        <tr>
+                            <td><a class="stock-link" href="./overview?text={{row.name}}">{% logo row.name 20 %}<span>{{row.name}}</span></a><span class="company-under">{{row.company}}</span></td>
+                            <td>{{row.grade}}</td>
+                            <td>{{row.chart}}</td>
+                            <td class="{% if row.change >= 0 %}up{% else %}down{% endif %}">{{row.change_text}}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="list-empty">No movers yet. They show up after the next price update.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+{% include "pwa/install_prompt.html" %}
+    {% include "partials/ad.html" %}
+</body>
+</html>

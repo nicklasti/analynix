@@ -799,6 +799,98 @@ SIZES = (
 SHORT_FLOAT_MINIMUMS = ("5", "10", "20", "30")
 
 
+def sparkline(closes, width=84, height=26):
+    """A tiny line chart of closing prices as inline SVG: green if up over the span, red if down."""
+    from django.utils.safestring import mark_safe
+
+    closes = [c for c in closes or [] if isinstance(c, (int, float))]
+    if len(closes) < 2:
+        return ""
+    low, high = min(closes), max(closes)
+    span = (high - low) or 1
+    step = width / (len(closes) - 1)
+    points = " ".join(f"{i * step:.1f},{height - 2 - (c - low) / span * (height - 4):.1f}" for i, c in enumerate(closes))
+    color = "#5cb85c" if closes[-1] >= closes[0] else "#d9534f"
+    return mark_safe(
+        f'<svg class="spark" width="{width}" height="{height}" viewBox="0 0 {width} {height}" aria-hidden="true">'
+        f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>'
+    )
+
+
+MOVER_SIDES = (("up", "Gainers"), ("down", "Losers"))
+MOVER_UNITS = (("pct", "%"), ("usd", "$"))
+MOVER_PERIODS = (("day", "Day"), ("week", "Week"), ("month", "Month"))
+MOVERS_SHOWN = 50
+
+
+def _choice(request, key, options):
+    value = request.GET.get(key)
+    return value if value in {v for v, _ in options} else options[0][0]
+
+
+@cached_page
+def movers(request):
+    """The rated stocks that moved most over the last day, week or month."""
+    side, unit, period = _choice(request, "side", MOVER_SIDES), _choice(request, "unit", MOVER_UNITS), _choice(request, "period", MOVER_PERIODS)
+    field = f"{period}_{unit}"
+    grades = dict(StockSummary.objects.filter(overall_rank__isnull=False).values_list("name", "overall_grade"))
+    names = dict(StockSummary.objects.filter(overall_rank__isnull=False).values_list("name", "company_name"))
+    rows = [r for r in (SiteFact.get("movers", {}) or {}).get("rows", []) if r.get(field) is not None and r["name"] in grades]
+    rows.sort(key=lambda r: r[field], reverse=side == "up")
+    rows = [r for r in rows if (r[field] > 0 if side == "up" else r[field] < 0)][:MOVERS_SHOWN]
+    for row in rows:
+        change = row[field]
+        row["grade"] = grade_button(grades[row["name"]])
+        row["company"] = names.get(row["name"], "")
+        row["chart"] = sparkline(row.get("spark"))
+        row["change"] = change
+        row["change_text"] = f"{change:+.2f}%" if unit == "pct" else (f"+${change:,.2f}" if change >= 0 else f"-${-change:,.2f}")
+    keep = {"side": side, "unit": unit, "period": period}
+
+    def tabs(param, options):
+        links = []
+        for value, label in options:
+            query = {**keep, param: value}
+            links.append({"label": label, "href": "?" + "&".join(f"{k}={v}" for k, v in query.items()), "active": value == keep[param]})
+        return links
+
+    context = {
+        "rows": rows,
+        "tab_groups": [tabs("side", MOVER_SIDES), tabs("period", MOVER_PERIODS), tabs("unit", MOVER_UNITS)],
+    }
+    return render(request, "movers.html", context)
+
+
+SPOTLIGHT_SIDES = (("loved", "Getting love"), ("hated", "Getting hate"))
+
+
+@cached_page
+def spotlight(request):
+    """The stocks in the news this week for good reasons or bad, picked with the market brief."""
+    side = _choice(request, "side", SPOTLIGHT_SIDES)
+    brief = SiteFact.get("market_brief", {}) or {}
+    picks = [dict(p) for p in brief.get(side) or [] if isinstance(p, dict) and p.get("ticker")]
+    tickers = [p["ticker"] for p in picks]
+    grades = dict(StockSummary.objects.filter(name__in=tickers).values_list("name", "overall_grade"))
+    closes = {}
+    for name, prices in StockInfo.objects.filter(name__in=tickers).values_list("name", "prices"):
+        if isinstance(prices, str):
+            try:
+                prices = json.loads(prices)
+            except ValueError:
+                prices = []
+        closes[name] = [p for p in prices or [] if isinstance(p, (int, float)) and not math.isnan(p)][-6:]
+    for pick in picks:
+        pick["grade"] = grade_button(grades.get(pick["ticker"], NO_GRADE))
+        pick["chart"] = sparkline(closes.get(pick["ticker"]))
+    context = {
+        "picks": picks,
+        "brief_date": date.fromisoformat(brief["date"]) if brief.get("date") else None,
+        "tab_groups": [[{"label": label, "href": f"?side={value}" if value != "loved" else "?", "active": value == side} for value, label in SPOTLIGHT_SIDES]],
+    }
+    return render(request, "spotlight.html", context)
+
+
 @cached_page
 def shortsqueeze(request):
     """The stocks with the most days to cover (shares sold short / average daily volume)."""

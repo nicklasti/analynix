@@ -57,6 +57,10 @@ CATCH_UP = {
     "blend-2026-12": (["grade_stocks", "track_record"], []),
     # Dec 31, 2026: the quality grade in the lists (regrade fills StockSummary).
     "list-quality-2026-12": (["grade_stocks"], []),
+    # Jan 1, 2027: this week's full Saturday update, run early (market closed for New
+    # Year's Day; Jan 2's run is skipped). It fills the Biggest Movers list (after prices)
+    # and Spotlight (market brief).
+    "movers-2027-01": (["update_movers", "update_all --if-older-than 1"], []),
 }
 
 

@@ -1,3 +1,4 @@
+import fcntl
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -74,6 +75,17 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        # One full update at a time: a second one (e.g. the catch-up's, started next to the
+        # server start's) waits here, then sees the first one just finished and skips.
+        lock = finished_marker().with_name("full_update.lock").open("w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            self.run(options)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            lock.close()
+
+    def run(self, options):
         if options["if_older_than"] is not None and not needs_full_update(options["if_older_than"]):
             finished, _ = read_marker(finished_marker())
             self.stdout.write(f"Skipping: the last full update finished {finished:%Y-%m-%d %H:%M} UTC.")

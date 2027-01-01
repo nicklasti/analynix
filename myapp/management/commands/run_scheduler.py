@@ -29,6 +29,17 @@ SCHEDULE = [
 ]
 
 
+# Scheduled runs skipped because the full update ran early (UTC dates of the runs).
+# The New Year's Day release ran this week's Saturday update on Jan 1, 2027, so that
+# night's weeknight refresh (market closed) and the Jan 2 Saturday run are skipped.
+# Every other night and Saturday runs as usual.
+SKIP_DATES = {"2027-01-01", "2027-01-02"}
+
+
+def skipped(when, commands):
+    return when.date().isoformat() in SKIP_DATES
+
+
 def next_run(now, weekdays, hour, minute):
     """The first time after `now` that falls on one of `weekdays` at hour:minute."""
     for days_ahead in range(8):
@@ -47,6 +58,10 @@ class Command(BaseCommand):
             when, commands = min((next_run(now, *job[:3]), job[3]) for job in SCHEDULE)
             self.stdout.write(f"Next job: {', '.join(commands)} at {when:%Y-%m-%d %H:%M} UTC")
             time.sleep(max(0.0, (when - datetime.now(UTC)).total_seconds()))
+            if skipped(when, commands):
+                self.stdout.write(f"Skipping {', '.join(commands)}: it already ran early this week")
+                time.sleep(60)
+                continue
             for command in commands:
                 try:
                     call_command(*command.split())  # e.g. "update_earnings --recent"
