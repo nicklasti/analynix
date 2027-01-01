@@ -6,17 +6,17 @@
     {% include "partials/head.html" %}
 </head>
 
-<body>
-    {% include "partials/nav.html" %}
+<body class="game-fit">
+    {% include "partials/nav.html" with compact=True %}
 
-<main class="word-game" id="word-game" data-number="{{number}}" data-code="{{code}}" data-words="{% static 'games/words5.txt' %}">
-    <h1 class="list-title">market word <small class="muted">#{{number}}</small></h1>
-    <p class="word-help">Guess the market word in 6 tries. 💰 right spot · 🪙 in the word · ❌ not in it</p>
+<main class="word-game" id="word-game" data-number="{{number}}" data-day="{{day}}" data-code="{{code}}" data-words="{% static 'games/words5.txt' %}">
+    <h1 class="game-title">{% include "partials/game_icon.html" with slug="word" size=24 %}word <small class="muted">{{day}}</small></h1>
+    <p class="word-help">guess the market word in 6 tries</p>
     <div class="word-grid" id="word-grid" aria-live="polite"></div>
     <p class="word-message" id="word-message" role="status"></p>
     <div class="word-done" id="word-done" hidden>
-        <button type="button" class="btn btn-custom" id="word-share">share score</button>
-        <p class="muted">New word at midnight (New York time).</p>
+        <button type="button" class="game-share" id="word-share">share score</button>
+        <p class="muted game-foot">new word at midnight new york time</p>
     </div>
     <div class="word-keys" id="word-keys"></div>
 </main>
@@ -106,8 +106,9 @@
     function finish() {
         done = true;
         var won = guesses[guesses.length - 1] === answer;
-        message.textContent = won ? ["Genius!", "Brilliant!", "Great call!", "Nice trade!", "Solid.", "Phew!"][guesses.length - 1] : "The word was " + answer;
+        message.textContent = won ? ["genius", "brilliant", "great call", "nice trade", "solid", "phew"][guesses.length - 1] : "the word was " + answer.toLowerCase();
         document.getElementById("word-done").hidden = false;
+        fit();
     }
 
     function save() {
@@ -115,8 +116,8 @@
     }
 
     function submit() {
-        if (current.length < LEN) { flash("Not enough letters"); return; }
-        if (words && !words.has(current) && current !== answer) { flash("Not in the word list"); return; }
+        if (current.length < LEN) { flash("not enough letters"); return; }
+        if (words && !words.has(current) && current !== answer) { flash("not in the word list"); return; }
         guesses.push(current);
         current = "";
         save();
@@ -149,13 +150,28 @@
     document.getElementById("word-share").addEventListener("click", function () {
         var won = guesses[guesses.length - 1] === answer;
         var lines = guesses.map(function (g) {
-            return score(g).map(function (m) { return { c: "💰", p: "🪙", a: "❌" }[m]; }).join("");
+            return score(g).map(function (m) { return { c: "💰", p: "❗️", a: "❌" }[m]; }).join("");
         });
-        var text = "nixreenr market word #" + number + " " + (won ? guesses.length : "X") + "/6\n" + lines.join("\n") + "\nnixreenr.com/word";
+        var text = "nixreenr word " + root.dataset.day + " " + (won ? guesses.length : "X") + "/6\n" + lines.join("\n") + "\nnixreenr.com/word";
         window.nxShare(text, message);
     });
 
+    // Size the tiles and keys so the whole game fits below the menu without scrolling.
+    function fit() {
+        var top = root.getBoundingClientRect().top + window.scrollY;
+        var free = window.innerHeight - top - 12;
+        var fixed = 0;
+        Array.prototype.forEach.call(root.children, function (el) {
+            if (el === grid || el.hidden || el.tagName === "SCRIPT") { return; }
+            var css = getComputedStyle(el);
+            fixed += el.offsetHeight + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
+        });
+        var tile = Math.floor(Math.min(62, (root.clientWidth - 24 - 4 * 6) / 5, (free - fixed - 5 * 6) / 6));
+        root.style.setProperty("--tile", Math.max(30, tile) + "px");
+    }
+    window.addEventListener("resize", fit);
     paint();
+    fit();
     if (guesses.length && (guesses[guesses.length - 1] === answer || guesses.length === ROWS)) { finish(); }
 })();
 </script>

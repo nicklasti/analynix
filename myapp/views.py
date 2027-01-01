@@ -935,19 +935,23 @@ def leaders(request):
 
 
 GAMES = (
-    {"slug": "word", "name": "market word", "blurb": "Guess the five-letter market word in six tries. New word every day."},
-    {"slug": "connections", "name": "market connections", "blurb": "Find the four hidden groups of four. New puzzle every day."},
-    {"slug": "trivia", "name": "market trivia", "blurb": "Ten questions on the latest market news. New quiz every day."},
+    {"slug": "word", "url": "word", "name": "word", "blurb": "guess the market word in 6 tries"},
+    {"slug": "connections", "url": "categories", "name": "categories", "blurb": "find the 4 hidden groups of 4"},
+    {"slug": "trivia", "url": "trivia", "name": "trivia", "blurb": "10 timed questions on the latest market news"},
 )
+
+
+def day_label(day):
+    """date(2027, 1, 1) -> 'jan 1'."""
+    return f"{day:%b} {day.day}".lower()
 
 
 def _game_page(request, name, template):
     """A daily AI-made game: the newest saved puzzle, numbered by its date."""
-    from .games import puzzle_number
     from .pipeline.daily_games import latest
 
     puzzle = latest(name)
-    context = {"puzzle": puzzle, "number": puzzle_number(date.fromisoformat(puzzle["date"])) if puzzle else None}
+    context = {"puzzle": puzzle, "day": day_label(date.fromisoformat(puzzle["date"])) if puzzle else None}
     return render(request, template, context)
 
 
@@ -973,7 +977,7 @@ def word_game(request):
     answer = word_for(on)
     context = {
         "number": puzzle_number(on),
-        "day": on.isoformat(),
+        "day": day_label(on),
         # Lightly hidden so a glance at the page source doesn't spoil it.
         "code": base64.b64encode(answer[::-1].encode()).decode(),
     }

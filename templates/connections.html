@@ -7,28 +7,28 @@
 </head>
 
 <body>
-    {% include "partials/nav.html" %}
+    {% include "partials/nav.html" with compact=True %}
 
-<main class="conn-game" id="conn-game" data-number="{{number}}">
-    <h1 class="list-title">market connections {% if number %}<small class="muted">#{{number}}</small>{% endif %}</h1>
+<main class="conn-game" id="conn-game" data-day="{{day}}">
+    <h1 class="game-title">{% include "partials/game_icon.html" with slug="connections" size=24 %}categories {% if day %}<small class="muted">{{day}}</small>{% endif %}</h1>
     {% if puzzle %}
-    <p class="word-help">Pick four that share something. Four mistakes allowed.</p>
+    <p class="word-help">pick 4 that share something</p>
     <div class="conn-solved" id="conn-solved"></div>
     <div class="conn-grid" id="conn-grid"></div>
     <p class="conn-mistakes" id="conn-mistakes"></p>
     <p class="word-message" id="conn-message" role="status"></p>
     <div class="conn-actions" id="conn-actions">
-        <button type="button" class="btn btn-outline-light btn-sm" id="conn-shuffle">shuffle</button>
-        <button type="button" class="btn btn-outline-light btn-sm" id="conn-clear">deselect</button>
-        <button type="button" class="btn btn-custom btn-sm" id="conn-submit" disabled>submit</button>
+        <button type="button" class="game-pill" id="conn-shuffle">shuffle</button>
+        <button type="button" class="game-pill" id="conn-clear">deselect</button>
+        <button type="button" class="game-pill main" id="conn-submit" disabled>submit</button>
     </div>
     <div class="word-done" id="conn-done" hidden>
-        <button type="button" class="btn btn-custom" id="conn-share">share score</button>
-        <p class="muted">New puzzle at midnight (New York time).</p>
+        <button type="button" class="game-share" id="conn-share">share score</button>
+        <p class="muted game-foot">new puzzle at midnight new york time</p>
     </div>
     {{ puzzle|json_script:"conn-data" }}
     {% else %}
-    <p class="word-help">Today's puzzle is on its way. Check back in a bit.</p>
+    <p class="word-help">today's puzzle is on its way, check back in a bit</p>
     {% endif %}
 </main>
 
@@ -37,7 +37,8 @@
 <script>
 (function () {
     var data = JSON.parse(document.getElementById("conn-data").textContent);
-    var number = document.getElementById("conn-game").dataset.number;
+    var day = document.getElementById("conn-game").dataset.day;
+    var fresh = -1; // the group just solved, drawn with the forming animation
     var storeKey = "nx-conn-" + data.date;
     var state = JSON.parse(localStorage.getItem(storeKey) || "null") || { solved: [], guesses: [], mistakes: 0 };
     var groupOf = {};
@@ -66,7 +67,7 @@
         }
         shown.forEach(function (i) {
             var bar = document.createElement("div");
-            bar.className = "conn-bar level-" + i;
+            bar.className = "conn-bar level-" + i + (i === fresh ? " forming" : "");
             bar.innerHTML = "<strong></strong><span></span>";
             bar.firstChild.textContent = data.groups[i].title;
             bar.lastChild.textContent = data.groups[i].words.join(", ");
@@ -82,12 +83,12 @@
             grid.appendChild(tile);
         });
         var left = MAX_MISTAKES - state.mistakes;
-        document.getElementById("conn-mistakes").textContent = over() ? "" : "Mistakes left: " + "💰".repeat(left);
+        document.getElementById("conn-mistakes").textContent = over() ? "" : "mistakes left " + "💰".repeat(left);
         submit.disabled = picked.length !== 4;
         document.getElementById("conn-actions").hidden = over();
         document.getElementById("conn-done").hidden = !over();
         if (over() && !message.textContent) {
-            message.textContent = state.solved.length === 4 ? (state.mistakes ? "Solved!" : "Perfect!") : "Out of mistakes. Here are the groups.";
+            message.textContent = state.solved.length === 4 ? (state.mistakes ? "solved" : "perfect") : "almost";
         }
     }
 
@@ -102,21 +103,33 @@
     document.getElementById("conn-clear").addEventListener("click", function () { picked = []; render(); });
     submit.addEventListener("click", function () {
         var key = picked.slice().sort().join("|");
-        if (state.guesses.some(function (g) { return g.slice().sort().join("|") === key; })) { message.textContent = "Already guessed"; return; }
+        if (state.guesses.some(function (g) { return g.slice().sort().join("|") === key; })) { message.textContent = "already guessed"; return; }
         state.guesses.push(picked.slice());
         var counts = {};
         picked.forEach(function (w) { counts[groupOf[w]] = (counts[groupOf[w]] || 0) + 1; });
         var best = Math.max.apply(null, Object.keys(counts).map(function (k) { return counts[k]; }));
         if (best === 4) {
-            state.solved.push(groupOf[picked[0]]);
-            message.textContent = "";
-            picked = [];
-        } else {
-            state.mistakes++;
-            message.textContent = best === 3 ? "One away..." : "Not quite";
-            grid.classList.add("shake");
-            setTimeout(function () { grid.classList.remove("shake"); }, 400);
+            // The four tiles lift and shrink away, then their group's bar forms in their place.
+            var group = groupOf[picked[0]];
+            Array.prototype.forEach.call(grid.children, function (tile) {
+                if (picked.indexOf(tile.dataset.word) >= 0) { tile.classList.add("leaving"); }
+            });
+            submit.disabled = true;
+            state.solved.push(group);
+            save();
+            setTimeout(function () {
+                fresh = group;
+                message.textContent = "";
+                picked = [];
+                render();
+                fresh = -1;
+            }, 450);
+            return;
         }
+        state.mistakes++;
+        message.textContent = best === 3 ? "one away" : "not quite";
+        grid.classList.add("shake");
+        setTimeout(function () { grid.classList.remove("shake"); }, 400);
         save();
         render();
     });
@@ -125,7 +138,7 @@
             return g.every(function (w) { return groupOf[w] === groupOf[g[0]]; }) ? "💰" : "❌";
         }).join("");
         var result = state.solved.length === 4 ? "solved" : state.solved.length + "/4";
-        window.nxShare("nixreenr market connections #" + number + " " + result + "\n" + marks + "\nnixreenr.com/connections", message);
+        window.nxShare("nixreenr categories " + day + " " + result + "\n" + marks + "\nnixreenr.com/categories", message);
     });
     render();
 })();

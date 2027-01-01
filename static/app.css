@@ -1958,8 +1958,8 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .word-game { max-width: 500px; margin: 0 auto; padding: 8px 10px 16px; text-align: center; color: #fff; }
 .word-help { font-size: 13px; color: rgb(205, 218, 228); margin: 4px 0 12px; }
 .word-grid { display: grid; gap: 6px; justify-content: center; }
-.word-row { display: grid; grid-template-columns: repeat(5, clamp(44px, 14vw, 58px)); gap: 6px; }
-.word-tile { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border: 2px solid #3d5361; border-radius: 6px; font: bold clamp(22px, 7vw, 30px) verdana, sans-serif; text-transform: uppercase; }
+.word-row { display: grid; grid-template-columns: repeat(5, var(--tile, clamp(44px, 14vw, 58px))); gap: 6px; }
+.word-tile { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border: 2px solid #3d5361; border-radius: 6px; font: bold calc(var(--tile, 52px) * .5) verdana, sans-serif; text-transform: uppercase; }
 .word-tile.filled { border-color: #7c9cec; }
 .word-tile.c, .word-key.c { background: #2f9e55; border-color: #2f9e55; color: #fff; }
 .word-tile.p, .word-key.p { background: #c9a227; border-color: #c9a227; color: #fff; }
@@ -2006,5 +2006,65 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .trivia-option.wrong { background: #b6403c; border-color: #b6403c; }
 .trivia-option:disabled { opacity: 1; color: #fff; }
 .trivia-why { min-height: 20px; margin: 12px 0 8px; font-size: 14px; color: rgb(205, 218, 228); }
-.word-done .trivia-score { font-size: 36px; font-weight: bold; margin: 16px 0 4px; }
-.word-done .trivia-marks { font-size: 22px; letter-spacing: 2px; }
+
+/* ---- Compact menu (game pages): the buttons fold behind a hamburger ---- */
+.site-nav-menu-toggle { display: none; }
+.site-nav.compact .site-nav-menu-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; margin-left: auto;
+    border: 1px solid #0275d8; border-radius: 50%; background: transparent; color: #7c9cec;
+}
+.site-nav.compact .site-nav-links { display: none; }
+.site-nav.compact.open .site-nav-links { display: flex; }
+.site-nav.compact .site-nav-search { margin-left: 0; }
+@media (max-width: 767.98px) {
+    .site-nav.compact { grid-template-columns: 1fr auto auto; }
+    .site-nav.compact .site-nav-menu-toggle { grid-column: 2; grid-row: 1; margin-left: 0; }
+    .site-nav.compact .site-nav-search-toggle { grid-column: 3; }
+    .site-nav.compact.open .site-nav-links { display: grid; }
+}
+
+/* ---- Game pages: title with icon, share button, screen fit ---- */
+.game-title { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 2px 0 2px; font-size: 24px; color: #7c9cec; }
+.game-title small { font-size: 15px; }
+.game-share { margin-top: 14px; padding: 9px 26px; border: 1px solid #7c9cec; border-radius: 22px; background: transparent; color: #7c9cec; font: 16px verdana, sans-serif; }
+.game-share:hover, .game-share:focus { background: #7c9cec; color: #1f2d35; }
+.game-foot { margin-top: 10px !important; font-size: 12px; }
+.game-card { display: flex; align-items: center; gap: 14px; }
+.game-card .game-icon { flex: none; }
+.game-fit .word-game { padding-top: 0; }
+.game-fit .word-help { margin: 0 0 8px; }
+.game-fit .word-message { margin: 6px 0 2px; min-height: 20px; }
+@media (max-width: 767.98px) {
+    body.game-fit:not(.menu-open) { overflow: hidden; height: 100dvh; }
+    .game-fit .site-nav { margin-bottom: 4px; }
+    .word-key { height: clamp(40px, 6.5vh, 54px); }
+}
+.conn-game { text-transform: lowercase; }
+.conn-tile { text-transform: lowercase; font-size: clamp(11px, 3.4vw, 15px); }
+.conn-tile.long { font-size: clamp(10px, 2.9vw, 13px); }
+.conn-tile.leaving { animation: conn-leave .45s ease-in forwards; }
+@keyframes conn-leave { to { transform: translateY(-28px) scale(.6); opacity: 0; } }
+.conn-bar.forming { animation: conn-form .5s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes conn-form { from { transform: scaleY(.2) scaleX(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---- Trivia: lowercase, timer bar, review arrows ---- */
+.trivia-game { text-transform: lowercase; }
+.trivia-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.trivia-arrow { min-width: 64px; height: 44px; padding: 0 16px; border: 1px solid #7c9cec; border-radius: 22px; background: transparent; color: #7c9cec; font-size: 20px; }
+.trivia-arrow.small { height: 36px; font-size: 14px; margin-top: 14px; }
+.trivia-points { color: #6fcf7f; font-weight: bold; }
+.trivia-done { text-align: center; }
+.trivia-score { font-size: 44px; font-weight: bold; margin: 18px 0 6px; }
+.trivia-score small { font-size: 18px; color: rgb(179, 197, 210); }
+.trivia-marks { white-space: pre-line; font-size: 24px; letter-spacing: 3px; line-height: 1.5; margin-bottom: 22px; }
+.trivia-timer { position: fixed; left: 0; right: 0; bottom: 0; height: 30px; background: #1a262d; border-top: 1px solid #2f424d; z-index: 50; padding-bottom: env(safe-area-inset-bottom); }
+.trivia-timer-bar { height: 100%; width: 100%; background: #2f9e55; transition: width .1s linear; }
+.trivia-timer-bar.low { background: #d9534f; }
+.trivia-timer span { position: absolute; right: 12px; top: 5px; color: #fff; font-size: 13px; font-weight: bold; }
+.trivia-game { padding-bottom: 48px; }
+.trivia-option, .trivia-arrow, .conn-game button { text-transform: lowercase; }
+.game-pill { min-width: 86px; height: 36px; padding: 0 14px; border: 1px solid #5a6f7c; border-radius: 18px; background: transparent; color: #dfe8ee; font: 14px verdana, sans-serif; }
+.game-pill.main { border-color: #7c9cec; color: #7c9cec; }
+.game-pill.main:not(:disabled):hover { background: #7c9cec; color: #1f2d35; }
+.game-pill:disabled { opacity: .45; }

@@ -7,93 +7,148 @@
 </head>
 
 <body>
-    {% include "partials/nav.html" %}
+    {% include "partials/nav.html" with compact=True %}
 
-<main class="trivia-game" id="trivia-game" data-number="{{number}}">
-    <h1 class="list-title">market trivia {% if number %}<small class="muted">#{{number}}</small>{% endif %}</h1>
+<main class="trivia-game" id="trivia-game" data-day="{{day}}">
+    <h1 class="game-title">{% include "partials/game_icon.html" with slug="trivia" size=24 %}trivia {% if day %}<small class="muted">{{day}}</small>{% endif %}</h1>
     {% if puzzle %}
     <p class="trivia-progress" id="trivia-progress"></p>
     <div class="trivia-card" id="trivia-card">
         <p class="trivia-q" id="trivia-q"></p>
         <div class="trivia-options" id="trivia-options"></div>
         <p class="trivia-why" id="trivia-why"></p>
-        <button type="button" class="btn btn-custom btn-sm" id="trivia-next" hidden>next</button>
+        <div class="trivia-nav" id="trivia-nav" hidden>
+            <button type="button" class="trivia-arrow" id="trivia-back" aria-label="previous question">&larr;</button>
+            <span class="trivia-points" id="trivia-points"></span>
+            <button type="button" class="trivia-arrow" id="trivia-next" aria-label="next question">&rarr;</button>
+        </div>
     </div>
-    <div class="word-done" id="trivia-done" hidden>
+    <div class="trivia-done" id="trivia-done" hidden>
         <p class="trivia-score" id="trivia-score"></p>
         <p class="trivia-marks" id="trivia-marks"></p>
-        <button type="button" class="btn btn-custom" id="trivia-share">share score</button>
+        <button type="button" class="game-share" id="trivia-share">share score</button>
         <p class="word-message" id="trivia-message" role="status"></p>
-        <p class="muted">New quiz at midnight (New York time).</p>
+        <button type="button" class="trivia-arrow small" id="trivia-review" aria-label="review your answers">&larr; review</button>
+        <p class="muted game-foot">new quiz at midnight new york time</p>
     </div>
     {{ puzzle|json_script:"trivia-data" }}
     {% else %}
-    <p class="word-help">Today's quiz is on its way. Check back in a bit.</p>
+    <p class="word-help">today's quiz is on its way, check back in a bit</p>
     {% endif %}
 </main>
 
 {% if puzzle %}
+<div class="trivia-timer" id="trivia-timer" hidden><div class="trivia-timer-bar" id="trivia-timer-bar"></div><span id="trivia-timer-text"></span></div>
 <script src="{% static 'games/share.js' %}"></script>
 <script>
 (function () {
     var data = JSON.parse(document.getElementById("trivia-data").textContent);
-    var number = document.getElementById("trivia-game").dataset.number;
+    var day = document.getElementById("trivia-game").dataset.day;
     var qs = data.questions;
+    var SECONDS = 20, PER_QUESTION = 100 / qs.length;
     var storeKey = "nx-trivia-" + data.date;
-    var answers = JSON.parse(localStorage.getItem(storeKey) || "[]");
-    var optionsBox = document.getElementById("trivia-options");
-    var next = document.getElementById("trivia-next");
+    var saved = JSON.parse(localStorage.getItem(storeKey) || "null");
+    // {answers: [{choice, secs}], started: {index: time the question was first shown}}
+    var state = Array.isArray(saved) ? { answers: saved.map(function (n) { return { choice: n, secs: 0 }; }), started: {} } : (saved || { answers: [], started: {} });
+    var view = Math.min(state.answers.length, qs.length);
+    var ticker = null;
+    var el = function (id) { return document.getElementById(id); };
+    var optionsBox = el("trivia-options");
 
-    function marks() { return answers.map(function (a, i) { return a === qs[i].answer ? "💰" : "❌"; }); }
+    function save() { localStorage.setItem(storeKey, JSON.stringify(state)); }
+    function tidy(text) { return String(text || "").trim().replace(/\.+$/, ""); }
+    function points(i) {
+        var a = state.answers[i];
+        if (!a || a.choice !== qs[i].answer) { return 0; }
+        // Full marks for an instant answer, one point off for every 2 seconds used.
+        return Math.max(0, Math.round(PER_QUESTION - Math.floor(a.secs / 2) * PER_QUESTION / 10));
+    }
+    function total() { var t = 0; for (var i = 0; i < state.answers.length; i++) { t += points(i); } return t; }
+    function marks() { return state.answers.map(function (a, i) { return a.choice === qs[i].answer ? "💰" : "❌"; }); }
+
+    function stopTimer() { clearInterval(ticker); ticker = null; el("trivia-timer").hidden = true; }
+
+    function answer(choice) {
+        var i = state.answers.length;
+        var secs = Math.min(SECONDS, (Date.now() - state.started[i]) / 1000);
+        state.answers.push({ choice: choice, secs: Math.round(secs * 10) / 10 });
+        save();
+        stopTimer();
+        show();
+    }
+
+    function startTimer(i) {
+        if (!state.started[i]) { state.started[i] = Date.now(); save(); }
+        var bar = el("trivia-timer-bar"), text = el("trivia-timer-text");
+        el("trivia-timer").hidden = false;
+        function tick() {
+            var left = SECONDS - (Date.now() - state.started[i]) / 1000;
+            if (left <= 0) { answer(-1); return; }
+            bar.style.width = (left / SECONDS * 100) + "%";
+            bar.className = "trivia-timer-bar" + (left < 6 ? " low" : "");
+            text.textContent = Math.ceil(left) + "s";
+        }
+        tick();
+        ticker = setInterval(tick, 100);
+    }
 
     function show() {
-        var i = answers.length;
-        if (i >= qs.length) { return finish(); }
-        document.getElementById("trivia-progress").textContent = "Question " + (i + 1) + " of " + qs.length;
-        document.getElementById("trivia-q").textContent = qs[i].q;
-        document.getElementById("trivia-why").textContent = "";
-        next.hidden = true;
+        if (view >= qs.length) { return finish(); }
+        el("trivia-card").hidden = false;
+        el("trivia-done").hidden = true;
+        var q = qs[view], a = state.answers[view];
+        el("trivia-progress").textContent = "question " + (view + 1) + " of " + qs.length;
+        el("trivia-q").textContent = q.q;
         optionsBox.innerHTML = "";
-        qs[i].options.forEach(function (text, n) {
+        q.options.forEach(function (text, n) {
             var b = document.createElement("button");
             b.type = "button";
             b.className = "trivia-option";
             b.textContent = text;
             b.dataset.n = n;
+            if (a) {
+                b.disabled = true;
+                if (n === q.answer) { b.classList.add("right"); } else if (n === a.choice) { b.classList.add("wrong"); }
+            }
             optionsBox.appendChild(b);
         });
+        if (a) {
+            var lead = a.choice === q.answer ? "right, " : a.choice === -1 ? "out of time, " : "not quite, ";
+            el("trivia-why").textContent = lead + tidy(q.why).replace(/^./, function (c) { return c.toLowerCase(); });
+            el("trivia-points").textContent = "+" + points(view);
+            el("trivia-nav").hidden = false;
+            el("trivia-back").style.visibility = view > 0 ? "visible" : "hidden";
+            el("trivia-next").textContent = view === qs.length - 1 && state.answers.length === qs.length ? "score \u2192" : "\u2192";
+        } else {
+            el("trivia-why").textContent = "";
+            el("trivia-nav").hidden = true; // no going back while the clock runs on a new question
+            startTimer(view);
+        }
     }
 
     optionsBox.addEventListener("click", function (e) {
         var b = e.target.closest(".trivia-option");
-        var i = answers.length;
-        if (!b || !next.hidden || i >= qs.length) { return; }
-        var n = b.dataset.n * 1;
-        answers.push(n);
-        localStorage.setItem(storeKey, JSON.stringify(answers));
-        Array.prototype.forEach.call(optionsBox.children, function (o, k) {
-            o.disabled = true;
-            if (k === qs[i].answer) { o.classList.add("right"); } else if (k === n) { o.classList.add("wrong"); }
-        });
-        document.getElementById("trivia-why").textContent = (n === qs[i].answer ? "Right! " : "Not quite. ") + qs[i].why;
-        next.textContent = i + 1 === qs.length ? "see score" : "next";
-        next.hidden = false;
+        if (!b || b.disabled || state.answers[view] || view !== state.answers.length) { return; }
+        answer(b.dataset.n * 1);
     });
-    next.addEventListener("click", show);
+    el("trivia-back").addEventListener("click", function () { if (view > 0) { view--; show(); } });
+    el("trivia-next").addEventListener("click", function () { view++; show(); });
+    el("trivia-review").addEventListener("click", function () { view = qs.length - 1; show(); });
 
     function finish() {
-        var m = marks(), right = m.filter(function (x) { return x === "💰"; }).length;
-        document.getElementById("trivia-card").hidden = true;
-        document.getElementById("trivia-progress").textContent = "";
-        document.getElementById("trivia-done").hidden = false;
-        document.getElementById("trivia-score").textContent = right + " / " + qs.length;
-        document.getElementById("trivia-marks").textContent = m.join("");
+        stopTimer();
+        el("trivia-card").hidden = true;
+        el("trivia-progress").textContent = "";
+        el("trivia-done").hidden = false;
+        el("trivia-score").innerHTML = total() + "<small> / 100</small>";
+        var m = marks();
+        el("trivia-marks").textContent = m.slice(0, 5).join("") + "\n" + m.slice(5).join("");
     }
 
-    document.getElementById("trivia-share").addEventListener("click", function () {
-        var m = marks(), right = m.filter(function (x) { return x === "💰"; }).length;
-        var text = "nixreenr market trivia #" + number + " " + right + "/" + qs.length + "\n" + m.slice(0, 5).join("") + "\n" + m.slice(5).join("") + "\nnixreenr.com/trivia";
-        window.nxShare(text, document.getElementById("trivia-message"));
+    el("trivia-share").addEventListener("click", function () {
+        var m = marks();
+        var text = "nixreenr trivia " + day + " " + total() + "/100\n" + m.slice(0, 5).join("") + "\n" + m.slice(5).join("") + "\nnixreenr.com/trivia";
+        window.nxShare(text, el("trivia-message"));
     });
     show();
 })();

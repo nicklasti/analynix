@@ -54,7 +54,8 @@ TRIVIA_PROMPT = (
     "(e.g. which stock jumped most and why, what a report showed, which sector led). Each "
     "question must be answerable from what you're given, with three believable wrong "
     "options from the same category. Mix easy and hard. Under 20 words per question, "
-    "short options, only one correct. Never invent facts.\n\n"
+    "short options, only one correct. Never invent facts. Whenever you name a company, add "
+    "its ticker in parentheses, e.g. Nvidia (NVDA). Write the why without a final period.\n\n"
     'Reply with a JSON object: {"questions": [{"q": question, "options": [4 strings], '
     '"answer": index 0-3 of the right option, "why": one short sentence explaining it}, '
     "... exactly 10]}."

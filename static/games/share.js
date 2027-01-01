@@ -4,7 +4,7 @@ window.nxShare = function (text, messageEl) {
         navigator.share({ text: text }).catch(function () {});
     } else if (navigator.clipboard) {
         navigator.clipboard.writeText(text).then(function () {
-            if (messageEl) { messageEl.textContent = "Copied! Paste it anywhere."; }
+            if (messageEl) { messageEl.textContent = "copied, paste it anywhere"; }
         });
     } else {
         window.prompt("Copy your score:", text);

@@ -11,12 +11,15 @@
 
 <div class="container-fluid">
     <section class="section games-page">
-        <h1 class="list-title">Games</h1>
+        <h1 class="list-title">games</h1>
         <div class="games-list">
             {% for game in games %}
-            <a class="game-card" href="./{{game.slug}}">
-                <span class="game-name">{{game.name}}</span>
-                <span class="game-blurb">{{game.blurb}}</span>
+            <a class="game-card" href="./{{game.url}}">
+                {% include "partials/game_icon.html" with slug=game.slug size=40 %}
+                <span class="game-text">
+                    <span class="game-name">{{game.name}}</span>
+                    <span class="game-blurb">{{game.blurb}}</span>
+                </span>
             </a>
             {% endfor %}
         </div>
