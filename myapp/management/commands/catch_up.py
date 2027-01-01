@@ -61,9 +61,6 @@ CATCH_UP = {
     # Year's Day; Jan 2's run is skipped). It fills the Biggest Movers list (after prices)
     # and Spotlight (market brief).
     "movers-2027-01": (["update_movers", "update_all --if-older-than 1"], []),
-    # Jan 1, 2027: what people on X say about the trending stocks (Grok). Waits for the
-    # XAI_API_KEY secret: not marked done until it works.
-    "x-2027-01": (["update_x_takes --strict"], []),
 }
 
 

@@ -176,9 +176,6 @@ LOGGING = {
 # are graded on the quantitative metrics alone.
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-5.4-mini")
-# xAI's Grok, which can search X: takeaways from posts about the trending stocks.
-XAI_API_KEY = os.environ.get("XAI_API_KEY", "")
-XAI_MODEL = os.environ.get("XAI_MODEL", "grok-4-fast")
 
 # Seconds to wait between requests to finviz / Yahoo so they don't block us.
 # (finviz started blocking after about 50 requests a minute with a 1 s delay.)

@@ -35,16 +35,3 @@ class SkipTests(SimpleTestCase):
         self.assertTrue(skipped(datetime(2027, 1, 1, 22, 30, tzinfo=UTC), ("update_prices",)))
         self.assertFalse(skipped(datetime(2027, 1, 9, 6, 0, tzinfo=UTC), ("update_all",)))
         self.assertFalse(skipped(datetime(2027, 1, 4, 22, 30, tzinfo=UTC), ("update_prices",)))
-
-
-class XTakeTests(SimpleTestCase):
-    def test_parse(self):
-        from myapp.pipeline.x_takes import _text, parse_reply
-
-        text = 'Here you go:\n```json\n{"line": "Talk of a new deal.", "points": ["A", "B", "C", "D"]}\n```'
-        self.assertEqual(parse_reply(text), {"line": "Talk of a new deal.", "points": ["A", "B", "C"]})
-        self.assertIsNone(parse_reply('{"line": "", "points": []}'))
-        self.assertIsNone(parse_reply("nothing"))
-        data = {"output": [{"type": "x_search_call"}, {"type": "message", "content": [{"type": "output_text", "text": "hi"}]}]}
-        self.assertEqual(_text(data), "hi")
-        self.assertEqual(_text({"choices": [{"message": {"content": "yo"}}]}), "yo")
