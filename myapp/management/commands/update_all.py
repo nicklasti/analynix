@@ -60,7 +60,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--skip-prices", action="store_true")
-        parser.add_argument("--skip-ebitda", action="store_true")
+        parser.add_argument("--skip-ebitda", action="store_true", help="No longer used (kept for old commands).")
         parser.add_argument("--skip-news", action="store_true")
         parser.add_argument("--skip-ai", action="store_true")
         parser.add_argument("--skip-reports", action="store_true")
@@ -113,9 +113,9 @@ class Command(BaseCommand):
         if not options["skip_reports"]:
             steps.append(("update_reports", {}))
             steps.append(("update_earnings", {}))
-        # EBITDA last: it takes hours, and last week's numbers are fine in the meantime.
-        if not options["skip_ebitda"]:
-            steps += [("update_ebitda", {}), ("grade_stocks", {})]
+        # Regrade with the new statements (EBITDA growth comes from them; the old one-page-
+        # per-stock finviz EBITDA step took three hours and is no longer run).
+        steps.append(("grade_stocks", {}))
         # Save this week's grades and rerun the back-test for the Track record page.
         steps.append(("track_record", {}))
         for number, (name, kwargs) in enumerate(steps):

@@ -72,3 +72,15 @@ class DailyGameTests(SimpleTestCase):
         self.assertIsNone(clean_trivia({"questions": [q] * 5}))
         bad = dict(q, answer=4)
         self.assertIsNone(clean_trivia({"questions": [bad] * 10}))
+
+
+class EbitdaTests(SimpleTestCase):
+    def test_growth_from_statements(self):
+        from myapp.grading import ebitda_growth_from
+
+        table = lambda values: {"income": {"rows": [{"label": "EBITDA", "values": values}]}}
+        self.assertAlmostEqual(ebitda_growth_from(table([80, 100, 125])), 0.25)
+        self.assertAlmostEqual(ebitda_growth_from(table([100, 150, None])), 0.5)  # blank latest year skipped
+        self.assertIsNone(ebitda_growth_from(table([-10, 20])))  # off a loss
+        self.assertIsNone(ebitda_growth_from(table([20])))
+        self.assertIsNone(ebitda_growth_from({}))

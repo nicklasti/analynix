@@ -102,7 +102,7 @@ class Metric:
 METRICS = (
     Metric("revenue", "grade", "Revenue (TTM)", True),
     Metric("rev_growth", "rev_growth_grade", "Revenue growth (TTM)", True),
-    Metric("ebitda_growth", "ebitda_growth_grade", "EBITDA growth (TTM)", True),
+    Metric("ebitda_growth", "ebitda_growth_grade", "EBITDA growth (last year)", True),
     Metric("eps_growth_fwd", "eps_growth_fwd_grade", "EPS growth (Fwd)", True),
     Metric("profit", "profit_grade", "Earnings (TTM)", True),
     Metric("profit_margin", "profit_margin_grade", "Profit margin (TTM)", True),
@@ -453,6 +453,15 @@ def quality_values(financials, roe_percent=None):
         if not looks_like_split(ratio):
             values["share_change"] = ratio - 1
     return values
+
+
+def ebitda_growth_from(financials):
+    """Growth of EBITDA in the latest fiscal year over the year before, from the yearly
+    statements (CompanyReport.financials). None without both years or off a loss."""
+    latest, before = _last_two(_statement_row(financials, "income", "EBITDA"))
+    if latest is None or before is None or before <= 0:
+        return None
+    return latest / before - 1
 
 
 def momentum_from_closes(closes):

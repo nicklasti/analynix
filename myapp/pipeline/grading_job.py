@@ -16,6 +16,7 @@ from myapp.grading import (
     StockData,
     current_ai_grade,
     grade_stocks,
+    ebitda_growth_from,
     momentum_from_closes,
     metric_values,
     quality_values,
@@ -39,6 +40,7 @@ INPUT_FIELDS = (
     "up_down_volume",
     "revenue",
     "rev_growth_float",
+    "ebitda_growth",
     "ebitda_growth_float",
     "eps_growth_fwd_float",
     "profit",
@@ -62,6 +64,8 @@ INPUT_FIELDS = (
 )
 
 OUTPUT_FIELDS = [m.grade_field for m in METRICS] + [
+    "ebitda_growth",
+    "ebitda_growth_float",
     "overall_grade",
     "overall_grade_num",
     "peer_groups",
@@ -114,6 +118,11 @@ def regrade_all():
     data = []
     quality_inputs = {}
     for stock in stocks:
+        financials = statements.get(stock.name)
+        if financials and (financials.get("income") or {}).get("rows"):
+            growth = ebitda_growth_from(financials)
+            stock.ebitda_growth_float = _rounded4(growth)
+            stock.ebitda_growth = percent(growth)
         values = metric_values(stock)
         quality_inputs[stock.name] = quality_values(statements.get(stock.name), _fact(stock, "ROE"))
         values.update(quality_inputs[stock.name])

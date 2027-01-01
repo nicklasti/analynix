@@ -67,6 +67,8 @@ CATCH_UP = {
     "games-2027-01": (["make_games"], []),
     # Better puzzle and Spotlight prompts: redo today's games and the Spotlight lists.
     "games-2027-01b": (["make_games --force", "update_market"], []),
+    # EBITDA growth now comes from the yearly statements (no more three-hour finviz step).
+    "ebitda-2027-01": (["grade_stocks"], []),
 }
 
 
