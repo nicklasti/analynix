@@ -41,8 +41,10 @@ CONNECTIONS_PROMPT = (
     "(here TANK and STOCK are red herrings: a tank is also an animal-ish army word, STOCK also "
     "fits 'things a stock can do' at a glance).\n\n"
     'Reply with a JSON object: {"groups": [{"title": short group name, "words": [4 entries]}, '
-    '... 4 groups, easiest first]}. Write entries and titles in lowercase, except acronyms '
-    "and tickers, which stay in capitals (IPO, CPI, NVDA)."
+    '... 4 groups, easiest first]}. '
+    "Writing style: everything lowercase, as if always mid-sentence: no capital at the "
+    "start, and names lowercase too (nvidia, the fed, wall street). Only acronyms and "
+    "tickers stay in capitals (USD, CPI, IPO, NVDA)."
 )
 
 TRIVIA_PROMPT = (
@@ -57,7 +59,10 @@ TRIVIA_PROMPT = (
     "options from the same category. Mix easy and hard. Under 20 words per question, "
     "short options, only one correct. Never invent facts. Whenever you name a company, add "
     "its ticker in parentheses, e.g. Nvidia (NVDA), in the question, the options and the why. "
-    "Keep acronyms in capitals (CPI, GDP, EIA). Write the why without a final period.\n\n"
+    "Write the why without a final period.\n"
+    "Writing style: everything lowercase, as if always mid-sentence: no capital at the "
+    "start, and names lowercase too (nvidia, the fed, wall street). Only acronyms and "
+    "tickers stay in capitals (USD, CPI, IPO, NVDA).\n\n"
     'Reply with a JSON object: {"questions": [{"q": question, "options": [4 strings], '
     '"answer": index 0-3 of the right option, "why": one short sentence explaining it}, '
     "... exactly 10]}."
@@ -140,7 +145,7 @@ def make_connections(client, on):
 TICKER_PROMPT = (
     "Here is a quiz as JSON. After every publicly traded company named in a question, an "
     "option or a why, add its stock ticker in parentheses, e.g. Nvidia (NVDA), unless it is "
-    "already there. Keep acronyms in capitals. Change nothing else: same questions, same "
+    "already there. Change nothing else, including the lowercase style: same questions, same "
     "order, same answers. Reply with the same JSON shape."
 )
 

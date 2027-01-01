@@ -2040,7 +2040,7 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
     .game-fit .site-nav { margin-bottom: 4px; }
     .word-key { height: clamp(40px, 6.5vh, 54px); }
 }
-.conn-tile { text-transform: none; font-size: clamp(11px, 3.4vw, 15px); }
+.conn-tile { text-transform: uppercase; font-size: clamp(11px, 3.4vw, 15px); }
 .conn-tile.long { font-size: clamp(10px, 2.9vw, 13px); }
 .conn-tile.leaving { animation: conn-leave .45s ease-in forwards; }
 @keyframes conn-leave { to { transform: translateY(-28px) scale(.6); opacity: 0; } }
@@ -2067,7 +2067,10 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .game-pill.main:not(:disabled):hover { background: #7c9cec; color: #1f2d35; }
 .game-pill:disabled { opacity: .45; }
 .word-key.back { font-size: 24px; }
-.site-nav-title { color: #0275d8; font: bold 19px/1 verdana, sans-serif; letter-spacing: .02em; }
+/* Unbounded Black (SIL Open Font License), only the letters of "games": the closest
+   match to the lettering in the nixreenr logo. */
+@font-face { font-family: "Unbounded Games"; src: url("games/unbounded-games.woff2") format("woff2"); font-display: swap; }
+.site-nav-title { color: #0274d8; font: 900 var(--nav-title-size, 14px)/1 "Unbounded Games", verdana, sans-serif; }
 @media (min-width: 768px) { .site-nav.compact .site-nav-title { position: absolute; left: 50%; transform: translateX(-50%); } .site-nav { position: relative; } }
 @media (max-width: 767.98px) {
     .site-nav { position: relative; }
