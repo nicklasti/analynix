@@ -384,6 +384,10 @@ def update_market(with_ai=True):
         candidates = trending_candidates(moves)
         if candidates:
             brief = {**brief, "trending": {"ticker": candidates[0]["ticker"], "reason": ""}}
+    if with_ai and brief.get("trending_stocks") and brief.get("date") == on.isoformat():
+        from .x_takes import add_x_takes
+
+        add_x_takes(brief["trending_stocks"], on)
     if brief:
         SiteFact.put("market_brief", brief)
     log.info("Market brief: %s; trending %s", brief.get("date"), (brief.get("trending") or {}).get("ticker"))

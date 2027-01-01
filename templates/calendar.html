@@ -71,6 +71,12 @@
                         <span class="sentiment sentiment-{{item.sentiment}}">{{item.sentiment|capfirst}}</span>
                     </div>
                     <p>{{item.why}}</p>
+                    {% if item.x_line or item.x_points %}
+                    <details class="x-take">
+                        <summary><span class="x-label">On X</span> {{item.x_line|default:"What people are saying"}}</summary>
+                        {% if item.x_points %}<ul>{% for point in item.x_points %}<li>{{point}}</li>{% endfor %}</ul>{% endif %}
+                    </details>
+                    {% endif %}
                 </li>
                 {% endfor %}
             </ul>
