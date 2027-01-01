@@ -20,7 +20,7 @@ from .models import CompanyReport, GroupStats, SiteFact, StockInfo, StockSummary
 from .page_cache import cached_page
 from .display import price_return, squeeze_verdict, statement_tables
 from .stats import PERFORMANCE_MORE, SHARES_ROWS, VALUATION_MORE, fact_number, fact_rows
-from .pipeline.formatting import percent
+from .pipeline.formatting import human_format, percent
 from .pipeline.market import today as market_today
 from .pipeline.market import report_date, trending_ticker
 from .pipeline.news import recent_news
@@ -818,7 +818,7 @@ def sparkline(closes, width=84, height=26):
 
 
 MOVER_SIDES = (("up", "Gainers"), ("down", "Losers"))
-MOVER_UNITS = (("pct", "%"), ("usd", "$"))
+MOVER_UNITS = (("pct", "%"), ("usd", "$ mkt cap"))
 MOVER_PERIODS = (("day", "Day"), ("week", "Week"), ("month", "Month"))
 MOVERS_SHOWN = 50
 
@@ -832,19 +832,32 @@ def _choice(request, key, options):
 def movers(request):
     """The rated stocks that moved most over the last day, week or month."""
     side, unit, period = _choice(request, "side", MOVER_SIDES), _choice(request, "unit", MOVER_UNITS), _choice(request, "period", MOVER_PERIODS)
-    field = f"{period}_{unit}"
-    grades = dict(StockSummary.objects.filter(overall_rank__isnull=False).values_list("name", "overall_grade"))
-    names = dict(StockSummary.objects.filter(overall_rank__isnull=False).values_list("name", "company_name"))
-    rows = [r for r in (SiteFact.get("movers", {}) or {}).get("rows", []) if r.get(field) is not None and r["name"] in grades]
-    rows.sort(key=lambda r: r[field], reverse=side == "up")
-    rows = [r for r in rows if (r[field] > 0 if side == "up" else r[field] < 0)][:MOVERS_SHOWN]
+    summary = {
+        name: (grade, company, cap)
+        for name, grade, company, cap in StockSummary.objects.filter(overall_rank__isnull=False).values_list("name", "overall_grade", "company_name", "mkt_cap")
+    }
+    pct_field = f"{period}_pct"
+    rows = []
+    for row in (SiteFact.get("movers", {}) or {}).get("rows", []):
+        pct = row.get(pct_field)
+        if pct is None or row["name"] not in summary:
+            continue
+        grade, company, cap = summary[row["name"]]
+        if unit == "usd":
+            if not cap:
+                continue
+            # Market value gained or lost: today's value minus what it was then.
+            change = cap * (1 - 1 / (1 + pct / 100))
+        else:
+            change = pct
+        rows.append({**row, "grade_letter": grade, "company": company, "change": change})
+    rows.sort(key=lambda r: r["change"], reverse=side == "up")
+    rows = [r for r in rows if (r["change"] > 0 if side == "up" else r["change"] < 0)][:MOVERS_SHOWN]
     for row in rows:
-        change = row[field]
-        row["grade"] = grade_button(grades[row["name"]])
-        row["company"] = names.get(row["name"], "")
+        change = row["change"]
+        row["grade"] = grade_button(row["grade_letter"])
         row["chart"] = sparkline(row.get("spark"))
-        row["change"] = change
-        row["change_text"] = f"{change:+.2f}%" if unit == "pct" else (f"+${change:,.2f}" if change >= 0 else f"-${-change:,.2f}")
+        row["change_text"] = f"{change:+.2f}%" if unit == "pct" else ("+" if change >= 0 else "-") + "$" + human_format(abs(change))
     keep = {"side": side, "unit": unit, "period": period}
 
     def tabs(param, options):
@@ -856,6 +869,7 @@ def movers(request):
 
     context = {
         "rows": rows,
+        "unit": unit,
         "tab_groups": [tabs("side", MOVER_SIDES), tabs("period", MOVER_PERIODS), tabs("unit", MOVER_UNITS)],
     }
     return render(request, "movers.html", context)

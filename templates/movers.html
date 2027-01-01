@@ -24,7 +24,7 @@
                             <th scope="col">Stock</th>
                             <th scope="col" title="Overall grade">Grade</th>
                             <th scope="col">Past week</th>
-                            <th scope="col">Change</th>
+                            <th scope="col">{% if unit == "usd" %}Mkt cap{% else %}Change{% endif %}</th>
                         </tr>
                     </thead>
                     <tbody>
