@@ -1,0 +1,28 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+<div class="container-fluid">
+    <section class="section games-page">
+        <h1 class="list-title">Games</h1>
+        <div class="games-list">
+            {% for game in games %}
+            <a class="game-card" href="./{{game.slug}}">
+                <span class="game-name">{{game.name}}</span>
+                <span class="game-blurb">{{game.blurb}}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+
+{% include "pwa/install_prompt.html" %}
+</body>
+</html>

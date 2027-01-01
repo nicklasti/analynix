@@ -61,6 +61,8 @@ CATCH_UP = {
     # Year's Day; Jan 2's run is skipped). It fills the Biggest Movers list (after prices)
     # and Spotlight (market brief).
     "movers-2027-01": (["update_movers", "update_all --if-older-than 1"], []),
+    # Jan 1, 2027: the longer Spotlight lists (up to 40 a side, from the 400 biggest stocks).
+    "spotlight-2027-01": (["update_market"], []),
 }
 
 

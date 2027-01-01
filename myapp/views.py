@@ -906,6 +906,61 @@ def spotlight(request):
 
 
 @cached_page
+def leaders(request):
+    """The best and worst rated stock in every industry."""
+    side = _choice(request, "side", (("top", "Leaders"), ("bottom", "Laggards")))
+    rows = list(
+        StockSummary.objects.filter(overall_rank__isnull=False, industry_rank__isnull=False)
+        .exclude(industry="")
+        .values("name", "company_name", "sector", "industry", "overall_grade", "industry_rank", "industry_count")
+    )
+    best = {}
+    for row in rows:
+        key = row["industry"]
+        better = row["industry_rank"] < best[key]["industry_rank"] if key in best else True
+        if side == "bottom":
+            better = row["industry_rank"] > best[key]["industry_rank"] if key in best else True
+        if better:
+            best[key] = row
+    picks = sorted(best.values(), key=lambda r: (r["sector"], r["industry"]))
+    for pick in picks:
+        pick["grade"] = grade_button(pick["overall_grade"])
+    groups = []
+    for pick in picks:
+        if not groups or groups[-1]["sector"] != pick["sector"]:
+            groups.append({"sector": pick["sector"], "rows": []})
+        groups[-1]["rows"].append(pick)
+    tabs = [[{"label": label, "href": "?" if value == "top" else f"?side={value}", "active": value == side} for value, label in (("top", "Leaders"), ("bottom", "Laggards"))]]
+    return render(request, "leaders.html", {"groups": groups, "side": side, "tab_groups": tabs})
+
+
+GAMES = (
+    {"slug": "word", "name": "market word", "blurb": "Guess the five-letter market word in six tries. New word every day."},
+)
+
+
+def games(request):
+    return render(request, "games.html", {"games": GAMES})
+
+
+def word_game(request):
+    """The daily market word (same for everyone, new at midnight New York time)."""
+    import base64
+
+    from .games import puzzle_number, word_for
+
+    on = market_today()
+    answer = word_for(on)
+    context = {
+        "number": puzzle_number(on),
+        "day": on.isoformat(),
+        # Lightly hidden so a glance at the page source doesn't spoil it.
+        "code": base64.b64encode(answer[::-1].encode()).decode(),
+    }
+    return render(request, "word.html", context)
+
+
+@cached_page
 def shortsqueeze(request):
     """The stocks with the most days to cover (shares sold short / average daily volume)."""
     stocks, filters = _filtered(request, StockSummary.objects.filter(dtc__isnull=False), short_float=True)

@@ -254,13 +254,7 @@ BRIEF_PROMPT = (
     '"trending_candidates" list that are most in the news or moving most this week: {"ticker", '
     '"why": 1-2 sentences on what is going on with the company and why it is in focus, '
     '"sentiment": how it is being discussed and traded this week, exactly one of "bullish", '
-    '"bearish" or "mixed"}.\n'
-    '"loved": 4-8 objects for the stocks from "trending_candidates" that investors are most '
-    'excited about this week for good reasons (strong results, big wins, upgrades, a rally on '
-    'real news): {"ticker", "why": one short sentence}.\n'
-    '"hated": 4-8 objects for the candidates getting the most heat this week for bad reasons '
-    '(misses, lawsuits, downgrades, a sell-off on real news): {"ticker", "why": one short sentence}. '
-    'A stock can be in only one of the two lists.'
+    '"bearish" or "mixed"}.'
 )
 
 
@@ -282,7 +276,7 @@ def _big_company_news(on, count=BIG_COMPANIES):
     return news, moves
 
 
-def trending_candidates(moves, count=35):
+def trending_candidates(moves, count=25):
     """The big stocks most in the news or moving most this week."""
     scored = sorted(moves, key=lambda m: m["headlines"] * 2 + abs(m["week_change_pct"]), reverse=True)
     return scored[:count]
@@ -335,16 +329,6 @@ def write_brief(client, model, on, calendar, headlines, news, moves):
             "sentiment": sentiment if sentiment in ("bullish", "bearish", "mixed") else "mixed",
         })
     trending = trending[:8]
-    spotlight = {}
-    for side in ("loved", "hated"):
-        picks = []
-        for item in reply.get(side) or []:
-            ticker = str((item or {}).get("ticker") or "").upper().strip() if isinstance(item, dict) else ""
-            if ticker in by_ticker and ticker not in {p["ticker"] for p in picks} and not any(
-                ticker == p["ticker"] for p in spotlight.get("loved", [])
-            ):
-                picks.append({"ticker": ticker, "company": by_ticker[ticker].get("company", ""), "why": str(item.get("why") or "").strip()})
-        spotlight[side] = picks[:8]
     first = trending[0] if trending else {"ticker": candidates[0]["ticker"] if candidates else "", "why": ""}
     return {
         "date": on.isoformat(),
@@ -352,13 +336,76 @@ def write_brief(client, model, on, calendar, headlines, news, moves):
         "summary": str(reply.get("summary") or "").strip(),
         "themes": themes,
         "trending_stocks": trending,
-        "loved": spotlight["loved"],
-        "hated": spotlight["hated"],
         # The top one, for the home page.
         "trending": {"ticker": first["ticker"], "reason": first.get("why", "")},
         "model": model,
         "version": BRIEF_VERSION,
     }
+
+
+SPOTLIGHT_POOL = 400  # biggest stocks whose week of headlines Spotlight reads
+SPOTLIGHT_SIZE = 40  # picks per side at most
+SPOTLIGHT_PROMPT = (
+    "You pick stocks for the Spotlight page of a stock website for beginner investors. "
+    "You get today's date and, for each of the biggest US stocks, its move this week and "
+    "this week's headlines. Only use what you are given; never invent news.\n\n"
+    "Reply with a JSON object:\n"
+    '"loved": up to 40 objects, most talked-about first, for stocks getting attention this '
+    "week for good reasons (strong results, big deals, upgrades, new products, a rally on "
+    'real news): {"ticker", "why": one short sentence, under 18 words, on what happened}.\n'
+    '"hated": up to 40 objects, same form, for stocks under fire for bad reasons (misses, '
+    "cut outlooks, lawsuits, probes, downgrades, a sell-off on real news).\n"
+    "Only stocks with a clear story in the headlines; a stock goes in one list at most. "
+    "Aim for 20-40 in each list."
+)
+
+
+def spotlight_candidates(on, count=SPOTLIGHT_POOL):
+    """The biggest stocks with this week's headlines and move, for Spotlight."""
+    rows = (
+        StockInfo.objects.filter(mkt_cap__isnull=False)
+        .order_by(F("mkt_cap").desc(nulls_last=True))
+        .values_list("name", "company_name", "stock_news", "key_facts")[:count]
+    )
+    since = (on - timedelta(days=7)).isoformat()
+    out = []
+    for name, company, saved, facts in rows:
+        items = [i for i in recent_news(saved or [], days=max(8, (date.today() - on).days + 8), ticker=name, company=company) if (i.get("Date") or "") >= since]
+        if not items:
+            continue
+        week = fact_number((facts or {}).get("Perf Week")) if isinstance(facts, dict) else None
+        out.append({"ticker": name, "company": company, "week_change_pct": week, "headlines": [str(i.get("Article") or "")[:140] for i in items[:4]]})
+    return out
+
+
+def write_spotlight(client, model, on):
+    """{"loved": [...], "hated": [...]} picked from the week's headlines."""
+    candidates = spotlight_candidates(on)
+    if not candidates:
+        return None
+    response = client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": SPOTLIGHT_PROMPT},
+            {"role": "user", "content": json.dumps({"today": on.isoformat(), "stocks": candidates})},
+        ],
+        response_format={"type": "json_object"},
+    )
+    reply = json.loads(response.choices[0].message.content or "{}")
+    by_ticker = {c["ticker"]: c for c in candidates}
+    seen, lists = set(), {}
+    for side in ("loved", "hated"):
+        picks = []
+        for item in reply.get(side) or []:
+            if not isinstance(item, dict):
+                continue
+            ticker = str(item.get("ticker") or "").upper().strip()
+            if ticker not in by_ticker or ticker in seen:
+                continue
+            seen.add(ticker)
+            picks.append({"ticker": ticker, "company": by_ticker[ticker]["company"], "why": str(item.get("why") or "").strip()})
+        lists[side] = picks[:SPOTLIGHT_SIZE]
+    return lists
 
 
 def update_market(with_ai=True):
@@ -384,6 +431,15 @@ def update_market(with_ai=True):
         candidates = trending_candidates(moves)
         if candidates:
             brief = {**brief, "trending": {"ticker": candidates[0]["ticker"], "reason": ""}}
+    if with_ai and settings.OPENAI_API_KEY and brief:
+        from openai import OpenAI
+
+        try:
+            lists = write_spotlight(OpenAI(api_key=settings.OPENAI_API_KEY, max_retries=4, timeout=180), settings.OPENAI_MODEL, on)
+            if lists:
+                brief = {**brief, **lists}
+        except Exception as error:
+            log.warning("Spotlight failed: %s", error)
     if brief:
         SiteFact.put("market_brief", brief)
     log.info("Market brief: %s; trending %s", brief.get("date"), (brief.get("trending") or {}).get("ticker"))

@@ -1,0 +1,53 @@
+{% load static analynix %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+    {% include "partials/ad.html" %}
+
+<div class="container-fluid align-items-center justify-content-center">
+    <section class="section">
+        <div class="row mt-3">
+            <div class="col-md-12">
+                <h1 class="list-title">Leaders</h1>
+                {% include "partials/list_tabs.html" %}
+                <div class="table-scroll">
+                <table class="table table-hover stock-list mini-list leaders-list">
+                    <thead>
+                        <tr>
+                            <th scope="col">Industry</th>
+                            <th scope="col">{% if side == "bottom" %}Lowest rated{% else %}Top rated{% endif %}</th>
+                            <th scope="col" title="Overall grade">Grade</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for group in groups %}
+                        <tr class="leaders-sector"><th colspan="3" scope="colgroup">{{group.sector}}</th></tr>
+                        {% for row in group.rows %}
+                        <tr>
+                            <td class="leaders-industry">{{row.industry}} <small class="muted">({{row.industry_count}})</small></td>
+                            <td><a class="stock-link" href="./overview?text={{row.name}}">{% logo row.name 20 %}<span>{{row.name}}</span></a><span class="company-under">{{row.company_name}}</span></td>
+                            <td>{{row.grade}}</td>
+                        </tr>
+                        {% endfor %}
+                        {% empty %}
+                        <tr><td colspan="3" class="list-empty">No grades yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+{% include "pwa/install_prompt.html" %}
+    {% include "partials/ad.html" %}
+</body>
+</html>

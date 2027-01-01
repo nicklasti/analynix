@@ -1,0 +1,170 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body>
+    {% include "partials/nav.html" %}
+
+<main class="word-game" id="word-game" data-number="{{number}}" data-code="{{code}}" data-words="{% static 'games/words5.txt' %}">
+    <h1 class="list-title">market word <small class="muted">#{{number}}</small></h1>
+    <p class="word-help">Guess the market word in 6 tries. 💰 right spot · 🪙 in the word · ❌ not in it</p>
+    <div class="word-grid" id="word-grid" aria-live="polite"></div>
+    <p class="word-message" id="word-message" role="status"></p>
+    <div class="word-done" id="word-done" hidden>
+        <button type="button" class="btn btn-custom" id="word-share">share score</button>
+        <p class="muted">New word at midnight (New York time).</p>
+    </div>
+    <div class="word-keys" id="word-keys"></div>
+</main>
+
+<script>
+(function () {
+    var root = document.getElementById("word-game");
+    var number = root.dataset.number;
+    var answer = atob(root.dataset.code).split("").reverse().join("");
+    var grid = document.getElementById("word-grid");
+    var keysBox = document.getElementById("word-keys");
+    var message = document.getElementById("word-message");
+    var storeKey = "nx-word-" + number;
+    var saved = JSON.parse(localStorage.getItem(storeKey) || "{}");
+    var guesses = saved.guesses || [];
+    var current = "";
+    var words = null;
+    var done = false;
+    var ROWS = 6, LEN = 5;
+
+    fetch(root.dataset.words).then(function (r) { return r.text(); }).then(function (text) {
+        words = new Set(text.split("\n"));
+    }).catch(function () { words = null; });
+
+    function score(guess) {
+        // "c" right spot, "p" elsewhere in the word, "a" not in it (repeated letters counted properly)
+        var result = ["a", "a", "a", "a", "a"], left = {};
+        for (var i = 0; i < LEN; i++) {
+            if (guess[i] === answer[i]) { result[i] = "c"; } else { left[answer[i]] = (left[answer[i]] || 0) + 1; }
+        }
+        for (var j = 0; j < LEN; j++) {
+            if (result[j] !== "c" && left[guess[j]]) { result[j] = "p"; left[guess[j]]--; }
+        }
+        return result;
+    }
+
+    var rows = [];
+    for (var r = 0; r < ROWS; r++) {
+        var row = document.createElement("div");
+        row.className = "word-row";
+        for (var c = 0; c < LEN; c++) {
+            var tile = document.createElement("span");
+            tile.className = "word-tile";
+            row.appendChild(tile);
+        }
+        grid.appendChild(row);
+        rows.push(row);
+    }
+
+    var keyEls = {};
+    ["QWERTYUIOP", "ASDFGHJKL", "+ZXCVBNM-"].forEach(function (line) {
+        var row = document.createElement("div");
+        row.className = "word-key-row";
+        line.split("").forEach(function (ch) {
+            var key = document.createElement("button");
+            key.type = "button";
+            key.className = "word-key" + (ch === "+" || ch === "-" ? " wide" : "");
+            key.textContent = ch === "+" ? "enter" : ch === "-" ? "⌫" : ch;
+            key.dataset.key = ch === "+" ? "Enter" : ch === "-" ? "Backspace" : ch;
+            row.appendChild(key);
+            keyEls[ch] = key;
+        });
+        keysBox.appendChild(row);
+    });
+
+    function paint() {
+        var best = {};
+        rows.forEach(function (row, r) {
+            var word = r < guesses.length ? guesses[r] : r === guesses.length ? current : "";
+            var marks = r < guesses.length ? score(guesses[r]) : null;
+            Array.prototype.forEach.call(row.children, function (tile, i) {
+                tile.textContent = word[i] || "";
+                tile.className = "word-tile" + (word[i] ? " filled" : "") + (marks ? " " + marks[i] : "");
+                if (marks) {
+                    var rank = { c: 3, p: 2, a: 1 }[marks[i]];
+                    if ((best[word[i]] || 0) < rank) { best[word[i]] = rank; }
+                }
+            });
+        });
+        Object.keys(keyEls).forEach(function (ch) {
+            var rank = best[ch];
+            keyEls[ch].className = keyEls[ch].className.replace(/ (c|p|a)$/, "") + (rank ? " " + { 3: "c", 2: "p", 1: "a" }[rank] : "");
+        });
+    }
+
+    function finish() {
+        done = true;
+        var won = guesses[guesses.length - 1] === answer;
+        message.textContent = won ? ["Genius!", "Brilliant!", "Great call!", "Nice trade!", "Solid.", "Phew!"][guesses.length - 1] : "The word was " + answer;
+        document.getElementById("word-done").hidden = false;
+    }
+
+    function save() {
+        localStorage.setItem(storeKey, JSON.stringify({ guesses: guesses }));
+    }
+
+    function submit() {
+        if (current.length < LEN) { flash("Not enough letters"); return; }
+        if (words && !words.has(current) && current !== answer) { flash("Not in the word list"); return; }
+        guesses.push(current);
+        current = "";
+        save();
+        paint();
+        if (guesses[guesses.length - 1] === answer || guesses.length === ROWS) { finish(); }
+    }
+
+    function flash(text) {
+        message.textContent = text;
+        rows[guesses.length].classList.add("shake");
+        setTimeout(function () { rows[guesses.length].classList.remove("shake"); if (!done) { message.textContent = ""; } }, 900);
+    }
+
+    function press(key) {
+        if (done) { return; }
+        if (key === "Enter") { submit(); }
+        else if (key === "Backspace") { current = current.slice(0, -1); paint(); }
+        else if (/^[A-Za-z]$/.test(key) && current.length < LEN) { current += key.toUpperCase(); paint(); }
+    }
+
+    keysBox.addEventListener("click", function (e) {
+        var key = e.target.closest(".word-key");
+        if (key) { press(key.dataset.key); }
+    });
+    document.addEventListener("keydown", function (e) {
+        if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === "INPUT") { return; }
+        press(e.key);
+    });
+
+    document.getElementById("word-share").addEventListener("click", function () {
+        var won = guesses[guesses.length - 1] === answer;
+        var lines = guesses.map(function (g) {
+            return score(g).map(function (m) { return { c: "💰", p: "🪙", a: "❌" }[m]; }).join("");
+        });
+        var text = "nixreenr market word #" + number + " " + (won ? guesses.length : "X") + "/6\n" + lines.join("\n") + "\nnixreenr.com/word";
+        if (navigator.share) {
+            navigator.share({ text: text }).catch(function () {});
+        } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(function () { message.textContent = "Copied! Paste it anywhere."; });
+        } else {
+            window.prompt("Copy your score:", text);
+        }
+    });
+
+    paint();
+    if (guesses.length && (guesses[guesses.length - 1] === answer || guesses.length === ROWS)) { finish(); }
+})();
+</script>
+
+{% include "pwa/install_prompt.html" %}
+</body>
+</html>
