@@ -46,8 +46,9 @@
     var data = JSON.parse(document.getElementById("trivia-data").textContent);
     var day = document.getElementById("trivia-game").dataset.day;
     var qs = data.questions;
-    var SECONDS = 20, PER_QUESTION = 100 / qs.length;
-    var storeKey = "nx-trivia-" + data.date;
+    var SECONDS = 40; // 10 points for an instant answer, 1 off for every 4 seconds used
+    // Saved per quiz, so a quiz remade on the same day starts fresh.
+    var storeKey = "nx-trivia2-" + data.date + "-" + qs.map(function (q) { return q.q; }).join("|").length;
     var saved = JSON.parse(localStorage.getItem(storeKey) || "null");
     // {answers: [{choice, secs}], started: {index: time the question was first shown}}
     var state = Array.isArray(saved) ? { answers: saved.map(function (n) { return { choice: n, secs: 0 }; }), started: {} } : (saved || { answers: [], started: {} });
@@ -58,11 +59,11 @@
 
     function save() { localStorage.setItem(storeKey, JSON.stringify(state)); }
     function tidy(text) { return String(text || "").trim().replace(/\.+$/, ""); }
+    // 1 point for every 4 whole seconds left: answer in 8s -> 8, 12s -> 7, 36s -> 1.
+    function worth(secs) { return Math.max(0, Math.floor((SECONDS - Math.floor(secs)) / 4)); }
     function points(i) {
         var a = state.answers[i];
-        if (!a || a.choice !== qs[i].answer) { return 0; }
-        // Full marks for an instant answer, one point off for every 2 seconds used.
-        return Math.max(0, Math.round(PER_QUESTION - Math.floor(a.secs / 2) * PER_QUESTION / 10));
+        return a && a.choice === qs[i].answer ? worth(a.secs) : 0;
     }
     function total() { var t = 0; for (var i = 0; i < state.answers.length; i++) { t += points(i); } return t; }
     function marks() { return state.answers.map(function (a, i) { return a.choice === qs[i].answer ? "💰" : "❌"; }); }
@@ -86,11 +87,12 @@
             var left = SECONDS - (Date.now() - state.started[i]) / 1000;
             if (left <= 0) { answer(-1); return; }
             bar.style.width = (left / SECONDS * 100) + "%";
-            bar.className = "trivia-timer-bar" + (left < 6 ? " low" : "");
-            text.textContent = Math.ceil(left) + "s";
+            bar.className = "trivia-timer-bar" + (left < 10 ? " low" : "");
+            var pts = worth(SECONDS - left);
+            text.textContent = Math.ceil(left) + "s \u00b7 " + pts + " pt" + (pts === 1 ? "" : "s");
         }
         tick();
-        ticker = setInterval(tick, 100);
+        ticker = setInterval(tick, 50);
     }
 
     function show() {

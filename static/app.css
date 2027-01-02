@@ -2056,10 +2056,10 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .trivia-score { font-size: 44px; font-weight: bold; margin: 18px 0 6px; }
 .trivia-score small { font-size: 18px; color: rgb(179, 197, 210); }
 .trivia-marks { white-space: pre-line; font-size: 24px; letter-spacing: 3px; line-height: 1.5; margin-bottom: 22px; }
-.trivia-timer { position: fixed; left: 0; right: 0; bottom: 0; height: 30px; background: #1a262d; border-top: 1px solid #2f424d; z-index: 50; padding-bottom: env(safe-area-inset-bottom); }
-.trivia-timer-bar { height: 100%; width: 100%; background: #2f9e55; transition: width .1s linear; }
+.trivia-timer { position: fixed; left: 0; right: 0; bottom: 0; height: calc(34px + env(safe-area-inset-bottom)); background: #1a262d; border-top: 1px solid #2f424d; z-index: 50; padding-bottom: env(safe-area-inset-bottom); }
+.trivia-timer-bar { height: 34px; width: 100%; background: #2f9e55; transition: width .05s linear, background-color .3s; }
 .trivia-timer-bar.low { background: #d9534f; }
-.trivia-timer span { position: absolute; right: 12px; top: 5px; color: #fff; font-size: 13px; font-weight: bold; }
+.trivia-timer span { position: absolute; right: 12px; top: 8px; color: #fff; font-size: 13px; font-weight: bold; }
 .trivia-game { padding-bottom: 48px; }
 .trivia-arrow, .game-pill { text-transform: lowercase; }
 .game-pill { min-width: 86px; height: 36px; padding: 0 14px; border: 1px solid #5a6f7c; border-radius: 18px; background: transparent; color: #dfe8ee; font: 14px verdana, sans-serif; }

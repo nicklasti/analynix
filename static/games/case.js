@@ -9,6 +9,7 @@
 
     function keepCaps(word, allCaps) {
         var core = word.replace(/^[^A-Za-z0-9&]+|[^A-Za-z0-9&]+$/g, "");
+        if (/^[A-Z]o[A-Z]$/.test(core)) { return true; } // MoM, YoY, QoQ
         if (!/[A-Z]/.test(core) || core !== core.toUpperCase()) { return false; }
         if (allCaps) { return !!KNOWN[core]; }
         return core.replace(/[^A-Za-z]/g, "").length >= 2 || /[0-9&]/.test(core);

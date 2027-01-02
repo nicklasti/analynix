@@ -67,6 +67,8 @@ CATCH_UP = {
     "spotlight-love-2027-01": (["update_market"], []),
     # And once more for the longer write-up in each row's dropdown.
     "spotlight-detail-2027-01": (["update_market"], []),
+    # A fresh trivia quiz to try the 40-second timer (word and categories are kept).
+    "trivia-redo-2027-01": (["make_games --force --only trivia"], []),
     # Jan 1, 2027: the first daily connections puzzle and trivia quiz.
     "games-2027-01": (["make_games"], []),
     # Better puzzle and Spotlight prompts: redo today's games and the Spotlight lists.

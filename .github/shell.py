@@ -1,8 +1,13 @@
-from django.test import Client
-r = Client(HTTP_HOST="nixreenr.com").get("/trivia")
-html = r.content.decode()
-print("CHK status", r.status_code, "timer" , "trivia-timer" in html, "points fn", "PER_QUESTION" in html, "len", len(html))
-import re
-print("CHK css has timer:", open("/app/static/app.css").read().count("trivia-timer") if __import__("os").path.exists("/app/static/app.css") else "n/a")
-from django.conf import settings
-print("CHK static root", settings.STATIC_ROOT)
+import time
+from myapp.models import SiteFact
+from myapp.pipeline.market import today
+key = f"game_trivia:{today().isoformat()}"
+first = (SiteFact.get(key) or {}).get("questions", [{}])[0].get("q")
+for _ in range(40):
+    q = SiteFact.get(key) or {}
+    if q.get("questions") and q["questions"][0].get("q") != first:
+        break
+    time.sleep(15)
+print("CHK", key, "changed:", q["questions"][0].get("q") != first)
+for x in q.get("questions", []):
+    print("CHK", x["q"], "|", " / ".join(x["options"]), "|", x["why"])

@@ -44,7 +44,7 @@ CONNECTIONS_PROMPT = (
     '... 4 groups, easiest first]}. '
     "Writing style: everything lowercase, as if always mid-sentence: no capital at the "
     "start, and names lowercase too (nvidia, the fed, wall street). Only acronyms and "
-    "tickers stay in capitals (USD, CPI, IPO, NVDA)."
+    "tickers stay in capitals (USD, CPI, IPO, NVDA), and so do abbreviations like M/M, Y/Y, MoM, YoY, QoQ, EPS."
 )
 
 TRIVIA_PROMPT = (
@@ -62,7 +62,7 @@ TRIVIA_PROMPT = (
     "Write the why without a final period.\n"
     "Writing style: everything lowercase, as if always mid-sentence: no capital at the "
     "start, and names lowercase too (nvidia, the fed, wall street). Only acronyms and "
-    "tickers stay in capitals (USD, CPI, IPO, NVDA).\n\n"
+    "tickers stay in capitals (USD, CPI, IPO, NVDA), and so do abbreviations like M/M, Y/Y, MoM, YoY, QoQ, EPS.\n\n"
     'Reply with a JSON object: {"questions": [{"q": question, "options": [4 strings], '
     '"answer": index 0-3 of the right option, "why": one short sentence explaining it}, '
     "... exactly 10]}."
@@ -196,14 +196,17 @@ def make_trivia(client, on):
     return False
 
 
-def make_games(on=None, force=False):
-    """Today's connections and trivia (skips one that already exists). Returns what was made."""
+def make_games(on=None, force=False, only=None):
+    """Today's connections and trivia (skips one that already exists; `only` limits it to
+    one game). Returns what was made."""
     on = on or today()
     if not settings.OPENAI_API_KEY:
         return {}
     client = _client()
     made = {}
     for name, maker in (("connections", make_connections), ("trivia", make_trivia)):
+        if only and name != only:
+            continue
         if not force and SiteFact.get(f"game_{name}:{on.isoformat()}"):
             made[name] = "already"
             continue
