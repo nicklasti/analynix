@@ -48,23 +48,28 @@ CONNECTIONS_PROMPT = (
 )
 
 TRIVIA_PROMPT = (
-    "You write a daily 10-question multiple-choice quiz about the last day in the stock "
-    "market for a stock website. You get the date, the biggest stock moves, a summary of "
-    "the week, the economic calendar and the latest business headlines. Only ask about "
-    "markets: stocks and their moves, earnings, deals, sectors, indexes, rates, the Fed, "
-    "the economy, commodities, crypto, well-known companies and their leaders. Skip "
-    "general world news and obscure places or people. Good questions teach something "
-    "(e.g. which stock jumped most and why, what a report showed, which sector led). Each "
-    "question must be answerable from what you're given, with three believable wrong "
-    "options from the same category. Mix easy and hard. Under 20 words per question, "
-    "short options, only one correct. Never invent facts. Whenever you name a company, add "
-    "its ticker in parentheses, e.g. Nvidia (NVDA), in the question, the options and the why. "
-    "Never repeat a question from avoid_questions.\n"
-    "The why teaches: write for someone who only knows the basics of stocks and the "
-    "economy. In 2-3 short sentences, give the answer with its context, spell out any "
-    "acronym and say in plain words what it is (e.g. CPI, the consumer price index, tracks "
-    "what everyday things cost), and end with a takeaway they can use, like why it matters "
-    "for stocks or how to read it. No final period.\n"
+    "You write a daily 10-question multiple-choice quiz for a stock website whose readers "
+    "follow markets and want to be challenged. Mix two kinds of question:\n"
+    "1. About 5 on general market knowledge worth knowing: market history and famous "
+    "episodes (crashes, bubbles, record days, landmark deals and IPOs), how markets and the "
+    "economy work (the Fed and its tools, bonds and yields, options, short selling, "
+    "earnings, valuation measures, index rules and makeup), market structure and "
+    "regulation, famous investors, and notable companies and their history. These should "
+    "be hard to guess: specific, not trivia anyone would know, but facts a serious investor "
+    "should know. Use only facts you are sure of.\n"
+    "2. About 5 on the latest news, from what you're given: what a report showed, what a "
+    "deal or decision was, why something moved, which sector or industry led or lagged. "
+    "Don't ask which single stock rose or fell the most, and don't ask anything that's just "
+    "a number read off a list.\n"
+    "Three believable wrong options from the same category, only one right answer, under 20 "
+    "words per question, short options. Never invent facts. Whenever you name a company, add "
+    "its ticker in parentheses, e.g. Nvidia (NVDA), in the question, the options and the "
+    "why. Never repeat or closely reword a question from avoid_questions.\n"
+    "The why: 1-2 sentences, informational, written for a smart reader. Confirm the answer "
+    "and add one useful fact or bit of context that goes beyond the question. Don't explain "
+    "things any investor knows, don't define common terms (stock, index, the fed, CPI, EPS), "
+    "and only spell out an acronym if it's uncommon. Neutral, factual tone: no hype, no "
+    "jokes, no exclamation marks, no advice, no talking to the reader. No final period.\n"
     "Writing style: everything lowercase, as if always mid-sentence: no capital at the "
     "start, and names lowercase too (nvidia, the fed, wall street). Only acronyms and "
     "tickers stay in capitals (USD, CPI, IPO, NVDA), and so do abbreviations like M/M, Y/Y, MoM, YoY, QoQ, EPS.\n\n"
@@ -130,15 +135,30 @@ def clean_trivia(reply):
 
 
 def shuffle_options(questions):
-    """Put each right answer in a random spot (the AI tends to put it first)."""
+    """Put each right answer in a truly random spot, spread so no letter shows up more than
+    3 times in a quiz (the AI tends to put the answer first)."""
     import random
 
+    rand = random.SystemRandom()
+    spots = [0, 1, 2, 3] * 3
+    rand.shuffle(spots)
     out = []
-    for q in questions:
-        order = list(range(4))
-        random.Random(q["q"]).shuffle(order)
-        out.append({**q, "options": [q["options"][i] for i in order], "answer": order.index(q["answer"])})
+    for n, q in enumerate(questions):
+        wrong = [o for i, o in enumerate(q["options"]) if i != q["answer"]]
+        rand.shuffle(wrong)
+        spot = spots[n % len(spots)]
+        options = wrong[:spot] + [q["options"][q["answer"]]] + wrong[spot:]
+        out.append({**q, "options": options, "answer": spot})
     return out
+
+
+def recent_questions(on, days=30):
+    """Questions from the last month's quizzes, so they don't come back."""
+    asked = []
+    for n in range(1, days + 1):
+        quiz = SiteFact.get(f"game_trivia:{(on - timedelta(days=n)).isoformat()}") or {}
+        asked += [q["q"] for q in quiz.get("questions") or []]
+    return asked
 
 
 def recent_titles(on, days=21):
@@ -207,7 +227,7 @@ def make_trivia(client, on):
     old = SiteFact.get(key) or {}
     # A quiz remade on the same day gets all new questions.
     retired = (old.get("retired") or []) + [q["q"] for q in old.get("questions") or []]
-    payload["avoid_questions"] = retired
+    payload["avoid_questions"] = retired + recent_questions(on)
     for _ in range(2):
         questions = clean_trivia(_ask(client, TRIVIA_PROMPT, payload))
         if questions:

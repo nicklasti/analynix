@@ -108,6 +108,10 @@ class ShuffleTests(TestCase):
         out = shuffle_options(qs)
         self.assertTrue(all(q["options"][q["answer"]] == "right" for q in out))
         self.assertGreater(len({q["answer"] for q in out}), 1)
+        # Spread out: no letter more than 3 times in a 10-question quiz.
+        for _ in range(20):
+            spots = [q["answer"] for q in shuffle_options(qs[:10])]
+            self.assertLessEqual(max(spots.count(n) for n in range(4)), 3)
 
 
 class RankingSortTests(TestCase):
