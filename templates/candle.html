@@ -47,7 +47,7 @@
     // his Twitter and Truth Social accounts), in static/games/candle-posts.json.
     var POSTS = [];
     fetch(document.getElementById("candle-game").dataset.posts).then(function (r) { return r.json(); })
-        .then(function (list) { POSTS = list; state.holes.forEach(function (h) { h.posts = [post(fits(h.top)), post(fits(1 - h.bottom))]; }); draw(); });
+        .then(function (list) { POSTS = list; state.holes.forEach(function (h) { h.posts = [post(fits(h.top), "-"), post(fits(1 - h.bottom), "+")]; }); draw(); });
     var CANDLE_X = 0.3;                                 // share of the width
 
     var state, last = 0, raf = 0;
@@ -88,18 +88,22 @@
         var jag = [];
         for (var i = 0; i <= 8; i++) { jag.push(Math.random() * 0.018); }
         state.holes.push({ x: atX, top: center - gap / 2, bottom: center + gap / 2, passed: false, jag: jag,
-            posts: [post(fits(center - gap / 2)), post(fits(1 - center - gap / 2))] });
+            posts: [post(fits(center - gap / 2), "-"), post(fits(1 - center - gap / 2), "+")] });
     }
 
-    var deck = [];
+    // Bad news hangs from the top, good news rises from the bottom.
+    var decks = { "+": [], "-": [] };
     // About how many characters fit in a hole of this height (share of the chart).
     function fits(height) {
         var rows = Math.floor((height * H - 40) / 10), perRow = Math.floor((HOLE_W * H - 10) / 5.4);
         return Math.max(0, rows) * perRow * 0.8;
     }
-    function post(room) {
+    function post(room, mood) {
         if (!POSTS.length) { return null; }
-        if (!deck.length) { deck = POSTS.slice().sort(function () { return Math.random() - 0.5; }); }
+        var deck = decks[mood];
+        if (!deck.length) {
+            deck = decks[mood] = POSTS.filter(function (p) { return p.s === mood; }).sort(function () { return Math.random() - 0.5; });
+        }
         var i = deck.length - 1;
         while (i >= 0 && deck[i].t.length > room) { i--; }
         if (i < 0) { return null; }  // nothing fits: leave this hole blank
