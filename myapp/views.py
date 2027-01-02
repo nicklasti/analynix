@@ -917,17 +917,28 @@ def love_scores(brief):
     return {t: 0.04 + 0.96 * (v - low) / (high - low) for t, v in raw.items()}
 
 
-def heart(fill, key):
-    """A heart filled from the bottom up to `fill` (0-1)."""
+HEART = "M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.3 5.3 3.3 1.7-2 3.1-3.3 5.3-3.3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"
+# Skull (round head, jaw) over crossed bones; eyes and nose are cut out.
+SKULL = ("M12 2.5c-4.1 0-7 2.9-7 6.6 0 2.2 1 3.8 2.5 4.8v2.3h9v-2.3c1.5-1 2.5-2.6 2.5-4.8 0-3.7-2.9-6.6-7-6.6z"
+         "M3.2 17.2l1.2-1.3 15.4 5.2-.9 1.5zM20.8 17.2l-1.2-1.3-15.4 5.2.9 1.5z")
+SKULL_HOLES = '<circle cx="9.2" cy="9.6" r="1.7"/><circle cx="14.8" cy="9.6" r="1.7"/><path d="M12 11.6l-1 2h2z"/>'
+
+
+def heart(fill, key, skull=False):
+    """A heart (or, for the hate side, a skull and crossbones) filled from the bottom up
+    to `fill` (0-1)."""
     from django.utils.safestring import mark_safe
 
-    path = "M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.3 5.3 3.3 1.7-2 3.1-3.3 5.3-3.3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"
-    top = 21 - 17 * fill
+    color = "#e8508a" if not skull else "#e0605c"
+    path, top_y, bottom_y = (SKULL, 2.5, 22.6) if skull else (HEART, 4.5, 21)
+    top = bottom_y - (bottom_y - top_y) * fill
+    holes = f'<g fill="#1f2d35">{SKULL_HOLES}</g>' if skull else ""
+    label = f"{round(fill * 100)}% {'hate' if skull else 'love'}"
     return mark_safe(
-        f'<svg class="love-heart" width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="{round(fill * 100)}% love">'
+        f'<svg class="love-heart" width="20" height="20" viewBox="0 0 24 24" role="img" aria-label="{label}">'
         f'<clipPath id="h-{key}"><rect x="0" y="{top:.1f}" width="24" height="24"/></clipPath>'
-        f'<path d="{path}" fill="#e8508a" clip-path="url(#h-{key})"/>'
-        f'<path d="{path}" fill="none" stroke="#e8508a" stroke-width="1.6"/></svg>'
+        f'<path d="{path}" fill="{color}" clip-path="url(#h-{key})"/>'
+        f'<path d="{path}" fill="none" stroke="{color}" stroke-width="1.2" stroke-linejoin="round"/>{holes}</svg>'
     )
 
 
@@ -949,16 +960,27 @@ def spotlight(request):
         closes[name] = [p for p in prices or [] if isinstance(p, (int, float)) and not math.isnan(p)][-6:]
     bars = SiteFact.get("spotlight_bars", {}) or {}
     love = love_scores(brief)
-    picks.sort(key=lambda p: love.get(p["ticker"], 0.5), reverse=side == "loved")
+    hated = side == "hated"
+    picks.sort(key=lambda p: love.get(p["ticker"], 0.5), reverse=not hated)
+    news = {}
+    for name, company, saved in StockInfo.objects.filter(name__in=tickers).values_list("name", "company_name", "stock_news"):
+        news[name] = (company, recent_news(saved or [], days=7, ticker=name, company=company)[:3])
+    rank = {g: i for i, g in enumerate(GRADES)}
     for pick in picks:
         pick["love"] = love.get(pick["ticker"], 0.5)
-        pick["heart"] = heart(pick["love"], pick["ticker"])
+        # The hate side shows how hated: the most hated is the fullest skull.
+        pick["score"] = 1 - pick["love"] if hated else pick["love"]
+        pick["heart"] = heart(pick["score"], pick["ticker"], skull=hated)
+        letter = grades.get(pick["ticker"], NO_GRADE)
+        pick["grade_rank"] = rank.get(letter, len(GRADES))
+        pick["company"], pick["news"] = news.get(pick["ticker"], (pick.get("company", ""), []))
         pick["grade"] = grade_button(grades.get(pick["ticker"], NO_GRADE))
         pick["chart"] = candles(bars.get(pick["ticker"])) or sparkline(closes.get(pick["ticker"]))
         week = closes.get(pick["ticker"]) or []
         pick["change"] = (week[-1] / week[0] - 1) * 100 if len(week) == 6 and week[0] else None
     context = {
         "picks": picks,
+        "hated": side == "hated",
         "brief_date": date.fromisoformat(brief["date"]) if brief.get("date") else None,
         "tab_groups": [[{"label": label, "href": f"?side={value}" if value != "loved" else "?", "active": value == side} for value, label in SPOTLIGHT_SIDES]],
     }

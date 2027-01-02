@@ -2085,3 +2085,20 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .spot-pct .up { color: #5cb85c; } .spot-pct .down { color: #d9534f; }
 .spot-love { text-align: center; padding-left: 2px !important; padding-right: 2px !important; }
 .love-heart { display: inline-block; vertical-align: middle; }
+.spot-list th button { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: bold; white-space: nowrap; }
+.spot-list th button.active { color: #f58cc4; }
+.sort-mark { font-size: 9px; margin-left: 3px; vertical-align: 1px; }
+.spot-row { cursor: pointer; }
+.spot-row td { vertical-align: middle; border-bottom: 1px solid #2f424d; }
+.spot-more { background: none; border: 0; color: #7c9cec; font-size: 14px; padding: 0 0 0 6px; transition: transform .2s; }
+.spot-row[aria-expanded="true"] .spot-more { transform: rotate(180deg); }
+.spot-detail td { background: #26363f; padding: 10px 14px 12px !important; font-size: 14px; line-height: 1.45; text-align: left; }
+.spot-detail p { margin: 0 0 6px; }
+.spot-company { color: rgb(179, 197, 210); font-size: 13px; }
+.spot-why-line { font-weight: bold; }
+.spot-news { margin: 4px 0 6px; padding-left: 18px; font-size: 13px; }
+.spot-news li { margin-bottom: 3px; }
+.spot-stats { font-size: 12px; margin: 0 !important; }
+.spot-list tbody + tbody { border-top: 0; }
+.spot-row td:first-child { white-space: nowrap; }
+.spot-list thead th { border-bottom: 1px solid #dfe8ee; }

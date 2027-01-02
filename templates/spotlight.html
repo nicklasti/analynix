@@ -17,30 +17,80 @@
             <div class="col-md-12">
                 {% include "partials/list_tabs.html" %}
                 <div class="table-scroll">
-                <table class="table table-hover stock-list mini-list">
+                <table class="table stock-list mini-list spot-list" id="spot-list">
                     <thead>
                         <tr>
-                            <th scope="col">Stock</th>
-                            <th scope="col" title="Overall grade">Grade</th>
-                            <th scope="col" title="How loved or hated, compared with the rest of the list">Love</th>
-                            <th scope="col">Past week</th>
-                            <th scope="col"></th>
+                            <th scope="col"><button type="button" data-sort="ticker">Stock</button></th>
+                            <th scope="col"><button type="button" data-sort="grade">Grade</button></th>
+                            <th scope="col" title="{% if hated %}How hated{% else %}How loved{% endif %}, compared with the rest of the list"><button type="button" data-sort="score" class="active" aria-sort="descending">{% if hated %}Hate{% else %}Love{% endif %}<span class="sort-mark">&#9660;</span></button></th>
+                            <th scope="col"><button type="button" data-sort="pct">Past week</button></th>
+                            <th scope="col"><button type="button" data-sort="pct">%</button></th>
                         </tr>
                     </thead>
-                    <tbody>
-                        {% for pick in picks %}
-                        <tr>
-                            <td><a class="stock-link" href="./overview?text={{pick.ticker}}">{% logo pick.ticker 20 %}<span>{{pick.ticker}}</span></a>{% if pick.why %}<span class="spotlight-why">{{pick.why}}</span>{% endif %}</td>
+                    {% for pick in picks %}
+                    <tbody class="spot-item" data-ticker="{{pick.ticker}}" data-grade="{{pick.grade_rank}}" data-score="{{pick.score|stringformat:'.4f'}}" data-pct="{% if pick.change is not None %}{{pick.change|stringformat:'.3f'}}{% else %}-9999{% endif %}">
+                        <tr class="spot-row" aria-expanded="false">
+                            <td><a class="stock-link" href="./overview?text={{pick.ticker}}">{% logo pick.ticker 20 %}<span>{{pick.ticker}}</span></a><button type="button" class="spot-more" aria-label="more about {{pick.ticker}}">&#9662;</button></td>
                             <td>{{pick.grade}}</td>
                             <td class="spot-love">{{pick.heart}}</td>
                             <td>{{pick.chart}}</td>
                             <td class="spot-pct">{% if pick.change is not None %}<span class="{% if pick.change >= 0 %}up{% else %}down{% endif %}">{% if pick.change >= 0 %}+{% endif %}{{pick.change|floatformat:1}}%</span>{% endif %}</td>
                         </tr>
-                        {% empty %}
-                        <tr><td colspan="5" class="list-empty">Nothing here yet. It fills in with the next market update.</td></tr>
-                        {% endfor %}
+                        <tr class="spot-detail" hidden>
+                            <td colspan="5">
+                                {% if pick.company %}<p class="spot-company">{{pick.company}}</p>{% endif %}
+                                {% if pick.why %}<p class="spot-why-line">{{pick.why}}</p>{% endif %}
+                                {% if pick.detail %}<p>{{pick.detail}}</p>{% endif %}
+                                {% if pick.news %}
+                                <ul class="spot-news">
+                                    {% for item in pick.news %}<li><a {% if item.Link %}href="{{item.Link}}" target="_blank" rel="noopener noreferrer"{% endif %}>{{item.Article}}</a>{% if item.Source %} <span class="muted">{{item.Source}}</span>{% endif %}</li>{% endfor %}
+                                </ul>
+                                {% endif %}
+                                <p class="spot-stats muted">{% if pick.buzz %}{{pick.buzz}} headline{{pick.buzz|pluralize}} this week{% endif %}{% if pick.buzz and pick.strength %} &middot; {% endif %}{% if pick.strength %}news strength {{pick.strength}}/10{% endif %}</p>
+                            </td>
+                        </tr>
                     </tbody>
+                    {% empty %}
+                    <tbody><tr><td colspan="5" class="list-empty">Nothing here yet. It fills in with the next market update.</td></tr></tbody>
+                    {% endfor %}
                 </table>
+<script>
+(function () {
+    var table = document.getElementById("spot-list");
+    // Tap a row (not the stock link) to open the details below it.
+    table.addEventListener("click", function (e) {
+        var row = e.target.closest(".spot-row");
+        if (!row || e.target.closest("a")) { return; }
+        var open = row.getAttribute("aria-expanded") !== "true";
+        row.setAttribute("aria-expanded", open ? "true" : "false");
+        row.nextElementSibling.hidden = !open;
+    });
+    // Tap a header to sort by it; tap again to flip the order.
+    var buttons = table.querySelectorAll("th button");
+    var firstWay = { ticker: 1, grade: 1, score: -1, pct: -1 }; // the natural first order for each
+    Array.prototype.forEach.call(buttons, function (button) {
+        button.addEventListener("click", function () {
+            var key = button.dataset.sort;
+            var way = button.classList.contains("active") ? -(button.dataset.way * 1 || firstWay[key]) : firstWay[key];
+            var items = Array.prototype.slice.call(table.querySelectorAll(".spot-item"));
+            items.sort(function (a, b) {
+                var x = a.dataset[key], y = b.dataset[key];
+                return (key === "ticker" ? x.localeCompare(y) : x - y) * way;
+            });
+            items.forEach(function (item) { table.appendChild(item); });
+            Array.prototype.forEach.call(buttons, function (other) {
+                var on = other.dataset.sort === key;
+                other.classList.toggle("active", on);
+                other.dataset.way = on ? way : "";
+                var mark = other.querySelector(".sort-mark");
+                if (mark) { mark.remove(); }
+                if (on) { other.insertAdjacentHTML("beforeend", '<span class="sort-mark">' + (way > 0 ? "&#9650;" : "&#9660;") + "</span>"); }
+            });
+        });
+    });
+    table.querySelector('th button[data-sort="score"]').dataset.way = -1;
+})();
+</script>
                 </div>
             </div>
         </div>

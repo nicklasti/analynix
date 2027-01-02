@@ -354,7 +354,8 @@ SPOTLIGHT_PROMPT = (
     "week for good reasons (strong results, big deals, upgrades, new products, a rally on "
     'real news): {"ticker", "why": one short sentence, under 18 words, on what happened, '
     '"strength": 1-10, how strong the news is for the stock (10 = huge, like a blowout quarter '
-    'or a buyout; 1 = minor)}.\n'
+    'or a buyout; 1 = minor), "detail": 2-3 short plain sentences with more context: the key '
+    'numbers, why it matters, what to watch next}.\n'
     '"hated": up to 40 objects, same form (strength = how bad the news is), for stocks getting heat this week: misses, cut '
     "outlooks, lawsuits, probes, downgrades, valuation worries, a sector sell-off, or a fall "
     "on real news. Look hard: most weeks have as many stocks under fire as in favor.\n"
@@ -411,7 +412,7 @@ def write_spotlight(client, model, on):
             except (TypeError, ValueError):
                 strength = 5
             picks.append({"ticker": ticker, "company": by_ticker[ticker]["company"], "why": str(item.get("why") or "").strip(),
-                          "strength": strength, "buzz": by_ticker[ticker].get("headline_count", 1)})
+                          "detail": str(item.get("detail") or "").strip(), "strength": strength, "buzz": by_ticker[ticker].get("headline_count", 1)})
         lists[side] = picks[:SPOTLIGHT_SIZE]
     return lists
 
