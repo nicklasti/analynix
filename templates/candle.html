@@ -203,9 +203,9 @@
         // The outer sheet's edge, wrapping diagonally round the roll.
         for (var we = 0; we < 2; we++) {
             var wy0 = mouth + 30 + we * (60 + r() * 60) + r() * 20, wy1 = wy0 + 16 + r() * 14;
-            g.strokeStyle = "rgba(0, 0, 0, .45)"; g.lineWidth = 2.2;
+            g.strokeStyle = "rgba(0, 0, 0, .22)"; g.lineWidth = 1.8;
             g.beginPath(); g.moveTo(L0 - 2, wy0 + 1.5); g.quadraticCurveTo(w * 0.4, wy0 + (wy1 - wy0) * 0.7 + 1.5, R0 + 2, wy1 + 1.5); g.stroke();
-            g.strokeStyle = "rgba(225, 233, 237, .3)"; g.lineWidth = 1;
+            g.strokeStyle = "rgba(225, 233, 237, .14)"; g.lineWidth = 0.8;
             g.beginPath(); g.moveTo(L0 - 2, wy0); g.quadraticCurveTo(w * 0.4, wy0 + (wy1 - wy0) * 0.7, R0 + 2, wy1); g.stroke();
         }
         g.restore();
