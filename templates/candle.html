@@ -121,33 +121,62 @@
         return lines;
     }
 
-    // A hole torn out of the chart, with a real post written small inside it, next to the gap.
+    // A rolled-up newspaper (dark, to match the site) with a real post printed on it.
+    // It hangs from the top or rises from the bottom; its rolled end faces the gap.
     function drawHole(h, p, left, right, y0, y1, atBottom) {
-        var edge = atBottom ? y0 : y1, sign = atBottom ? -1 : 1;
-        ctx.beginPath();
-        ctx.moveTo(left, atBottom ? y1 : y0);
-        ctx.lineTo(left, edge);
-        for (var j = 0; j < h.jag.length; j++) {
-            ctx.lineTo(left + (right - left) * j / (h.jag.length - 1), edge + sign * h.jag[j] * H);
-        }
-        ctx.lineTo(right, atBottom ? y1 : y0);
-        ctx.closePath();
-        var grad = ctx.createLinearGradient(left, 0, right, 0);
-        grad.addColorStop(0, "#070b0d"); grad.addColorStop(0.5, "#000"); grad.addColorStop(1, "#070b0d");
-        ctx.fillStyle = grad; ctx.fill();
-        ctx.strokeStyle = "#3a4f5b"; ctx.lineWidth = 1.5; ctx.stroke();
-        if (!p || y1 - y0 < 30) { return; }
+        var w = right - left, cap = w * 0.32, endY = atBottom ? y0 + cap / 2 : y1 - cap / 2;  // the oval stays inside the hit box
         ctx.save();
-        ctx.clip();
-        var pad = 5, w = right - left;
-        ctx.font = "bold 8px verdana, sans-serif";
+        // The roll: shaded like a cylinder.
+        var grad = ctx.createLinearGradient(left, 0, right, 0);
+        grad.addColorStop(0, "#1b252b"); grad.addColorStop(0.22, "#3b4a52"); grad.addColorStop(0.45, "#4a5a63");
+        grad.addColorStop(0.75, "#34424a"); grad.addColorStop(1, "#162026");
+        ctx.fillStyle = grad;
+        ctx.fillRect(left, atBottom ? endY : y0, w, atBottom ? y1 - endY : endY - y0);
+        // Faint newsprint columns and lines.
+        ctx.save();
+        ctx.beginPath(); ctx.rect(left, atBottom ? endY : y0, w, atBottom ? y1 - endY : endY - y0); ctx.clip();
+        ctx.strokeStyle = "rgba(160, 180, 190, .08)"; ctx.lineWidth = 1;
+        for (var ly = (atBottom ? endY : y0) + 4; ly < (atBottom ? y1 : endY); ly += 4) {
+            ctx.beginPath(); ctx.moveTo(left + w * 0.12, ly + .5); ctx.lineTo(left + w * 0.47, ly + .5);
+            ctx.moveTo(left + w * 0.53, ly + .5); ctx.lineTo(left + w * 0.88, ly + .5); ctx.stroke();
+        }
+        // The loose outer page edge, running down the roll.
+        ctx.strokeStyle = "rgba(0, 0, 0, .35)"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(left + w * 0.8, atBottom ? endY : y0); ctx.lineTo(left + w * 0.8, atBottom ? y1 : endY); ctx.stroke();
+        // A rubber band a little way back from the end.
+        var bandY = atBottom ? Math.min(y1 - 6, endY + Math.max(70, (y1 - endY) * 0.75)) : Math.max(y0 + 6, endY - Math.max(70, (endY - y0) * 0.75));
+        if (Math.abs(bandY - endY) < Math.abs((atBottom ? y1 : y0) - endY) - 4) {
+            ctx.fillStyle = "#8a4a3c"; ctx.fillRect(left, bandY - 2.5, w, 5);
+            ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(left, bandY - 2.5, w, 1.5);
+        }
+        ctx.restore();
+        // The rolled end: an oval with the paper spiral inside.
+        ctx.beginPath(); ctx.ellipse(left + w / 2, endY, w / 2, cap / 2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#56666f"; ctx.fill();
+        ctx.strokeStyle = "#1b252b"; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.strokeStyle = "rgba(20, 30, 36, .7)"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (var k = 0; k <= 60; k++) {
+            var ang = k / 60 * Math.PI * 2 * 3.2, rad = 1 - k / 60 * 0.85;
+            var sx = left + w / 2 + Math.cos(ang) * (w / 2 - 3) * rad, sy = endY + Math.sin(ang) * (cap / 2 - 1.5) * rad;
+            if (k) { ctx.lineTo(sx, sy); } else { ctx.moveTo(sx, sy); }
+        }
+        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(left + w / 2, endY, 3, 1.5, 0, 0, Math.PI * 2); ctx.fillStyle = "#141c21"; ctx.fill();
+        ctx.restore();
+        if (!p || y1 - y0 < 30) { return; }
+        // The post, printed on the paper near the gap.
+        ctx.save();
+        ctx.beginPath(); ctx.rect(left, atBottom ? endY + cap / 2 : y0, w, atBottom ? y1 - endY - cap / 2 : endY - cap / 2 - y0); ctx.clip();
+        var pad = 6;
+        ctx.font = "bold 8px georgia, 'times new roman', serif";
         var lines = wrap(p.text, w - pad * 2);
         var block = 14 + lines.length * 10;
-        var top = atBottom ? y0 + 14 : y1 - block - 12;
+        var top = atBottom ? y0 + cap / 2 + 10 : y1 - cap / 2 - block - 8;
         ctx.textAlign = "left";
-        ctx.fillStyle = "#6f8795"; ctx.font = "bold 7px verdana, sans-serif";
+        ctx.fillStyle = "#93a5af"; ctx.font = "bold 7px verdana, sans-serif";
         ctx.fillText((p.kind === "truth" ? "T" : "\ud835\udd4f") + " \u00b7 " + p.date, left + pad, top + 8);
-        ctx.fillStyle = "#b9c8d1"; ctx.font = "bold 8px verdana, sans-serif";
+        ctx.fillStyle = "#e3e9ec"; ctx.font = "bold 8px georgia, 'times new roman', serif";
         lines.forEach(function (line, i) { ctx.fillText(line, left + pad, top + 22 + i * 10); });
         ctx.restore();
     }
@@ -228,7 +257,7 @@
         ctx.fillStyle = "#5d7483"; ctx.font = "10px verdana, sans-serif"; ctx.textAlign = "right";
         for (var k = 1; k < 8; k++) { ctx.fillText("$" + Math.round(100 + (8 - k) * 12.5 + s.score * 5), W - 4, k * step - 3); }
 
-        // Holes torn out of the chart, top and bottom, each with a real post inside.
+        // Rolled-up newspapers, top and bottom, each with a real post printed on it.
         s.holes.forEach(function (h) {
             var left = px(h.x - HOLE_W / 2), right = px(h.x + HOLE_W / 2);
             drawHole(h, h.posts[0], left, right, 0, py(h.top), false);
