@@ -1117,6 +1117,8 @@ GAMES = (
     {"slug": "connections", "url": "categories", "name": "categories", "blurb": "find the 4 hidden groups of 4"},
     {"slug": "trivia", "url": "trivia", "name": "trivia", "blurb": "10 timed questions on the latest market news"},
     {"slug": "candle", "url": "candle", "name": "candle", "blurb": "tap to keep the price flying, don't get delisted"},
+    {"slug": "bullrun", "url": "bullrun", "name": "bull run", "blurb": "outrun the bear, dodge the posts, grab green candles"},
+    {"slug": "bearmarket", "url": "bearmarket", "name": "bear market", "blurb": "5 minute team deathmatch against the bears on wall street"},
 )
 
 
@@ -1145,6 +1147,16 @@ def trivia_game(request):
 
 def games(request):
     return render(request, "games.html", {"games": GAMES})
+
+
+def bullrun_game(request):
+    """An endless runner: a bull running from a bear down wall street."""
+    return render(request, "bullrun.html")
+
+
+def bearmarket_game(request):
+    """A first-person team deathmatch: bulls against bears on wall street."""
+    return render(request, "bearmarket.html")
 
 
 def candle_game(request):

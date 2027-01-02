@@ -2141,3 +2141,49 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .candle-score { font-size: 22px; font-weight: bold; margin: 0; color: #fff; }
 .candle-card .game-share { margin-top: 12px; }
 .candle-card .game-pill { margin-top: 4px; }
+
+/* ---- Bull run ---- */
+.run-stage { background: #1f2b31; }
+
+/* ---- Bear market (first person) ---- */
+.bm-pick { max-width: 620px; margin: 0 auto; padding: 0 14px 30px; text-align: center; }
+.bm-lead { margin: 4px 0 14px; }
+.bm-keys { font-size: 13px; margin-top: 14px; }
+.bm-classes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bm-class { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px; border: 1px solid #c9a227; border-radius: 12px; background: #24323a; color: #dfe8ee; font: 13px verdana, sans-serif; text-transform: lowercase; cursor: pointer; }
+.bm-class strong { color: #f1c40f; font-size: 16px; }
+.bm-class small { color: #8aa0ad; }
+.bm-class:hover, .bm-class:focus { background: #2d3e47; }
+body.bm-playing { overflow: hidden; }
+.bm-game { position: fixed; inset: 0; z-index: 9999; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.bm-game canvas#bm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.bm-map { position: absolute; left: max(10px, env(safe-area-inset-left)); top: 10px; width: 128px; height: 80px; border-radius: 6px; opacity: .9; pointer-events: none; }
+.bm-top { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; padding: 5px 14px; border-radius: 16px; background: rgba(15, 22, 26, .7); font: bold 15px verdana, sans-serif; pointer-events: none; white-space: nowrap; }
+.bm-bulls { color: #5cb85c; } .bm-bears { color: #d9534f; } .bm-clock { color: #fff; font-size: 17px; }
+.bm-feed { position: absolute; top: 44px; right: max(12px, env(safe-area-inset-right)); text-align: right; font: 12px verdana, sans-serif; pointer-events: none; }
+.bm-feed div { margin-bottom: 3px; padding: 2px 8px; border-radius: 8px; background: rgba(15, 22, 26, .65); }
+.bm-feed .bull { color: #7fdc7f; } .bm-feed .bear { color: #ff7d78; }
+.bm-cross { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%); pointer-events: none;
+    background: linear-gradient(#fff, #fff) center / 2px 7px no-repeat, linear-gradient(#fff, #fff) center / 7px 2px no-repeat; opacity: .85; }
+.bm-cross::before { content: ""; position: absolute; inset: 0; border: 1.5px solid rgba(255, 255, 255, .6); border-radius: 50%; }
+.bm-hitmark { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%) rotate(45deg); opacity: 0; pointer-events: none;
+    background: linear-gradient(#f1c40f, #f1c40f) center / 2px 100% no-repeat, linear-gradient(#f1c40f, #f1c40f) center / 100% 2px no-repeat; }
+.bm-hitmark.on { animation: bmhit .18s ease-out; }
+@keyframes bmhit { from { opacity: 1; } to { opacity: 0; } }
+.bm-hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 30px rgba(217, 83, 79, .85); }
+.bm-hp { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: 14px; width: 160px; height: 18px; border-radius: 9px; background: rgba(15, 22, 26, .75); overflow: hidden; pointer-events: none; }
+.bm-hp-bar { height: 100%; width: 100%; background: #5cb85c; transition: width .15s; }
+.bm-hp span { position: absolute; inset: 0; text-align: center; font: bold 12px/18px verdana, sans-serif; color: #fff; }
+.bm-ammo { position: absolute; right: max(150px, calc(env(safe-area-inset-right) + 150px)); bottom: 16px; font: bold 16px verdana, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.bm-quit { position: absolute; left: max(146px, calc(env(safe-area-inset-left) + 146px)); top: 10px; width: 32px; height: 32px; border: 1px solid #5a6f7c; border-radius: 50%; background: rgba(15, 22, 26, .7); color: #dfe8ee; font-size: 20px; line-height: 1; }
+.bm-btn { position: absolute; border: 2px solid rgba(255, 255, 255, .5); border-radius: 50%; background: rgba(15, 22, 26, .45); color: #fff; font: bold 13px verdana, sans-serif; touch-action: none; }
+.bm-fire { right: max(24px, env(safe-area-inset-right)); bottom: 28px; width: 92px; height: 92px; border-color: rgba(217, 83, 79, .8); background: rgba(217, 83, 79, .28); }
+.bm-reload { right: max(128px, calc(env(safe-area-inset-right) + 128px)); bottom: 52px; width: 58px; height: 58px; font-size: 11px; }
+.bm-stick { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border: 2px solid rgba(255, 255, 255, .3); border-radius: 50%; background: rgba(255, 255, 255, .06); pointer-events: none; }
+.bm-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .35); transform: translate(-50%, -50%); }
+.bm-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; color: #dfe8ee; font: 15px verdana, sans-serif; background: rgba(12, 18, 22, .55); pointer-events: none; }
+.bm-card button { pointer-events: auto; }
+.bm-solid { background: rgba(12, 18, 22, .94); pointer-events: auto; }
+.bm-big { margin: 0; font: 900 34px/1.1 "Nav Title", verdana, sans-serif; color: #f1c40f; }
+#bm-dead .bm-big { color: #d9534f; }
+.bm-final { margin: 0; font-size: 22px; font-weight: bold; }

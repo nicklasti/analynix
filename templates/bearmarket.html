@@ -1,0 +1,660 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body class="bm-page">
+    {% include "partials/nav.html" with compact=True nav_title="games" nav_color="gold" nav_link="./games" %}
+
+<main class="bm-pick" id="bm-pick">
+    <h1 class="game-title">{% include "partials/game_icon.html" with slug="bearmarket" size=24 %}bear market</h1>
+    <p class="muted bm-lead">5 minute team deathmatch on wall street. you and 4 bulls against 5 bears. most kills when the clock runs out wins. pick a class to start</p>
+    <div class="bm-classes" id="bm-classes"></div>
+    <p class="muted bm-keys">phone: left thumb moves, drag right side to aim, hold fire. computer: click to aim with the mouse, WASD to move, click to shoot, R to reload</p>
+</main>
+
+<div class="bm-game" id="bm-game" hidden>
+    <canvas id="bm-canvas"></canvas>
+    <canvas id="bm-map" class="bm-map" width="128" height="80"></canvas>
+    <div class="bm-top"><span class="bm-bulls" id="bm-bulls">0</span><span class="bm-clock" id="bm-clock">5:00</span><span class="bm-bears" id="bm-bears">0</span></div>
+    <div class="bm-feed" id="bm-feed"></div>
+    <div class="bm-cross" id="bm-cross"></div>
+    <div class="bm-hitmark" id="bm-hitmark"></div>
+    <div class="bm-hurt" id="bm-hurt"></div>
+    <div class="bm-hp"><div class="bm-hp-bar" id="bm-hp-bar"></div><span id="bm-hp-text">100</span></div>
+    <div class="bm-ammo" id="bm-ammo"></div>
+    <button type="button" class="bm-quit" id="bm-quit" aria-label="quit">&times;</button>
+    <button type="button" class="bm-btn bm-fire" id="bm-fire">fire</button>
+    <button type="button" class="bm-btn bm-reload" id="bm-reload">reload</button>
+    <div class="bm-stick" id="bm-stick" hidden><div class="bm-knob" id="bm-knob"></div></div>
+    <div class="bm-card" id="bm-dead" hidden><p class="bm-big">liquidated</p><p id="bm-dead-by"></p><p class="muted" id="bm-dead-wait"></p></div>
+    <div class="bm-card bm-solid" id="bm-rotate" hidden><p class="bm-big">turn your phone sideways</p><p class="muted">bear market plays in landscape</p></div>
+    <div class="bm-card bm-solid" id="bm-end" hidden>
+        <p class="bm-big" id="bm-result"></p>
+        <p class="bm-final" id="bm-final"></p>
+        <p class="muted" id="bm-you"></p>
+        <button type="button" class="game-share" id="bm-share">share score</button>
+        <p class="word-message" id="bm-message" role="status"></p>
+        <button type="button" class="game-pill main" id="bm-again">play again</button>
+    </div>
+</div>
+
+<script src="{% static 'games/share.js' %}"></script>
+<script>
+(function () {
+    var el = function (id) { return document.getElementById(id); };
+    var CLASSES = {
+        trader: { name: "day trader", blurb: "SMG. fast hands, fast money", hp: 90, speed: 3.7, dmg: 12, rate: 11, mag: 30, reload: 1.5, spread: 0.035, pellets: 1, range: 14, bot: { dmg: 6, rate: 6 } },
+        value: { name: "value investor", blurb: "rifle. patient, precise, long range", hp: 110, speed: 3.1, dmg: 34, rate: 3.2, mag: 12, reload: 1.9, spread: 0.008, pellets: 1, range: 30, bot: { dmg: 17, rate: 2 } },
+        hedge: { name: "hedge fund", blurb: "shotgun. fully hedged, up close", hp: 140, speed: 2.9, dmg: 15, rate: 1.2, mag: 6, reload: 2.3, spread: 0.1, pellets: 8, range: 9, bot: { dmg: 34, rate: 0.9 } },
+        quant: { name: "quant", blurb: "algo sniper. one shot, one trade", hp: 80, speed: 3.1, dmg: 95, rate: 0.9, mag: 5, reload: 2.2, spread: 0.002, pellets: 1, range: 40, bot: { dmg: 40, rate: 0.6 } }
+    };
+    var ROUND = 300, RESPAWN = 3, FOV = 0.66;
+    var BULL_NAMES = ["diamond hands", "buy the dip", "moonboy", "to the moon"];
+    var BEAR_NAMES = ["doomer", "short seller", "permabear", "margin call", "recession"];
+
+    // ---- class picker ----
+    Object.keys(CLASSES).forEach(function (key) {
+        var c = CLASSES[key], b = document.createElement("button");
+        b.type = "button"; b.className = "bm-class";
+        b.innerHTML = "<strong>" + c.name + "</strong><span>" + c.blurb + "</span><small>" + c.hp + " hp \u00b7 " + (c.speed >= 3.5 ? "fast" : c.speed >= 3 ? "normal speed" : "slow") + "</small>";
+        b.addEventListener("click", function () { begin(key); });
+        el("bm-classes").appendChild(b);
+    });
+
+    // ---- the map: wall street and its cross streets, between buildings ----
+    var MW = 32, MH = 20, grid = [];
+    (function () {
+        for (var y = 0; y < MH; y++) {
+            grid.push([]);
+            for (var x = 0; x < MW; x++) { grid[y].push(1 + ((Math.floor(x / 5) * 7 + Math.floor(y / 4) * 3) % 4)); }
+        }
+        function carve(x0, y0, x1, y1) { for (var y = y0; y <= y1; y++) { for (var x = x0; x <= x1; x++) { grid[y][x] = 0; } } }
+        carve(1, 9, 30, 10);   // wall street
+        carve(1, 2, 30, 3);    // pine street (north)
+        carve(1, 16, 30, 17);  // beaver street (south)
+        [[4, 5], [11, 12], [19, 20], [26, 27]].forEach(function (c) { carve(c[0], 1, c[1], 18); });
+        carve(14, 6, 17, 13);  // a plaza in the middle
+        // Cover: newsstands and barricades.
+        [[8, 9], [15, 7], [16, 12], [23, 10], [4, 13], [27, 6], [11, 16], [20, 3]].forEach(function (c) { grid[c[1]][c[0]] = 9; });
+        // The stock exchange's columns face the plaza.
+        for (var x2 = 13; x2 <= 18; x2++) { grid[5][x2] = 3; }
+    })();
+    function solid(x, y) { var gx = Math.floor(x), gy = Math.floor(y); return gx < 0 || gy < 0 || gx >= MW || gy >= MH || grid[gy][gx] !== 0; }
+
+    // ---- textures (64x64), drawn once ----
+    function tex(kind) {
+        var c = document.createElement("canvas"); c.width = c.height = 64;
+        var g = c.getContext("2d");
+        var r = function () { return Math.random(); };
+        if (kind === 1 || kind === 2) {  // stone or brick office with windows
+            g.fillStyle = kind === 1 ? "#4d5a61" : "#5a3f34"; g.fillRect(0, 0, 64, 64);
+            for (var n = 0; n < 160; n++) { g.fillStyle = "rgba(0,0,0," + (r() * 0.12) + ")"; g.fillRect(r() * 64, r() * 64, 3, 2); }
+            if (kind === 2) { g.fillStyle = "rgba(0,0,0,.18)"; for (var by = 0; by < 64; by += 4) { g.fillRect(0, by, 64, 1); } }
+            for (var wy = 6; wy < 60; wy += 14) { for (var wx = 5; wx < 60; wx += 15) {
+                g.fillStyle = "#1a2328"; g.fillRect(wx, wy, 9, 9);
+                g.fillStyle = r() < 0.35 ? "rgba(201, 162, 39, .7)" : "rgba(124, 156, 236, .18)"; g.fillRect(wx + 1, wy + 1, 7, 7);
+            } }
+        } else if (kind === 3) {  // exchange columns
+            g.fillStyle = "#8c969b"; g.fillRect(0, 0, 64, 64);
+            g.fillStyle = "#a9b2b6"; g.fillRect(0, 0, 64, 8); g.fillRect(0, 58, 64, 6);
+            for (var cx = 4; cx < 64; cx += 16) {
+                g.fillStyle = "#c4cbce"; g.fillRect(cx, 8, 8, 50);
+                g.fillStyle = "rgba(0,0,0,.15)"; g.fillRect(cx + 6, 8, 2, 50);
+                g.fillStyle = "#2a3338"; g.fillRect(cx + 9, 14, 6, 44);
+            }
+        } else if (kind === 4) {  // glass tower
+            g.fillStyle = "#2c4552"; g.fillRect(0, 0, 64, 64);
+            for (var gy2 = 0; gy2 < 64; gy2 += 8) { for (var gx2 = 0; gx2 < 64; gx2 += 8) {
+                g.fillStyle = "rgba(160, 200, 220," + (0.08 + r() * 0.18) + ")"; g.fillRect(gx2 + 1, gy2 + 1, 6, 6);
+            } }
+            g.fillStyle = "rgba(255,255,255,.08)"; g.beginPath(); g.moveTo(0, 64); g.lineTo(30, 0); g.lineTo(44, 0); g.lineTo(14, 64); g.fill();
+        } else {  // newsstand / barricade
+            g.fillStyle = "#25523a"; g.fillRect(0, 0, 64, 64);
+            g.fillStyle = "#1b3a29"; g.fillRect(0, 0, 64, 12);
+            g.fillStyle = "#c9a227"; g.fillRect(6, 4, 52, 4);
+            for (var p = 0; p < 4; p++) { g.fillStyle = ["#c9a227", "#d9534f", "#7c9cec", "#dfe8ee"][p]; g.fillRect(4 + p * 15, 18, 12, 16); }
+            g.fillStyle = "#0f2519"; g.fillRect(0, 40, 64, 24);
+            g.fillStyle = "#5cb85c"; g.fillRect(0, 38, 64, 2);
+        }
+        return c;
+    }
+    var TEX = { 1: tex(1), 2: tex(2), 3: tex(3), 4: tex(4), 9: tex(9) };
+
+    // ---- bulls and bears (billboards, 64x96), two walking frames each ----
+    function critter(team, step) {
+        var c = document.createElement("canvas"); c.width = 64; c.height = 96;
+        var g = c.getContext("2d"), bear = team === "bear";
+        var fur = bear ? "#3a2a1f" : "#4a2d1d", dark = bear ? "#2a1e16" : "#2f1c12";
+        // Legs.
+        g.fillStyle = dark;
+        g.fillRect(20, 70 + (step ? 2 : 0), 9, 24 - (step ? 2 : 0)); g.fillRect(35, 70 + (step ? 0 : 2), 9, 24 - (step ? 0 : 2));
+        // Body.
+        g.fillStyle = fur; g.beginPath(); g.ellipse(32, 56, 19, 22, 0, 0, 7); g.fill();
+        // Team scarf.
+        g.fillStyle = bear ? "#d9534f" : "#5cb85c"; g.fillRect(16, 38, 32, 6);
+        // Head.
+        g.fillStyle = fur; g.beginPath(); g.ellipse(32, 26, 14, 13, 0, 0, 7); g.fill();
+        if (bear) {
+            g.beginPath(); g.arc(20, 15, 5.5, 0, 7); g.arc(44, 15, 5.5, 0, 7); g.fill();
+            g.fillStyle = "#5a4636"; g.beginPath(); g.ellipse(32, 31, 7, 5, 0, 0, 7); g.fill();
+            g.fillStyle = "#120b08"; g.beginPath(); g.ellipse(32, 29, 3, 2, 0, 0, 7); g.fill();
+            g.fillStyle = "#ff5a52"; g.fillRect(25, 22, 3, 3); g.fillRect(36, 22, 3, 3);
+        } else {
+            g.strokeStyle = "#e9dcc3"; g.lineWidth = 3.5; g.lineCap = "round";
+            g.beginPath(); g.moveTo(22, 18); g.quadraticCurveTo(10, 16, 12, 4); g.stroke();
+            g.beginPath(); g.moveTo(42, 18); g.quadraticCurveTo(54, 16, 52, 4); g.stroke();
+            g.fillStyle = "#6b4a36"; g.beginPath(); g.ellipse(32, 32, 8, 5.5, 0, 0, 7); g.fill();
+            g.fillStyle = "#1b120c"; g.fillRect(28, 31, 2, 2); g.fillRect(34, 31, 2, 2);
+            g.fillStyle = "#c9a227"; g.beginPath(); g.arc(32, 37, 2.2, 0, 7); g.fill();
+            g.fillStyle = "#e6ecef"; g.fillRect(25, 22, 3, 3); g.fillRect(36, 22, 3, 3);
+        }
+        // Gun held across the chest, pointing at you.
+        g.fillStyle = "#15191c"; g.fillRect(24, 50, 16, 8); g.fillRect(29, 46, 6, 16);
+        g.fillStyle = "#3b444a"; g.beginPath(); g.arc(32, 54, 3, 0, 7); g.fill();
+        // Paws on the gun.
+        g.fillStyle = dark; g.beginPath(); g.arc(22, 56, 4.5, 0, 7); g.arc(42, 56, 4.5, 0, 7); g.fill();
+        return c;
+    }
+    // Each frame also comes in darker copies, for distance haze.
+    function hazed(img, amount) {
+        var c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+        var g = c.getContext("2d"); g.drawImage(img, 0, 0);
+        g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(8, 12, 15," + amount + ")"; g.fillRect(0, 0, c.width, c.height);
+        return c;
+    }
+    var SPRITES = {};
+    ["bear", "bull"].forEach(function (team) {
+        SPRITES[team] = [0, 1].map(function (step) { var base = critter(team, step); return [0, 0.2, 0.4, 0.6].map(function (h) { return h ? hazed(base, h) : base; }); });
+    });
+
+    // ---- game state ----
+    var root = el("bm-game"), canvas = el("bm-canvas"), ctx = canvas.getContext("2d"), mapCtx = el("bm-map").getContext("2d");
+    var RW = 400, RH = 225, zbuf = new Float32Array(1000), lowZ = new Float32Array(1000), lowTop = new Float32Array(1000);
+    var game = null, last = 0, raf = 0;
+    var input = { fwd: 0, side: 0, turn: 0, fire: false, keys: {} };
+    var touchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+
+    function spawnSpot(team) {
+        var spots = team === "bull" ? [[1.5, 9.5], [3, 10.5], [4.5, 3], [5.5, 16.5], [1.5, 2.5], [1.5, 17], [4.5, 7], [5.5, 13]] : [[30.5, 9.5], [29, 10.5], [27, 3], [26.5, 16.5], [30.5, 2.5], [30.5, 17], [27.5, 7], [26.5, 13]];
+        // The spot farthest from anyone already standing there, nudged a little.
+        var taken = game ? game.ents.filter(function (e) { return e.alive; }) : [];
+        var s = spots.map(function (p) { return { p: p, d: Math.min.apply(null, taken.map(function (e) { return Math.hypot(e.x - p[0], e.y - p[1]); }).concat([99])) + Math.random() }; })
+            .sort(function (a, b) { return b.d - a.d; })[0].p;
+        var x = s[0] + (Math.random() - 0.5) * 0.4, y = s[1] + (Math.random() - 0.5) * 0.4;
+        if (solid(x, y)) { x = s[0]; y = s[1]; }
+        // Face down the longest open street.
+        var best = 0, bestD = -1;
+        [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach(function (a) { var d = wallDist(x, y, a); if (d > bestD) { bestD = d; best = a; } });
+        return { x: x, y: y, a: best };
+    }
+    function makeEnt(team, name, cls, player) {
+        var s = spawnSpot(team);
+        return { team: team, name: name, cls: cls, player: !!player, x: s.x, y: s.y, a: s.a, hp: CLASSES[cls].hp, alive: true, back: 0,
+            cool: Math.random(), kills: 0, deaths: 0, path: null, pathAt: 0, target: null, seekAt: 0, flash: 0, safe: 1.5, walk: 0, strafe: Math.random() < 0.5 ? 1 : -1, hurtAt: -9 };
+    }
+
+    function begin(cls) {
+        el("bm-pick").hidden = true;
+        root.hidden = false;
+        document.body.classList.add("bm-playing");
+        try {
+            var fs = root.requestFullscreen || root.webkitRequestFullscreen;
+            if (fs) { var pr = fs.call(root); if (pr && pr.catch) { pr.catch(function () {}); } }
+            if (screen.orientation && screen.orientation.lock) { screen.orientation.lock("landscape").catch(function () {}); }
+        } catch (e) { /* not supported: the page still fills the screen */ }
+        var classes = Object.keys(CLASSES);
+        game = { ents: [] };
+        var ents = game.ents;
+        ents.push(makeEnt("bull", "you", cls, true));
+        BULL_NAMES.forEach(function (n) { ents.push(makeEnt("bull", n, classes[Math.floor(Math.random() * 4)])); });
+        BEAR_NAMES.forEach(function (n) { ents.push(makeEnt("bear", n, classes[Math.floor(Math.random() * 4)])); });
+        game = { t: 0, left: ROUND, ents: ents, me: ents[0], score: { bull: 0, bear: 0 }, ammo: CLASSES[cls].mag, reloading: 0, shotCool: 0,
+            kick: 0, muzzle: 0, bob: 0, feed: [], over: false, paused: false };
+        el("bm-end").hidden = true; el("bm-dead").hidden = true;
+        el("bm-fire").hidden = el("bm-reload").hidden = !touchDevice;
+        fit(); hud();
+        last = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    }
+
+    function quit() {
+        game = null; cancelAnimationFrame(raf);
+        root.hidden = true; el("bm-pick").hidden = false;
+        document.body.classList.remove("bm-playing");
+        if (document.fullscreenElement && document.exitFullscreen) { document.exitFullscreen().catch(function () {}); }
+        if (document.pointerLockElement && document.exitPointerLock) { document.exitPointerLock(); }
+    }
+
+    function fit() {
+        var w = window.innerWidth, h = window.innerHeight;
+        RW = Math.min(480, Math.max(320, Math.round(w / 2.2)));
+        RH = Math.round(RW * h / w);
+        canvas.width = RW; canvas.height = RH;
+        if (zbuf.length < RW) { zbuf = new Float32Array(RW); lowZ = new Float32Array(RW); lowTop = new Float32Array(RW); }
+        var portrait = touchDevice && h > w;
+        el("bm-rotate").hidden = !portrait;
+        if (game) { game.paused = portrait; }
+    }
+
+    // ---- helpers ----
+    function los(ax, ay, bx, by) {
+        var dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy), n = Math.ceil(d / 0.12);
+        for (var i = 1; i < n; i++) { if (solid(ax + dx * i / n, ay + dy * i / n)) { return false; } }
+        return true;
+    }
+    function wallDist(x, y, a) {  // distance along a ray to the first wall
+        var dx = Math.cos(a), dy = Math.sin(a), d = 0;
+        while (d < 40) { d += 0.05; if (solid(x + dx * d, y + dy * d)) { return d; } }
+        return 40;
+    }
+    function move(e, dx, dy) {
+        var r = 0.22;
+        if (!solid(e.x + dx + Math.sign(dx) * r, e.y) && !solid(e.x + dx + Math.sign(dx) * r, e.y + r * 0.7) && !solid(e.x + dx + Math.sign(dx) * r, e.y - r * 0.7)) { e.x += dx; }
+        if (!solid(e.x, e.y + dy + Math.sign(dy) * r) && !solid(e.x + r * 0.7, e.y + dy + Math.sign(dy) * r) && !solid(e.x - r * 0.7, e.y + dy + Math.sign(dy) * r)) { e.y += dy; }
+    }
+    function nextStep(e, tx, ty) {  // the next cell on the shortest street route to a spot
+        var sx = Math.floor(e.x), sy = Math.floor(e.y), gx = Math.floor(tx), gy = Math.floor(ty);
+        if (sx === gx && sy === gy) { return [tx, ty]; }
+        var prev = new Int16Array(MW * MH).fill(-1), q = [sy * MW + sx], head = 0;
+        prev[sy * MW + sx] = sy * MW + sx;
+        while (head < q.length) {
+            var cur = q[head++], cx = cur % MW, cy = (cur / MW) | 0;
+            if (cx === gx && cy === gy) { break; }
+            [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+                var nx = cx + d[0], ny = cy + d[1], id = ny * MW + nx;
+                if (nx < 0 || ny < 0 || nx >= MW || ny >= MH || grid[ny][nx] !== 0 || prev[id] !== -1) { return; }
+                prev[id] = cur; q.push(id);
+            });
+        }
+        var at = gy * MW + gx;
+        if (prev[at] === -1) { return null; }
+        while (prev[at] !== sy * MW + sx) { at = prev[at]; }
+        return [at % MW + 0.5, ((at / MW) | 0) + 0.5];
+    }
+    function angDiff(a, b) { var d = (b - a) % (Math.PI * 2); if (d > Math.PI) { d -= Math.PI * 2; } if (d < -Math.PI) { d += Math.PI * 2; } return d; }
+
+    function damage(victim, amount, by) {
+        if (!victim.alive || victim.safe > 0 || game.over) { return; }
+        victim.hp -= amount; victim.hurtAt = game.t;
+        if (victim.player) { el("bm-hurt").style.opacity = Math.min(0.8, 0.25 + amount / 60); if (navigator.vibrate) { navigator.vibrate(25); } }
+        if (victim.hp <= 0) {
+            victim.alive = false; victim.deaths++; victim.back = RESPAWN; victim.killer = by.name;
+            by.kills++; game.score[by.team]++;
+            say((by.player ? "you" : by.name) + " liquidated " + (victim.player ? "you" : victim.name), by.team);
+            if (victim.player) { el("bm-dead-by").textContent = "by " + by.name + " (" + CLASSES[by.cls].name + ")"; el("bm-dead").hidden = false; }
+        }
+    }
+    function say(text, team) { game.feed.unshift({ text: text, team: team, t: game.t }); game.feed = game.feed.slice(0, 5); }
+
+    // ---- the player's gun ----
+    function shoot() {
+        var g = game, me = g.me, c = CLASSES[me.cls];
+        if (!me.alive || g.reloading > 0 || g.shotCool > 0) { return; }
+        if (g.ammo <= 0) { reload(); return; }
+        g.ammo--; g.shotCool = 1 / c.rate; g.kick = 1; g.muzzle = 0.06;
+        me.safe = 0;
+        var hitAny = false;
+        for (var p = 0; p < c.pellets; p++) {
+            var a = me.a + (Math.random() - 0.5) * 2 * c.spread, dx = Math.cos(a), dy = Math.sin(a), wall = wallDist(me.x, me.y, a);
+            var best = null, bestAlong = 1e9;
+            g.ents.forEach(function (e) {
+                if (e.team === me.team || !e.alive) { return; }
+                var rx = e.x - me.x, ry = e.y - me.y, along = rx * dx + ry * dy, off = Math.abs(rx * dy - ry * dx);
+                if (along > 0 && along < wall && off < 0.3 && along < bestAlong) { best = e; bestAlong = along; }
+            });
+            if (best) {
+                var fall = bestAlong > c.range ? Math.max(0.25, 1 - (bestAlong - c.range) / c.range) : 1;
+                damage(best, c.dmg * fall, me); hitAny = true;
+            }
+        }
+        if (hitAny) { var hm = el("bm-hitmark"); hm.classList.remove("on"); void hm.offsetWidth; hm.classList.add("on"); }
+        if (g.ammo === 0) { reload(); }
+    }
+    function reload() {
+        var g = game, c = CLASSES[g.me.cls];
+        if (g.reloading > 0 || g.ammo === c.mag || !g.me.alive) { return; }
+        g.reloading = c.reload;
+    }
+
+    // ---- bots ----
+    function think(e, dt) {
+        var g = game, c = CLASSES[e.cls];
+        if (g.t > e.seekAt) {   // pick the closest enemy, preferring ones in sight
+            e.seekAt = g.t + 0.35 + Math.random() * 0.2;
+            var best = null, bestD = 1e9;
+            g.ents.forEach(function (o) {
+                if (o.team === e.team || !o.alive) { return; }
+                var d = Math.hypot(o.x - e.x, o.y - e.y) * (los(e.x, e.y, o.x, o.y) ? 0.5 : 1);
+                if (d < bestD) { best = o; bestD = d; }
+            });
+            e.target = best;
+            e.sees = best && los(e.x, e.y, best.x, best.y);
+        }
+        var t = e.target, speed = c.speed * 0.72;
+        if (!t || !t.alive) { e.target = null; return; }
+        var dx = t.x - e.x, dy = t.y - e.y, d = Math.hypot(dx, dy);
+        if (e.sees && d < c.range * 1.2) {
+            var want = Math.atan2(dy, dx), diff = angDiff(e.a, want);
+            e.a += Math.max(-4 * dt, Math.min(4 * dt, diff));
+            // Strafe, and close in if too far for the gun.
+            var sx = -Math.sin(e.a) * e.strafe, sy = Math.cos(e.a) * e.strafe;
+            if (Math.random() < dt * 0.6) { e.strafe *= -1; }
+            var close = d > c.range * 0.6 ? 0.7 : d < 3 ? -0.4 : 0;
+            move(e, (sx * 0.6 + Math.cos(e.a) * close) * speed * dt, (sy * 0.6 + Math.sin(e.a) * close) * speed * dt);
+            e.walk += dt;
+            e.cool -= dt;
+            if (e.cool <= 0 && Math.abs(diff) < 0.25) {
+                e.cool = 1 / c.bot.rate * (0.8 + Math.random() * 0.5);
+                e.flash = 0.08; e.safe = 0;
+                var chance = Math.max(0.12, Math.min(0.7, 0.78 - d * 0.045)) * (t.player ? 0.8 : 1);
+                if (e.cls === "hedge" && d > 7) { chance *= 0.3; }
+                if (Math.random() < chance) { damage(t, c.bot.dmg * (0.8 + Math.random() * 0.4), e); }
+            }
+        } else {
+            if (!e.path || g.t > e.pathAt || Math.hypot(e.path[0] - e.x, e.path[1] - e.y) < 0.15) {
+                e.path = nextStep(e, t.x, t.y); e.pathAt = g.t + 0.6;
+            }
+            if (e.path) {
+                var px = e.path[0] - e.x, py = e.path[1] - e.y, pd = Math.hypot(px, py) || 1;
+                e.a += Math.max(-5 * dt, Math.min(5 * dt, angDiff(e.a, Math.atan2(py, px))));
+                move(e, px / pd * speed * dt, py / pd * speed * dt);
+                e.walk += dt;
+            }
+        }
+    }
+
+    // ---- update ----
+    function update(dt) {
+        var g = game, me = g.me, c = CLASSES[me.cls];
+        g.t += dt; g.left -= dt;
+        if (g.left <= 0) { g.left = 0; finish(); return; }
+        g.shotCool = Math.max(0, g.shotCool - dt);
+        g.kick = Math.max(0, g.kick - dt * 8); g.muzzle = Math.max(0, g.muzzle - dt);
+        if (g.reloading > 0) { g.reloading -= dt; if (g.reloading <= 0) { g.reloading = 0; g.ammo = c.mag; } }
+        g.ents.forEach(function (e) {
+            e.flash = Math.max(0, e.flash - dt); e.safe = Math.max(0, e.safe - dt);
+            if (!e.alive) {
+                e.back -= dt;
+                if (e.back <= 0) {
+                    var s = spawnSpot(e.team);
+                    e.x = s.x; e.y = s.y; e.a = s.a; e.hp = CLASSES[e.cls].hp; e.alive = true; e.safe = 1.5; e.path = null;
+                    if (e.player) { el("bm-dead").hidden = true; g.ammo = c.mag; g.reloading = 0; }
+                }
+                return;
+            }
+            // Slow heal after 4 seconds without damage.
+            if (g.t - e.hurtAt > 4) { e.hp = Math.min(CLASSES[e.cls].hp, e.hp + 10 * dt); }
+            if (!e.player) { think(e, dt); }
+        });
+        if (me.alive) {
+            var k = input.keys;
+            var fwd = input.fwd + (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
+            var side = input.side + (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
+            me.a += ((k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0)) * 2.6 * dt;
+            var len = Math.hypot(fwd, side);
+            if (len > 1) { fwd /= len; side /= len; }
+            var vx = (Math.cos(me.a) * fwd - Math.sin(me.a) * side) * c.speed * dt, vy = (Math.sin(me.a) * fwd + Math.cos(me.a) * side) * c.speed * dt;
+            move(me, vx, vy);
+            if (len > 0.1) { g.bob += dt * 9; }
+            if (input.fire || k.mouse) { shoot(); }
+        } else {
+            el("bm-dead-wait").textContent = "back in " + Math.ceil(me.back);
+        }
+        el("bm-hurt").style.opacity = Math.max(0, (el("bm-hurt").style.opacity * 1 || 0) - dt * 1.5);
+    }
+
+    function finish() {
+        var g = game;
+        g.over = true;
+        var b = g.score.bull, r = g.score.bear;
+        el("bm-result").textContent = b > r ? "bulls win" : r > b ? "bears win" : "flat market: a tie";
+        el("bm-final").textContent = "bulls " + b + " \u2013 " + r + " bears";
+        el("bm-you").textContent = "you: " + g.me.kills + " liquidations, " + g.me.deaths + " times liquidated \u00b7 " + CLASSES[g.me.cls].name;
+        el("bm-message").textContent = "";
+        el("bm-end").hidden = false; el("bm-dead").hidden = true;
+        if (document.pointerLockElement && document.exitPointerLock) { document.exitPointerLock(); }
+    }
+
+    // ---- drawing ----
+    function render() {
+        var g = game, me = g.me;
+        var dirX = Math.cos(me.a), dirY = Math.sin(me.a), plX = -dirY * FOV, plY = dirX * FOV;
+        var half = RH / 2;
+        // Sky and street.
+        var sky = ctx.createLinearGradient(0, 0, 0, half);
+        sky.addColorStop(0, "#0d1418"); sky.addColorStop(1, "#263640");
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, RW, half);
+        var road = ctx.createLinearGradient(0, half, 0, RH);
+        road.addColorStop(0, "#1a2328"); road.addColorStop(1, "#3a474e");
+        ctx.fillStyle = road; ctx.fillRect(0, half, RW, half);
+        // Walls. A ray goes on past a newsstand (they're low) to the building behind it.
+        for (var x = 0; x < RW; x++) {
+            var cam = 2 * x / RW - 1, rx = dirX + plX * cam, ry = dirY + plY * cam;
+            var mx = Math.floor(me.x), my = Math.floor(me.y);
+            var ddx = Math.abs(1 / rx), ddy = Math.abs(1 / ry), stepX, stepY, sdx, sdy, side = 0, cell = 0, low = null;
+            if (rx < 0) { stepX = -1; sdx = (me.x - mx) * ddx; } else { stepX = 1; sdx = (mx + 1 - me.x) * ddx; }
+            if (ry < 0) { stepY = -1; sdy = (me.y - my) * ddy; } else { stepY = 1; sdy = (my + 1 - me.y) * ddy; }
+            for (var n = 0; n < 80; n++) {
+                if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; } else { sdy += ddy; my += stepY; side = 1; }
+                if (mx < 0 || my < 0 || mx >= MW || my >= MH) { cell = 1; break; }
+                cell = grid[my][mx];
+                if (cell === 9) { if (!low) { low = { d: side === 0 ? sdx - ddx : sdy - ddy, side: side }; } continue; }
+                if (cell) { break; }
+            }
+            var perp = Math.max(0.05, side === 0 ? sdx - ddx : sdy - ddy);
+            zbuf[x] = perp;
+            column(x, perp, side, cell, rx, ry, 1);
+            lowZ[x] = 1e9; lowTop[x] = RH;
+            if (low) {
+                var lp = Math.max(0.05, low.d);
+                lowZ[x] = lp; lowTop[x] = column(x, lp, low.side, 9, rx, ry, 0.45);
+            }
+        }
+        function column(x, perp, side, cell, rx, ry, tall) {
+            var lineH = RH / perp, top = half - lineH / 2 + lineH * (1 - tall), h = lineH * tall;
+            var wx = side === 0 ? me.y + perp * ry : me.x + perp * rx;
+            wx -= Math.floor(wx);
+            var tx = Math.floor(wx * 64);
+            if ((side === 0 && rx > 0) || (side === 1 && ry < 0)) { tx = 63 - tx; }
+            ctx.drawImage(TEX[cell] || TEX[1], tx, 0, 1, 64, x, top, 1, h);
+            var fog = Math.min(0.85, perp / 22) + (side ? 0.18 : 0);
+            ctx.fillStyle = "rgba(8, 12, 15," + fog.toFixed(3) + ")"; ctx.fillRect(x, top, 1, h);
+            return top;
+        }
+        // Bulls and bears, far to near.
+        var inv = 1 / (plX * dirY - dirX * plY);
+        var list = g.ents.filter(function (e) { return !e.player && e.alive; }).map(function (e) {
+            var sx = e.x - me.x, sy = e.y - me.y;
+            return { e: e, tx: inv * (dirY * sx - dirX * sy), ty: inv * (-plY * sx + plX * sy) };
+        }).filter(function (s) { return s.ty > 0.45; }).sort(function (a, b) { return b.ty - a.ty; });
+        list.forEach(function (s) {
+            var e = s.e, img = SPRITES[e.team][Math.floor(e.walk * 6) % 2][Math.min(3, Math.floor(s.ty / 7))];
+            var sxs = Math.floor(RW / 2 * (1 + s.tx / s.ty)), hgt = Math.abs(RH / s.ty) * 0.92, wid = hgt * 64 / 96;
+            var top = half + RH / s.ty * 0.5 - hgt, x0 = Math.floor(sxs - wid / 2), x1 = Math.floor(sxs + wid / 2);
+            for (var col = Math.max(0, x0); col < Math.min(RW, x1); col++) {
+                if (s.ty >= zbuf[col]) { continue; }
+                var texX = Math.floor((col - x0) / wid * 64);
+                if (s.ty > lowZ[col]) {   // behind a newsstand: only the part above it shows
+                    var cut = Math.min(hgt, lowTop[col] - top);
+                    if (cut > 0) { ctx.drawImage(img, texX, 0, 1, 96 * cut / hgt, col, top, 1, cut); }
+                } else {
+                    ctx.drawImage(img, texX, 0, 1, 96, col, top, 1, hgt);
+                }
+            }
+            var mid = Math.max(0, Math.min(RW - 1, sxs));
+            var visible = sxs >= 0 && sxs < RW && s.ty < zbuf[mid] && (s.ty < lowZ[mid] || top < lowTop[mid]);
+            if (!visible) { return; }
+            // Fog on far ones, muzzle flash, a team tag and (for bears) health.
+            if (e.flash > 0) { ctx.fillStyle = "rgba(255, 220, 120, .9)"; ctx.beginPath(); ctx.arc(sxs, top + hgt * 0.58, Math.max(2, wid * 0.14), 0, 7); ctx.fill(); }
+            var tagY = top - Math.max(3, hgt * 0.06);
+            ctx.fillStyle = e.team === "bear" ? "#d9534f" : "#5cb85c";
+            ctx.beginPath(); ctx.moveTo(sxs - 3, tagY - 4); ctx.lineTo(sxs + 3, tagY - 4); ctx.lineTo(sxs, tagY); ctx.fill();
+            if (e.team === "bear" && e.hp < CLASSES[e.cls].hp) {
+                var bw = Math.max(12, wid * 0.7);
+                ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(sxs - bw / 2, tagY - 9, bw, 3);
+                ctx.fillStyle = "#d9534f"; ctx.fillRect(sxs - bw / 2, tagY - 9, bw * Math.max(0, e.hp / CLASSES[e.cls].hp), 3);
+            }
+        });
+        drawGun();
+    }
+
+    // The gun, held low on the right and pointed at the crosshair.
+    var GUNS = {
+        trader: { len: 0.34, body: 0.07, barrel: 0.022, mag: [0.1, 0.09], stock: 0.08 },
+        value: { len: 0.46, body: 0.06, barrel: 0.018, mag: [0.06, 0.07], stock: 0.12, scope: true },
+        hedge: { len: 0.42, body: 0.075, barrel: 0.034, mag: null, stock: 0.12, pump: true },
+        quant: { len: 0.52, body: 0.058, barrel: 0.016, mag: [0.05, 0.06], stock: 0.13, scope: true }
+    };
+    function drawGun() {
+        var g = game, me = g.me;
+        if (!me.alive) { return; }
+        var G = GUNS[me.cls], S = RH;
+        var rel = g.reloading > 0 ? Math.sin(Math.min(1, 1 - g.reloading / CLASSES[me.cls].reload) * Math.PI) : 0;
+        var bx = RW * 0.5 + S * 0.36 + Math.sin(g.bob) * S * 0.012, by = RH + S * 0.06 + Math.abs(Math.cos(g.bob)) * S * 0.012 + rel * S * 0.25;
+        var ang = Math.atan2(RH * 0.5 - by, RW * 0.5 - bx) + 0.03;
+        ctx.save();
+        ctx.translate(bx, by); ctx.rotate(ang); ctx.translate(-g.kick * S * 0.035, 0);
+        var L = G.len * S * 1.2, B = G.body * S * 1.2, R = G.barrel * S * 1.2;
+        // Stock and receiver.
+        ctx.fillStyle = "#1b2024"; ctx.fillRect(-G.stock * S, -B * 0.45, G.stock * S, B * 0.9);
+        ctx.fillStyle = "#23292e"; ctx.fillRect(0, -B / 2, L * 0.55, B);
+        ctx.fillStyle = "#30383e"; ctx.fillRect(0, -B / 2, L * 0.55, B * 0.28);
+        // Barrel and its tip.
+        ctx.fillStyle = "#15191c"; ctx.fillRect(L * 0.5, -R, L * 0.5, R * 2);
+        ctx.fillStyle = "#3b444a"; ctx.fillRect(L - R * 0.8, -R * 1.2, R * 0.8, R * 2.4);
+        if (G.pump) { ctx.fillStyle = "#6b4a36"; ctx.fillRect(L * 0.58, -R * 1.5, L * 0.18, R * 3); }
+        if (G.mag) { ctx.fillStyle = "#15191c"; ctx.fillRect(L * 0.3, B / 2, G.mag[0] * S, G.mag[1] * S); }
+        if (G.scope) {
+            ctx.fillStyle = "#0b0e10"; ctx.fillRect(L * 0.12, -B / 2 - S * 0.035, L * 0.42, S * 0.035);
+            ctx.fillStyle = "#7c9cec"; ctx.fillRect(L * 0.12, -B / 2 - S * 0.03, S * 0.012, S * 0.025);
+        } else {
+            ctx.fillStyle = "#0b0e10"; ctx.fillRect(L * 0.45, -B / 2 - S * 0.018, S * 0.02, S * 0.018);
+        }
+        // A green stripe, and the bull's arm holding it.
+        ctx.fillStyle = "#5cb85c"; ctx.fillRect(L * 0.05, -B * 0.05, L * 0.4, B * 0.1);
+        ctx.fillStyle = "#4a2d1d"; ctx.beginPath(); ctx.ellipse(L * 0.18, B * 0.7, S * 0.09, S * 0.05, 0.2, 0, 7); ctx.fill();
+        ctx.fillStyle = "#2f1c12"; ctx.beginPath(); ctx.ellipse(L * 0.26, B * 0.35, S * 0.035, S * 0.03, 0, 0, 7); ctx.fill();
+        if (g.muzzle > 0) {
+            ctx.fillStyle = "rgba(255, 215, 110, .95)"; ctx.beginPath();
+            for (var i = 0; i < 12; i++) { var rr = (i % 2 ? 0.02 : 0.055) * S, an = i / 12 * Math.PI * 2; ctx.lineTo(L + S * 0.03 + Math.cos(an) * rr * 1.4, Math.sin(an) * rr); }
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    function drawMap() {
+        var g = game, s = 4;
+        mapCtx.clearRect(0, 0, 128, 80);
+        mapCtx.fillStyle = "rgba(15, 22, 26, .75)"; mapCtx.fillRect(0, 0, 128, 80);
+        for (var y = 0; y < MH; y++) { for (var x = 0; x < MW; x++) {
+            if (grid[y][x]) { mapCtx.fillStyle = grid[y][x] === 9 ? "#25523a" : "#3a4a54"; mapCtx.fillRect(x * s, y * s, s, s); }
+        } }
+        g.ents.forEach(function (e) {
+            if (!e.alive || e.team === "bear" && !(e.flash > 0 || los(g.me.x, g.me.y, e.x, e.y))) { return; }
+            mapCtx.fillStyle = e.player ? "#fff" : e.team === "bull" ? "#5cb85c" : "#d9534f";
+            mapCtx.fillRect(e.x * s - 1.5, e.y * s - 1.5, 3, 3);
+        });
+        var me = g.me;
+        mapCtx.strokeStyle = "#fff"; mapCtx.beginPath(); mapCtx.moveTo(me.x * s, me.y * s); mapCtx.lineTo(me.x * s + Math.cos(me.a) * 6, me.y * s + Math.sin(me.a) * 6); mapCtx.stroke();
+    }
+
+    var lastHud = "";
+    function hud() {
+        var g = game, me = g.me, c = CLASSES[me.cls];
+        var secs = Math.ceil(g.left), clock = Math.floor(secs / 60) + ":" + ("0" + secs % 60).slice(-2);
+        var ammo = g.reloading > 0 ? "reloading" : g.ammo + " / " + c.mag;
+        var key = clock + g.score.bull + g.score.bear + Math.round(me.hp) + ammo + g.feed.length + (g.feed[0] ? g.feed[0].t : "");
+        if (key === lastHud) { return; }
+        lastHud = key;
+        el("bm-clock").textContent = clock;
+        el("bm-bulls").textContent = "bulls " + g.score.bull;
+        el("bm-bears").textContent = g.score.bear + " bears";
+        el("bm-hp-bar").style.width = Math.max(0, me.hp / c.hp * 100) + "%";
+        el("bm-hp-text").textContent = Math.max(0, Math.round(me.hp));
+        el("bm-ammo").textContent = ammo;
+        el("bm-feed").innerHTML = g.feed.filter(function (f) { return g.t - f.t < 6; }).map(function (f) {
+            return '<div class="' + f.team + '">' + f.text + "</div>";
+        }).join("");
+    }
+
+    function loop(now) {
+        if (!game) { return; }
+        var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+        last = now;
+        if (!game.over && !game.paused) { update(dt); }
+        if (game) { render(); drawMap(); hud(); }
+        raf = requestAnimationFrame(loop);
+    }
+
+    // ---- controls ----
+    document.addEventListener("keydown", function (e) {
+        if (!game) { return; }
+        input.keys[e.code] = true;
+        if (e.code === "KeyR") { reload(); }
+        if (/^(Arrow|Space)/.test(e.code)) { e.preventDefault(); }
+        if (e.code === "Space") { input.keys.mouse = true; }
+    });
+    document.addEventListener("keyup", function (e) { input.keys[e.code] = false; if (e.code === "Space") { input.keys.mouse = false; } });
+    // Mouse: click to lock the pointer, then move to aim and hold to shoot.
+    canvas.addEventListener("mousedown", function () {
+        if (!game || touchDevice) { return; }
+        if (document.pointerLockElement !== canvas && canvas.requestPointerLock) { canvas.requestPointerLock(); }
+        input.keys.mouse = true;
+    });
+    document.addEventListener("mouseup", function () { input.keys.mouse = false; });
+    document.addEventListener("mousemove", function (e) {
+        if (game && document.pointerLockElement === canvas) { game.me.a += e.movementX * 0.0032; }
+    });
+    // Touch: left half moves (a stick where your thumb lands), right half aims, buttons fire and reload.
+    var stick = null, look = null;
+    root.addEventListener("pointerdown", function (e) {
+        if (!game || e.pointerType === "mouse" || e.target.closest("button")) { return; }
+        e.preventDefault();
+        if (e.clientX < window.innerWidth * 0.42 && !stick) {
+            stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            var st = el("bm-stick"); st.hidden = false; st.style.left = e.clientX + "px"; st.style.top = e.clientY + "px";
+            el("bm-knob").style.transform = "translate(-50%, -50%)";
+        } else if (!look) {
+            look = { id: e.pointerId, x: e.clientX };
+        }
+    });
+    root.addEventListener("pointermove", function (e) {
+        if (!game) { return; }
+        if (stick && e.pointerId === stick.id) {
+            var dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy), max = 50;
+            if (d > max) { dx *= max / d; dy *= max / d; }
+            input.side = dx / max; input.fwd = -dy / max;
+            el("bm-knob").style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+        } else if (look && e.pointerId === look.id) {
+            game.me.a += (e.clientX - look.x) * 0.009; look.x = e.clientX;
+        }
+    });
+    function lift(e) {
+        if (stick && e.pointerId === stick.id) { stick = null; input.side = input.fwd = 0; el("bm-stick").hidden = true; }
+        if (look && e.pointerId === look.id) { look = null; }
+    }
+    root.addEventListener("pointerup", lift); root.addEventListener("pointercancel", lift);
+    var fireBtn = el("bm-fire"), fireId = null;
+    fireBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); input.fire = true; fireId = e.pointerId; try { fireBtn.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } fireBtn.lastX = e.clientX; });
+    // Dragging on the fire button also aims, so one thumb can do both.
+    fireBtn.addEventListener("pointermove", function (e) { if (game && e.pointerId === fireId) { game.me.a += (e.clientX - fireBtn.lastX) * 0.009; fireBtn.lastX = e.clientX; } });
+    ["pointerup", "pointercancel"].forEach(function (ev) { fireBtn.addEventListener(ev, function () { input.fire = false; fireId = null; }); });
+    el("bm-reload").addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); if (game) { reload(); } });
+    el("bm-quit").addEventListener("click", quit);
+    el("bm-again").addEventListener("click", quit);
+    el("bm-share").addEventListener("click", function () {
+        var g = game; if (!g) { return; }
+        var b = g.score.bull, r = g.score.bear;
+        window.nxShare("nixreenr bear market \ud83d\udc3b " + (b > r ? "bulls won " : r > b ? "bears won " : "tied ") + b + "\u2013" + r + ", I got " + g.me.kills + " liquidations as a " + CLASSES[g.me.cls].name + "\nnixreenr.com/bearmarket", el("bm-message"));
+    });
+    window.addEventListener("resize", fit);
+    window.addEventListener("orientationchange", function () { setTimeout(fit, 250); });
+    window.nxBear = function () { return game; };  // for testing
+    window.nxBearBegin = begin;
+})();
+</script>
+</body>
+</html>

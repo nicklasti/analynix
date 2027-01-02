@@ -129,3 +129,14 @@ class RankingSortTests(TestCase):
         self.assertEqual(chain, [("quality", "asc"), ("cap", "desc")])
         self.assertEqual(ranking_sorts({"by": "quality.asc,perf.desc,bogus.asc"}), [("quality", "asc"), ("perf", "desc")])
         self.assertEqual(ranking_sorts({"sort": "worst"}), [("rank", "desc")])
+
+
+class ArcadePageTests(TestCase):
+    def test_pages_load(self):
+        for url, text in (("/bullrun", "bull run"), ("/bearmarket", "bear market"), ("/candle", "candle")):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+            self.assertContains(response, text)
+        games = self.client.get("/games")
+        self.assertContains(games, "bull run")
+        self.assertContains(games, "bear market")

@@ -1,0 +1,493 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body class="game-fit candle-page">
+    {% include "partials/nav.html" with compact=True nav_title="games" nav_color="gold" nav_link="./games" %}
+
+<main class="candle-game" id="run-game" data-posts="{% static 'games/candle-posts.json' %}">
+    <h1 class="game-title">{% include "partials/game_icon.html" with slug="bullrun" size=24 %}bull run <small class="muted" id="run-best"></small></h1>
+    <div class="candle-stage run-stage" id="run-stage">
+        <canvas id="run-canvas" aria-label="bull run: swipe to dodge the posts, grab green candles, stay ahead of the bear"></canvas>
+        <div class="candle-card" id="run-start">
+            <p class="candle-big">tap to run</p>
+            <p class="muted">swipe left/right to switch lanes, up to jump, down to slide</p>
+            <p class="muted">grab green candles. get hit and you drop them. get hit with none and the bear gets you</p>
+        </div>
+        <div class="candle-card" id="run-over" hidden>
+            <p class="candle-stamp">mauled</p>
+            <p class="candle-score" id="run-score"></p>
+            <p class="muted" id="run-detail"></p>
+            <p class="muted" id="run-best-line"></p>
+            <button type="button" class="game-share" id="run-share">share score</button>
+            <p class="word-message" id="run-message" role="status"></p>
+            <button type="button" class="game-pill main" id="run-again">run again</button>
+        </div>
+    </div>
+</main>
+
+<script src="{% static 'games/share.js' %}"></script>
+<script>
+(function () {
+    var stage = document.getElementById("run-stage");
+    var canvas = document.getElementById("run-canvas");
+    var ctx = canvas.getContext("2d");
+    var el = function (id) { return document.getElementById(id); };
+    var BEST_KEY = "nx-bullrun-best";
+    var best = localStorage.getItem(BEST_KEY) * 1 || 0;
+    var W = 0, H = 0, dpr = 1, K = 1, HOR = 0;
+
+    // World units: lanes are 1 apart (x = -1, 0, 1); s is distance along the street.
+    var CAM_BACK = 2.6, CAM_Y = 1.55, LANE_SPEED = 9;
+    var JUMP_V = 6.2, GRAVITY = 17, SLIDE_TIME = 0.75;
+    var SPEED0 = 11, SPEED_MAX = 27, SPEED_UP = 0.16;
+
+    // Bad-news posts from the candle game are the obstacles here.
+    var POSTS = [];
+    fetch(document.getElementById("run-game").dataset.posts).then(function (r) { return r.json(); })
+        .then(function (list) { POSTS = list.filter(function (p) { return p.s === "-"; }); });
+    var deck = [];
+    function nextPost() {
+        if (!POSTS.length) { return { k: "x", t: "TARIFFS!", d: "" }; }
+        if (!deck.length) { deck = POSTS.slice().sort(function () { return Math.random() - 0.5; }); }
+        return deck.pop();
+    }
+
+    var state, last = 0;
+
+    function fit() {
+        var box = stage.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = box.width; H = box.height;
+        canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+        canvas.style.width = W + "px"; canvas.style.height = H + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        K = Math.min(H * 0.58, W * 0.95);
+        HOR = H * 0.34;
+        if (state) { draw(); }
+    }
+
+    function reset() {
+        state = {
+            mode: "ready", s: 0, speed: SPEED0, lane: 0, x: 0, y: 0, vy: 0, slide: 0,
+            candles: 0, collected: 0, items: [], drops: [], nextRow: 26, hurt: 0, lastHit: -99, t: 0,
+            bear: 0.25, caught: 0
+        };
+        el("run-start").hidden = false;
+        el("run-over").hidden = true;
+        el("run-best").textContent = best ? "best " + best : "";
+        draw();
+    }
+
+    function score() { return Math.floor(state.s / 2) + state.candles * 10; }
+
+    // ---- building the street ----
+    function addRow(at) {
+        var kinds = [null, null, null];
+        var pick = Math.random();
+        var hard = Math.min(1, state.s / 900);
+        // 1 to 2 lanes blocked by something, always at least one way through.
+        var count = Math.random() < 0.35 + hard * 0.35 ? 2 : 1;
+        var lanes = [0, 1, 2].sort(function () { return Math.random() - 0.5; }).slice(0, count);
+        lanes.forEach(function (ln) {
+            var r = Math.random();
+            kinds[ln] = r < 0.34 ? "low" : r < 0.62 ? "high" : "car";
+        });
+        // Sometimes a low or high post across the whole street (must jump or slide).
+        if (pick < 0.12 + hard * 0.08) { var k = Math.random() < 0.5 ? "low" : "high"; kinds = [k, k, k]; }
+        kinds.forEach(function (k, ln) {
+            if (!k) { return; }
+            state.items.push({ type: k, lane: ln - 1, s: at, len: k === "car" ? 3.2 : 0.25, post: nextPost(), img: null });
+        });
+        // Candles: a line down an open lane, or an arc over a low post.
+        var open = [0, 1, 2].filter(function (ln) { return !kinds[ln] || kinds[ln] === "low"; });
+        if (open.length && Math.random() < 0.8) {
+            var ln2 = open[Math.floor(Math.random() * open.length)], arc = kinds[ln2] === "low";
+            for (var c = 0; c < 6; c++) {
+                var cs = at - 5 + c * 1.6;
+                var cy = arc ? 0.55 + Math.sin(c / 5 * Math.PI) * 1.1 : 0.55;
+                state.items.push({ type: "candle", lane: ln2 - 1, s: cs, y: cy, len: 0 });
+            }
+        }
+    }
+
+    // ---- post cards (drawn once each) ----
+    function wrapText(g, text, width) {
+        var words = text.split(" "), lines = [], line = "";
+        words.forEach(function (w) {
+            var t = line ? line + " " + w : w;
+            if (g.measureText(t).width > width && line) { lines.push(line); line = w; } else { line = t; }
+        });
+        if (line) { lines.push(line); }
+        return lines;
+    }
+    function card(item) {
+        var car = item.type === "car", cw = 180, ch = car ? 300 : item.type === "low" ? 110 : 120;
+        var c = document.createElement("canvas"); c.width = cw; c.height = ch;
+        var g = c.getContext("2d");
+        var truth = item.post.k === "truth";
+        g.fillStyle = truth ? "#232c3d" : "#151c21"; g.fillRect(0, 0, cw, ch);
+        g.strokeStyle = truth ? "#6a5fd0" : "#3a4f5b"; g.lineWidth = 6; g.strokeRect(3, 3, cw - 6, ch - 6);
+        g.fillStyle = "#8aa0ad"; g.font = "bold 15px verdana, sans-serif";
+        g.fillText((truth ? "T" : "\ud835\udd4f") + "  " + item.post.d, 14, 28);
+        g.fillStyle = "#eef3f5"; g.font = "bold " + (car ? 22 : 17) + "px verdana, sans-serif";
+        var lines = wrapText(g, item.post.t, cw - 28);
+        var maxLines = Math.floor((ch - 46) / (car ? 27 : 21));
+        lines.slice(0, maxLines).forEach(function (l, i) { g.fillText(l, 14, 56 + i * (car ? 27 : 21)); });
+        if (car) {  // the bottom of the car: wheels and a bumper
+            g.fillStyle = "#0b1013"; g.fillRect(0, ch - 34, cw, 34);
+            g.fillStyle = "#d9534f"; g.fillRect(14, ch - 26, 26, 10); g.fillRect(cw - 40, ch - 26, 26, 10);
+        }
+        return c;
+    }
+
+    // ---- the loop ----
+    function update(dt) {
+        var s = state;
+        s.t += dt;
+        if (s.mode === "play") {
+            s.speed = Math.min(SPEED_MAX, s.speed + SPEED_UP * dt);
+            s.s += s.speed * dt;
+            // Lane change, jump and slide.
+            s.x += Math.max(-LANE_SPEED * dt, Math.min(LANE_SPEED * dt, s.lane - s.x));
+            if (s.y > 0 || s.vy > 0) { s.vy -= GRAVITY * dt; s.y = Math.max(0, s.y + s.vy * dt); if (s.y === 0) { s.vy = 0; } }
+            s.slide = Math.max(0, s.slide - dt);
+            s.hurt = Math.max(0, s.hurt - dt);
+            s.bear = Math.min(1, s.bear + dt * 0.09);
+            while (s.nextRow < s.s + 70) { addRow(s.nextRow); s.nextRow += Math.max(8, 15 - s.speed * 0.25) + Math.random() * 5; }
+            // Hits and pickups near the bull.
+            for (var i = s.items.length - 1; i >= 0; i--) {
+                var it = s.items[i];
+                if (it.s + it.len < s.s - 3) { s.items.splice(i, 1); continue; }
+                var near = s.s + 0.35 > it.s && s.s - 0.35 < it.s + it.len;
+                if (!near || Math.abs(it.lane - s.x) > 0.55) { continue; }
+                if (it.type === "candle") {
+                    if (Math.abs((s.slide ? 0.3 : 0.6) + s.y - it.y) < 0.9) { s.candles++; s.collected++; s.items.splice(i, 1); }
+                    continue;
+                }
+                if (s.hurt > 0 || it.hit) { continue; }
+                var clear = it.type === "low" ? s.y > 0.5 : it.type === "high" ? s.slide > 0 : false;
+                if (!clear) { it.hit = true; hit(); if (s.mode !== "play") { return; } }
+            }
+        } else if (s.mode === "caught") {
+            s.caught += dt;
+            s.bear = Math.max(-0.2, s.bear - dt * 1.6);
+            if (s.caught > 1.1) { over(); }
+        }
+        // Dropped red candles fly out and fall.
+        s.drops.forEach(function (d) { d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.r += d.vr * dt; });
+        s.drops = s.drops.filter(function (d) { return d.y < H + 40; });
+    }
+
+    function hit() {
+        var s = state;
+        var soon = s.t - s.lastHit < 5;
+        s.lastHit = s.t;
+        if (navigator.vibrate) { navigator.vibrate(70); }
+        if (s.candles === 0 || soon && s.bear < 0.5) {
+            s.mode = "caught"; s.caught = 0;
+            return;
+        }
+        var lose = Math.max(1, Math.ceil(s.candles * 0.6));
+        s.candles -= lose;
+        var b = bullScreen();
+        for (var n = 0; n < Math.min(lose, 24); n++) {
+            s.drops.push({ x: b.x, y: b.y - 30, vx: (Math.random() - 0.5) * 420, vy: -250 - Math.random() * 320, r: 0, vr: (Math.random() - 0.5) * 12 });
+        }
+        s.hurt = 1.3;
+        s.bear = 0.12;
+        s.speed = Math.max(SPEED0, s.speed * 0.9);
+    }
+
+    function over() {
+        var s = state;
+        s.mode = "over";
+        var sc = score();
+        if (sc > best) { best = sc; localStorage.setItem(BEST_KEY, best); }
+        el("run-score").textContent = "score " + sc;
+        el("run-detail").textContent = Math.floor(s.s) + " ft run \u00b7 " + s.collected + " green candles grabbed";
+        el("run-best-line").textContent = sc && sc === best ? "new best" : best ? "best " + best : "";
+        el("run-message").textContent = "";
+        el("run-over").hidden = false;
+        el("run-best").textContent = "best " + best;
+    }
+
+    // ---- drawing ----
+    function proj(x, y, z) {
+        var k = K / Math.max(0.05, z), camX = state.x * 0.55;
+        return { x: W / 2 + (x - camX) * k, y: HOR + (CAM_Y - y) * k, k: k };
+    }
+    function bullScreen() { var p = proj(state.x, state.y, CAM_BACK); return p; }
+
+    function drawStreet() {
+        var s = state, camS = s.s - CAM_BACK;
+        var sky = ctx.createLinearGradient(0, 0, 0, HOR);
+        sky.addColorStop(0, "#0f171c"); sky.addColorStop(1, "#22323b");
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, HOR + 2);
+        // Far skyline and a faint price line.
+        ctx.fillStyle = "#18242b";
+        for (var b = 0; b < 14; b++) {
+            var bx = ((b * 97 - s.s * 0.6) % (W + 120) + W + 120) % (W + 120) - 60, bh = 30 + (b * 37 % 60);
+            ctx.fillRect(bx, HOR - bh, 44, bh);
+        }
+        ctx.strokeStyle = "rgba(92, 184, 92, .35)"; ctx.lineWidth = 2; ctx.beginPath();
+        for (var px = 0; px <= W; px += 8) {
+            var v = Math.sin((px + s.s * 3) / 40) * 9 + Math.sin((px + s.s * 3) / 17) * 4 - px * 0.05;
+            if (px) { ctx.lineTo(px, HOR * 0.45 + v); } else { ctx.moveTo(px, HOR * 0.45 + v); }
+        }
+        ctx.stroke();
+        // The street.
+        var near = 0.6, far = 80;
+        var a = proj(-1.6, 0, far), b2 = proj(1.6, 0, far), c = proj(1.6, 0, near), d = proj(-1.6, 0, near);
+        ctx.fillStyle = "#1f2b31"; ctx.fillRect(0, HOR, W, H - HOR);
+        ctx.fillStyle = "#2a3840"; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b2.x, b2.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.fill();
+        // Lane dashes and cross lines moving by.
+        var step = 3, first = Math.ceil(camS / step) * step;
+        for (var ss = first + 60; ss >= first; ss -= step) {
+            var z = ss - camS;
+            if (z < 0.7) { continue; }
+            [-0.5, 0.5].forEach(function (lx) {
+                var p1 = proj(lx, 0, z), p2 = proj(lx, 0, z + 1.2);
+                ctx.strokeStyle = "rgba(160, 180, 190, .28)"; ctx.lineWidth = Math.max(1, p1.k * 0.05);
+                ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+            });
+        }
+        // Buildings along both sides.
+        var bstep = 5, bfirst = Math.floor(camS / bstep) * bstep;
+        for (var bs = bfirst + 75; bs >= bfirst; bs -= bstep) {
+            var bz = bs - camS;
+            if (bz < 0.5) { continue; }
+            var seed = Math.abs(Math.floor(bs / bstep)) % 7;
+            [-1, 1].forEach(function (side) {
+                var hgt = 3.2 + (seed * 1.3 + (side > 0 ? 2 : 0)) % 4;
+                var x0 = side * 1.9, x1 = side * 4;
+                var f0 = proj(x0, 0, bz), f1 = proj(x0, hgt, bz), g0 = proj(x0, 0, bz + bstep * 0.9), g1 = proj(x0, hgt, bz + bstep * 0.9);
+                var shade = 30 + seed * 3;
+                ctx.fillStyle = "rgb(" + (shade - 6) + "," + (shade + 6) + "," + (shade + 12) + ")";
+                ctx.beginPath(); ctx.moveTo(f0.x, f0.y); ctx.lineTo(f1.x, f1.y); ctx.lineTo(g1.x, g1.y); ctx.lineTo(g0.x, g0.y); ctx.fill();
+                // Windows.
+                ctx.fillStyle = "rgba(201, 162, 39, .18)";
+                for (var wy = 0.8; wy < hgt - 0.3; wy += 0.9) {
+                    for (var wz = 0.5; wz < bstep * 0.9 - 0.4; wz += 1.1) {
+                        var w0 = proj(x0, wy, bz + wz), w1 = proj(x0, wy + 0.45, bz + wz + 0.5);
+                        ctx.fillRect(Math.min(w0.x, w1.x), w1.y, Math.abs(w1.x - w0.x) + 1, w0.y - w1.y);
+                    }
+                }
+                void x1;
+            });
+        }
+    }
+
+    function drawItem(it) {
+        var s = state, camS = s.s - CAM_BACK, z = it.s - camS;
+        if (z < CAM_BACK - 0.9 || z > 80) { return; }   // gone past the bull: out of the way
+        var fade = Math.min(1, (80 - z) / 20, (z - CAM_BACK + 0.9) * 2);
+        ctx.globalAlpha = fade;
+        if (it.type === "candle") {
+            var p = proj(it.lane, it.y, z), hgt = p.k * 0.42, wid = p.k * 0.13;
+            var bob = Math.sin(s.t * 5 + it.s) * p.k * 0.04;
+            ctx.strokeStyle = "#7fdc7f"; ctx.lineWidth = Math.max(1, wid * 0.22);
+            ctx.beginPath(); ctx.moveTo(p.x, p.y - hgt * 0.85 + bob); ctx.lineTo(p.x, p.y + hgt * 0.85 + bob); ctx.stroke();
+            ctx.fillStyle = "#5cb85c"; ctx.fillRect(p.x - wid / 2, p.y - hgt / 2 + bob, wid, hgt);
+            ctx.globalAlpha = 1;
+            return;
+        }
+        if (!it.img) { it.img = card(it); }
+        var half = 0.45;
+        if (it.type === "car") {
+            var f0 = proj(it.lane - half, 0, z), f1 = proj(it.lane + half, 1.9, z);
+            var back0 = proj(it.lane - half, 0, z + it.len), back1 = proj(it.lane + half, 1.9, z + it.len);
+            // Side and roof, for depth.
+            var camX = s.x * 0.55, side = it.lane > camX ? -1 : 1;
+            var sx = side < 0 ? f0.x : f1.x, bx = side < 0 ? back0.x : back1.x;
+            ctx.fillStyle = "#10171b";
+            ctx.beginPath(); ctx.moveTo(sx, f0.y); ctx.lineTo(sx, f1.y); ctx.lineTo(bx, back1.y); ctx.lineTo(bx, back0.y); ctx.fill();
+            ctx.fillStyle = "#1b252b";
+            ctx.beginPath(); ctx.moveTo(f0.x, f1.y); ctx.lineTo(f1.x, f1.y); ctx.lineTo(back1.x, back1.y); ctx.lineTo(back0.x, back1.y); ctx.fill();
+            ctx.drawImage(it.img, f0.x, f1.y, f1.x - f0.x, f0.y - f1.y);
+        } else {
+            var lo = it.type === "low" ? 0 : 0.95, hi = it.type === "low" ? 0.55 : 1.75;
+            var q0 = proj(it.lane - half, lo, z), q1 = proj(it.lane + half, hi, z);
+            // Legs or poles.
+            ctx.fillStyle = "#4a5a63";
+            var ground = proj(it.lane, 0, z).y, pw = Math.max(1, q0.k * 0.05);
+            ctx.fillRect(q0.x + (q1.x - q0.x) * 0.08, q1.y, pw, ground - q1.y);
+            ctx.fillRect(q1.x - (q1.x - q0.x) * 0.08 - pw, q1.y, pw, ground - q1.y);
+            ctx.drawImage(it.img, q0.x, q1.y, q1.x - q0.x, q0.y - q1.y);
+        }
+        ctx.globalAlpha = 1;
+    }
+
+    // The bull, from behind.
+    function drawBull() {
+        var s = state, p = bullScreen(), k = p.k;
+        if (s.hurt > 0 && Math.floor(s.hurt * 12) % 2) { return; }
+        var run = s.mode === "play" ? s.t * (8 + s.speed * 0.4) : 0;
+        var slide = s.slide > 0, bodyH = k * (slide ? 0.22 : 0.34), bodyW = k * 0.42;
+        var cx = p.x, base = p.y;   // ground under the bull (raised when jumping)
+        // Shadow.
+        var g = proj(s.x, 0, CAM_BACK);
+        ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(g.x, g.y, bodyW * 0.55, k * 0.05, 0, 0, 7); ctx.fill();
+        // Legs.
+        ctx.fillStyle = "#24160f";
+        var legH = slide ? k * 0.08 : k * 0.2;
+        [-1, 1].forEach(function (side, i) {
+            var swing = Math.sin(run + i * Math.PI) * k * 0.05;
+            ctx.fillRect(cx + side * bodyW * 0.28 - k * 0.04, base - legH + swing * 0.3, k * 0.08, legH);
+        });
+        var top = base - legH - bodyH;
+        // Body and haunches.
+        ctx.fillStyle = "#3d2518";
+        ctx.beginPath(); ctx.ellipse(cx, top + bodyH * 0.55, bodyW / 2, bodyH * 0.55, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "#4a2d1d";
+        ctx.beginPath(); ctx.ellipse(cx, top + bodyH * 0.45, bodyW * 0.36, bodyH * 0.4, 0, 0, 7); ctx.fill();
+        // Tail.
+        ctx.strokeStyle = "#24160f"; ctx.lineWidth = Math.max(1.5, k * 0.02);
+        ctx.beginPath(); ctx.moveTo(cx, top + bodyH * 0.3);
+        ctx.quadraticCurveTo(cx + Math.sin(run * 0.7) * k * 0.08, top + bodyH * 0.8, cx + Math.sin(run * 0.7 + 1) * k * 0.05, top + bodyH * 1.05); ctx.stroke();
+        // Head peeking over the back, with horns.
+        var hy = top - k * 0.05;
+        ctx.fillStyle = "#2f1c12";
+        ctx.beginPath(); ctx.ellipse(cx, hy, k * 0.12, k * 0.09, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = "#e9dcc3"; ctx.lineWidth = Math.max(2, k * 0.035); ctx.lineCap = "round";
+        [-1, 1].forEach(function (side) {
+            ctx.beginPath(); ctx.moveTo(cx + side * k * 0.08, hy - k * 0.02);
+            ctx.quadraticCurveTo(cx + side * k * 0.24, hy - k * 0.02, cx + side * k * 0.22, hy - k * 0.16); ctx.stroke();
+        });
+        ctx.lineCap = "butt";
+    }
+
+    // The bear, right behind: bigger the closer it gets.
+    function drawBear() {
+        var s = state, close = 1 - Math.max(0, Math.min(1, s.bear));
+        if (close < 0.05) { return; }
+        var size = H * (0.18 + close * 0.32), cx = W / 2 + (s.x - s.x * 0.55) * K / CAM_BACK * 0.6 + Math.sin(s.t * 9) * 4;
+        var bottom = H + size * (0.55 - close * 0.35);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, close * 1.6);
+        // Shoulders and arms.
+        ctx.fillStyle = "#2a1e16";
+        ctx.beginPath(); ctx.ellipse(cx, bottom - size * 0.25, size * 0.62, size * 0.42, 0, 0, 7); ctx.fill();
+        var swipe = Math.sin(s.t * 7) * size * 0.08;
+        [-1, 1].forEach(function (side) {
+            ctx.beginPath(); ctx.ellipse(cx + side * size * 0.55, bottom - size * 0.55 + swipe * side, size * 0.14, size * 0.3, side * 0.5, 0, 7); ctx.fill();
+            ctx.strokeStyle = "#e9dcc3"; ctx.lineWidth = Math.max(2, size * 0.02);
+            for (var cl = -1; cl <= 1; cl++) {
+                var bx = cx + side * size * 0.6 + cl * size * 0.05, by = bottom - size * 0.82 + swipe * side;
+                ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + side * size * 0.02, by - size * 0.07); ctx.stroke();
+            }
+        });
+        // Head.
+        var hy = bottom - size * 0.7;
+        ctx.fillStyle = "#33251b";
+        ctx.beginPath(); ctx.ellipse(cx, hy, size * 0.32, size * 0.27, 0, 0, 7); ctx.fill();
+        [-1, 1].forEach(function (side) { ctx.beginPath(); ctx.arc(cx + side * size * 0.25, hy - size * 0.22, size * 0.09, 0, 7); ctx.fill(); });
+        ctx.fillStyle = "#4a382b"; ctx.beginPath(); ctx.ellipse(cx, hy + size * 0.08, size * 0.14, size * 0.1, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "#d9534f";
+        [-1, 1].forEach(function (side) { ctx.beginPath(); ctx.arc(cx + side * size * 0.12, hy - size * 0.06, size * 0.035, 0, 7); ctx.fill(); });
+        // Open mouth.
+        ctx.fillStyle = "#120b08"; ctx.beginPath(); ctx.ellipse(cx, hy + size * 0.15, size * 0.08, size * 0.04 + Math.abs(Math.sin(s.t * 6)) * size * 0.03, 0, 0, 7); ctx.fill();
+        ctx.restore();
+    }
+
+    function drawHud() {
+        var s = state;
+        ctx.fillStyle = "rgba(15, 22, 26, .7)"; ctx.fillRect(10, 10, 96, 30); ctx.fillRect(W - 116, 10, 106, 30);
+        ctx.fillStyle = "#5cb85c"; ctx.fillRect(22, 17, 7, 16);
+        ctx.strokeStyle = "#7fdc7f"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(25.5, 13); ctx.lineTo(25.5, 37); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 17px verdana, sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(s.candles, 38, 32);
+        ctx.textAlign = "right"; ctx.fillText(score(), W - 20, 32);
+        ctx.textAlign = "left";
+    }
+
+    function draw() {
+        if (!W) { return; }
+        var s = state, camS = s.s - CAM_BACK;
+        drawStreet();
+        var list = s.items.slice().sort(function (a, b) { return b.s - a.s; });
+        var bullDrawn = false;
+        list.forEach(function (it) {
+            if (!bullDrawn && it.s - camS < CAM_BACK) { drawBull(); bullDrawn = true; }
+            drawItem(it);
+        });
+        if (!bullDrawn) { drawBull(); }
+        // Red candles spilling out.
+        s.drops.forEach(function (d) {
+            ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.r);
+            ctx.strokeStyle = "#ff7d78"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 14); ctx.stroke();
+            ctx.fillStyle = "#d9534f"; ctx.fillRect(-4, -8, 8, 16);
+            ctx.restore();
+        });
+        drawBear();
+        if (s.mode !== "ready") { drawHud(); }
+    }
+
+    function loop(now) {
+        var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+        last = now;
+        update(dt);
+        draw();
+        if (state.mode === "play" || state.mode === "caught" || state.drops.length) { requestAnimationFrame(loop); } else { last = 0; }
+    }
+
+    // ---- controls ----
+    function start() {
+        if (state.mode !== "ready") { return; }
+        state.mode = "play";
+        el("run-start").hidden = true;
+        last = 0; requestAnimationFrame(loop);
+    }
+    function act(move) {
+        var s = state;
+        if (s.mode === "ready") { start(); return; }
+        if (s.mode !== "play") { return; }
+        if (move === "left") { s.lane = Math.max(-1, s.lane - 1); }
+        if (move === "right") { s.lane = Math.min(1, s.lane + 1); }
+        if (move === "up" && s.y === 0) { s.vy = JUMP_V; s.slide = 0; }
+        if (move === "down") { s.slide = SLIDE_TIME; if (s.y > 0) { s.vy = -JUMP_V * 1.2; } }
+    }
+    var touch = null;
+    stage.addEventListener("pointerdown", function (e) {
+        if (e.target.closest("button")) { return; }
+        e.preventDefault();
+        touch = { x: e.clientX, y: e.clientY, done: false };
+        if (state.mode === "ready") { start(); touch.done = true; }
+    });
+    stage.addEventListener("pointermove", function (e) {
+        if (!touch || touch.done) { return; }
+        var dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) { return; }
+        touch.done = true;
+        act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down"));
+    });
+    stage.addEventListener("pointerup", function () {
+        if (touch && !touch.done && state.mode === "play") { act("up"); }  // a plain tap jumps
+        touch = null;
+    });
+    document.addEventListener("keydown", function (e) {
+        var map = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", Space: "up", ArrowDown: "down", KeyS: "down" };
+        if (!map[e.code]) { return; }
+        e.preventDefault();
+        if (state.mode === "over") { reset(); return; }
+        act(map[e.code]);
+    });
+    el("run-again").addEventListener("click", function () { reset(); });
+    el("run-share").addEventListener("click", function () {
+        var sc = score();
+        window.nxShare("nixreenr bull run \ud83d\udc02 score " + sc + " before the bear got me (" + state.collected + " green candles)\nnixreenr.com/bullrun", el("run-message"));
+    });
+    window.addEventListener("resize", fit);
+    window.nxRun = function () { return state; };  // for testing
+    reset();
+    fit();
+})();
+</script>
+
+{% include "pwa/install_prompt.html" %}
+</body>
+</html>

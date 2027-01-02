@@ -20,6 +20,8 @@ urlpatterns = [
     path("connections", views.connections_game),
     path("trivia", views.trivia_game, name="trivia_game"),
     path("candle", views.candle_game, name="candle_game"),
+    path("bullrun", views.bullrun_game, name="bullrun_game"),
+    path("bearmarket", views.bearmarket_game, name="bearmarket_game"),
     path("fundflows", views.fund_flows, name="fund_flows"),
     path("calendar", views.calendar, name="calendar"),
     path("trackrecord", views.track_record, name="track_record"),
