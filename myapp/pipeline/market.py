@@ -418,24 +418,10 @@ def write_spotlight(client, model, on):
 
 
 def spotlight_bars(tickers):
-    """Hourly candles [open, high, low, close] for the past 5 trading days, per ticker, for
-    the Spotlight mini charts. One Yahoo download for the whole list."""
-    import yfinance as yf
+    """Hourly candles for the past 5 trading days, for the Spotlight mini charts."""
+    from .prices import candle_bars
 
-    if not tickers:
-        return {}
-    frame = yf.download(list(tickers), period="5d", interval="1h", auto_adjust=True, group_by="ticker",
-                        threads=True, progress=False, multi_level_index=True)
-    bars = {}
-    for ticker in tickers:
-        try:
-            rows = frame[ticker][["Open", "High", "Low", "Close"]].dropna()
-        except KeyError:
-            continue
-        candles = [[round(float(v), 4) for v in row] for row in rows.itertuples(index=False)]
-        if len(candles) >= 2:
-            bars[ticker] = candles
-    return bars
+    return candle_bars(tickers, period="5d", interval="1h")
 
 
 def save_spotlight_bars():

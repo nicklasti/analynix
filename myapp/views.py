@@ -839,9 +839,9 @@ def candles(bars, width=120, height=30):
     return mark_safe(f'<svg class="spark" width="{width}" height="{height}" viewBox="0 0 {width} {height}" aria-hidden="true">{"".join(parts)}</svg>')
 
 
-MOVER_SIDES = (("up", "Gainers"), ("down", "Losers"))
-MOVER_UNITS = (("pct", "%"), ("usd", "$ mkt cap"))
-MOVER_PERIODS = (("day", "Day"), ("week", "Week"), ("month", "Month"))
+MOVER_SIDES = (("up", "+"), ("down", "\u2212"))
+MOVER_UNITS = (("pct", "%"), ("usd", "$"))
+MOVER_PERIODS = (("day", "1D"), ("week", "1W"), ("month", "1M"))
 MOVERS_SHOWN = 50
 
 
@@ -875,10 +875,14 @@ def movers(request):
         rows.append({**row, "grade_letter": grade, "company": company, "change": change})
     rows.sort(key=lambda r: r["change"], reverse=side == "up")
     rows = [r for r in rows if (r["change"] > 0 if side == "up" else r["change"] < 0)][:MOVERS_SHOWN]
+    bars = ((SiteFact.get("mover_bars", {}) or {}).get(period)) or {}
+    rank = {g: i for i, g in enumerate(GRADES)}
     for row in rows:
         change = row["change"]
         row["grade"] = grade_button(row["grade_letter"])
-        row["chart"] = sparkline(row.get("spark"))
+        row["grade_rank"] = rank.get(row["grade_letter"], len(GRADES))
+        # Candles for the chosen period (as of the last close); the week's closes if missing.
+        row["chart"] = candles(bars.get(row["name"])) or sparkline(row.get("spark"))
         row["change_text"] = f"{change:+.2f}%" if unit == "pct" else ("+" if change >= 0 else "-") + "$" + human_format(abs(change))
     keep = {"side": side, "unit": unit, "period": period}
 
@@ -892,6 +896,9 @@ def movers(request):
     context = {
         "rows": rows,
         "unit": unit,
+        "side": side,
+        "chart_title": {"day": "Past day", "week": "Past week", "month": "Past month"}[period],
+        "one_line": True,
         "tab_groups": [tabs("side", MOVER_SIDES), tabs("period", MOVER_PERIODS), tabs("unit", MOVER_UNITS)],
     }
     return render(request, "movers.html", context)

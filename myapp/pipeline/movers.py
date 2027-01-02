@@ -43,7 +43,38 @@ def mover_row(name, closes):
     return row
 
 
-def update_movers():
+# The candle chart for each period: (Yahoo period, bar size). As of the last close.
+CANDLES = {"day": ("1d", "15m"), "week": ("5d", "1h"), "month": ("1mo", "1d")}
+CANDLE_PICKS = 60  # per side and period, a few more than the page shows
+
+
+def candle_tickers(rows, caps):
+    """The stocks that can show on the page: the biggest gainers and losers for each
+    period, by percent and by market value."""
+    picks = set()
+    for period in PERIODS:
+        for unit in ("pct", "usd"):
+            def change(row):
+                pct = row.get(f"{period}_pct")
+                if pct is None or (unit == "usd" and not caps.get(row["name"])):
+                    return None
+                return pct if unit == "pct" else caps[row["name"]] * (1 - 1 / (1 + pct / 100))
+            ranked = sorted((r for r in rows if change(r) is not None), key=change)
+            picks.update(r["name"] for r in ranked[:CANDLE_PICKS] + ranked[-CANDLE_PICKS:])
+    return picks
+
+
+def update_mover_candles(rows):
+    from .prices import candle_bars
+
+    caps = dict(StockSummary.objects.filter(mkt_cap__isnull=False).values_list("name", "mkt_cap"))
+    tickers = sorted(candle_tickers(rows, caps))
+    bars = {period: candle_bars(tickers, yahoo_period, interval) for period, (yahoo_period, interval) in CANDLES.items()}
+    SiteFact.put("mover_bars", bars)
+    log.info("Mover candles: %s", {p: len(b) for p, b in bars.items()})
+
+
+def update_movers(candles=True):
     """Recompute the movers for every rated stock and save them."""
     rated = set(StockSummary.objects.filter(overall_rank__isnull=False).values_list("name", flat=True))
     rows = []
@@ -53,4 +84,9 @@ def update_movers():
             rows.append(row)
     SiteFact.put("movers", {"rows": rows})
     log.info("Movers: %d stocks", len(rows))
+    if candles:
+        try:
+            update_mover_candles(rows)
+        except Exception as error:
+            log.warning("Mover candles failed: %s", error)
     return len(rows)

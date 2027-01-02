@@ -15,20 +15,20 @@
     <section class="section">
         <div class="row mt-3">
             <div class="col-md-12">
-                {% include "partials/list_tabs.html" %}
+                <div class="tab-row">{% include "partials/list_tabs.html" %}</div>
                 <div class="table-scroll">
-                <table class="table table-hover stock-list mini-list">
+                <table class="table table-hover stock-list mini-list spot-list" data-sortable>
                     <thead>
                         <tr>
-                            <th scope="col">Stock</th>
-                            <th scope="col" title="Overall grade">Grade</th>
-                            <th scope="col">Past week</th>
-                            <th scope="col">{% if unit == "usd" %}Mkt cap{% else %}Change{% endif %}</th>
+                            <th scope="col"><button type="button" data-sort="ticker" data-first="1">Stock</button></th>
+                            <th scope="col" title="Overall grade"><button type="button" data-sort="grade" data-first="1">Grade</button></th>
+                            <th scope="col">{{chart_title}}</th>
+                            <th scope="col"><button type="button" data-sort="change" data-first="{% if side == 'up' %}-1{% else %}1{% endif %}" data-way="{% if side == 'up' %}-1{% else %}1{% endif %}" class="active">{% if unit == "usd" %}Mkt cap{% else %}Change{% endif %}<span class="sort-mark">{% if side == 'up' %}&#9660;{% else %}&#9650;{% endif %}</span></button></th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for row in rows %}
-                        <tr>
+                        <tr data-sort-item data-ticker="{{row.name}}" data-grade="{{row.grade_rank}}" data-change="{{row.change|stringformat:'.4f'}}">
                             <td><a class="stock-link" href="./overview?text={{row.name}}">{% logo row.name 20 %}<span>{{row.name}}</span></a><span class="company-under">{{row.company}}</span></td>
                             <td>{{row.grade}}</td>
                             <td>{{row.chart}}</td>
@@ -45,6 +45,7 @@
     </section>
 </div>
 
+<script src="{% static 'list-sort.js' %}"></script>
 {% include "pwa/install_prompt.html" %}
     {% include "partials/ad.html" %}
 </body>

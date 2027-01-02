@@ -17,18 +17,18 @@
             <div class="col-md-12">
                 {% include "partials/list_tabs.html" %}
                 <div class="table-scroll">
-                <table class="table stock-list mini-list spot-list" id="spot-list">
+                <table class="table stock-list mini-list spot-list" id="spot-list" data-sortable>
                     <thead>
                         <tr>
-                            <th scope="col"><button type="button" data-sort="ticker">Stock</button></th>
-                            <th scope="col"><button type="button" data-sort="grade">Grade</button></th>
-                            <th scope="col" title="{% if hated %}How hated{% else %}How loved{% endif %}, compared with the rest of the list"><button type="button" data-sort="score" class="active" aria-sort="descending">{% if hated %}Hate{% else %}Love{% endif %}<span class="sort-mark">&#9660;</span></button></th>
-                            <th scope="col"><button type="button" data-sort="pct">Past week</button></th>
-                            <th scope="col"><button type="button" data-sort="pct">%</button></th>
+                            <th scope="col"><button type="button" data-sort="ticker" data-first="1">Stock</button></th>
+                            <th scope="col"><button type="button" data-sort="grade" data-first="1">Grade</button></th>
+                            <th scope="col" title="{% if hated %}How hated{% else %}How loved{% endif %}, compared with the rest of the list"><button type="button" data-sort="score" data-first="-1" data-way="-1" class="active">{% if hated %}Hate{% else %}Love{% endif %}<span class="sort-mark">&#9660;</span></button></th>
+                            <th scope="col"><button type="button" data-sort="pct" data-first="-1">Past week</button></th>
+                            <th scope="col"><button type="button" data-sort="pct" data-first="-1">%</button></th>
                         </tr>
                     </thead>
                     {% for pick in picks %}
-                    <tbody class="spot-item" data-ticker="{{pick.ticker}}" data-grade="{{pick.grade_rank}}" data-score="{{pick.score|stringformat:'.4f'}}" data-pct="{% if pick.change is not None %}{{pick.change|stringformat:'.3f'}}{% else %}-9999{% endif %}">
+                    <tbody class="spot-item" data-sort-item data-ticker="{{pick.ticker}}" data-grade="{{pick.grade_rank}}" data-score="{{pick.score|stringformat:'.4f'}}" data-pct="{% if pick.change is not None %}{{pick.change|stringformat:'.3f'}}{% else %}-9999{% endif %}">
                         <tr class="spot-row" aria-expanded="false">
                             <td><a class="stock-link" href="./overview?text={{pick.ticker}}">{% logo pick.ticker 20 %}<span>{{pick.ticker}}</span></a><button type="button" class="spot-more" aria-label="more about {{pick.ticker}}">&#9662;</button></td>
                             <td>{{pick.grade}}</td>
@@ -65,32 +65,9 @@
         row.setAttribute("aria-expanded", open ? "true" : "false");
         row.nextElementSibling.hidden = !open;
     });
-    // Tap a header to sort by it; tap again to flip the order.
-    var buttons = table.querySelectorAll("th button");
-    var firstWay = { ticker: 1, grade: 1, score: -1, pct: -1 }; // the natural first order for each
-    Array.prototype.forEach.call(buttons, function (button) {
-        button.addEventListener("click", function () {
-            var key = button.dataset.sort;
-            var way = button.classList.contains("active") ? -(button.dataset.way * 1 || firstWay[key]) : firstWay[key];
-            var items = Array.prototype.slice.call(table.querySelectorAll(".spot-item"));
-            items.sort(function (a, b) {
-                var x = a.dataset[key], y = b.dataset[key];
-                return (key === "ticker" ? x.localeCompare(y) : x - y) * way;
-            });
-            items.forEach(function (item) { table.appendChild(item); });
-            Array.prototype.forEach.call(buttons, function (other) {
-                var on = other.dataset.sort === key;
-                other.classList.toggle("active", on);
-                other.dataset.way = on ? way : "";
-                var mark = other.querySelector(".sort-mark");
-                if (mark) { mark.remove(); }
-                if (on) { other.insertAdjacentHTML("beforeend", '<span class="sort-mark">' + (way > 0 ? "&#9650;" : "&#9660;") + "</span>"); }
-            });
-        });
-    });
-    table.querySelector('th button[data-sort="score"]').dataset.way = -1;
 })();
 </script>
+<script src="{% static 'list-sort.js' %}"></script>
                 </div>
             </div>
         </div>

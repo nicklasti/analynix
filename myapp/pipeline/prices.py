@@ -25,6 +25,32 @@ def _closes(frame, ticker):
     return dates, closes, volumes
 
 
+def candle_bars(tickers, period, interval, batch_size=200):
+    """{ticker: [[open, high, low, close], ...]} from Yahoo, for the mini candle charts
+    (e.g. period "5d", interval "1h"). Downloads in batches; a failed batch is skipped."""
+    import yfinance as yf
+
+    tickers = list(dict.fromkeys(tickers or []))
+    bars = {}
+    for start in range(0, len(tickers), batch_size):
+        batch = tickers[start : start + batch_size]
+        try:
+            frame = yf.download(batch, period=period, interval=interval, auto_adjust=True, group_by="ticker",
+                                threads=True, progress=False, multi_level_index=True)
+        except Exception as error:
+            log.warning("Candles (%s %s) failed for %s..: %s", period, interval, batch[0], error)
+            continue
+        for ticker in batch:
+            try:
+                rows = frame[ticker][["Open", "High", "Low", "Close"]].dropna()
+            except KeyError:
+                continue
+            candles = [[round(float(v), 4) for v in row] for row in rows.itertuples(index=False)]
+            if len(candles) >= 2:
+                bars[ticker] = candles
+    return bars
+
+
 def update_prices(tickers=None, batch_size=100, delay=None):
     """Download the full price history for each stock and save it.
 

@@ -145,7 +145,7 @@ def make_connections(client, on):
 TICKER_PROMPT = (
     "Here is a quiz as JSON. After every publicly traded company named in a question, an "
     "option or a why, add its stock ticker in parentheses, e.g. Nvidia (NVDA), unless it is "
-    "already there. Change nothing else, including the lowercase style: same questions, same "
+    "already there. Never guess a ticker: if you are not sure of it, leave it off. Change nothing else, including the lowercase style: same questions, same "
     "order, same answers. Reply with the same JSON shape."
 )
 

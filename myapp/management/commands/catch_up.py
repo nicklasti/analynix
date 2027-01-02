@@ -69,6 +69,8 @@ CATCH_UP = {
     "spotlight-detail-2027-01": (["update_market"], []),
     # A fresh trivia quiz to try the 40-second timer (word and categories are kept).
     "trivia-redo-2027-01": (["make_games --force --only trivia"], []),
+    # Candles for the movers charts (1D / 1W / 1M).
+    "mover-candles-2027-01": (["update_movers"], []),
     # Jan 1, 2027: the first daily connections puzzle and trivia quiz.
     "games-2027-01": (["make_games"], []),
     # Better puzzle and Spotlight prompts: redo today's games and the Spotlight lists.
