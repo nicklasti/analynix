@@ -996,31 +996,43 @@ def spotlight(request):
 
 @cached_page
 def leaders(request):
-    """The best and worst rated stock in every industry."""
-    side = _choice(request, "side", (("top", "Leaders"), ("bottom", "Laggards")))
+    """The best (or worst) rated stock in every sector, and in every industry inside it."""
+    side = _choice(request, "side", (("top", "top"), ("bottom", "bottom")))
     rows = list(
         StockSummary.objects.filter(overall_rank__isnull=False, industry_rank__isnull=False)
         .exclude(industry="")
-        .values("name", "company_name", "sector", "industry", "overall_grade", "industry_rank", "industry_count")
+        .values("name", "sector", "industry", "overall_grade", "overall_rank", "industry_rank", "industry_count")
     )
-    best = {}
+    worst = side == "bottom"
+
+    def pick(group, rank):
+        chosen = None
+        for row in group:
+            if chosen is None or (row[rank] > chosen[rank] if worst else row[rank] < chosen[rank]):
+                chosen = row
+        return chosen
+
+    order = {g: i for i, g in enumerate(GRADES)}
+
+    def entry(name, row, extra=None):
+        return {"name": name, "ticker": row["name"], "grade": grade_button(row["overall_grade"]),
+                "grade_rank": order.get(row["overall_grade"], len(GRADES)), **(extra or {})}
+
+    by_industry, by_sector = {}, {}
     for row in rows:
-        key = row["industry"]
-        better = row["industry_rank"] < best[key]["industry_rank"] if key in best else True
-        if side == "bottom":
-            better = row["industry_rank"] > best[key]["industry_rank"] if key in best else True
-        if better:
-            best[key] = row
-    picks = sorted(best.values(), key=lambda r: (r["sector"], r["industry"]))
-    for pick in picks:
-        pick["grade"] = grade_button(pick["overall_grade"])
-    groups = []
-    for pick in picks:
-        if not groups or groups[-1]["sector"] != pick["sector"]:
-            groups.append({"sector": pick["sector"], "rows": []})
-        groups[-1]["rows"].append(pick)
-    tabs = [[{"label": label, "href": "?" if value == "top" else f"?side={value}", "active": value == side} for value, label in (("top", "Leaders"), ("bottom", "Laggards"))]]
-    return render(request, "leaders.html", {"groups": groups, "side": side, "tab_groups": tabs})
+        by_industry.setdefault(row["industry"], []).append(row)
+        by_sector.setdefault(row["sector"] or "other", []).append(row)
+    industries = {}
+    for industry, group in by_industry.items():
+        best = pick(group, "industry_rank")
+        industries[industry] = entry(industry, best, {"count": best["industry_count"], "sector": best["sector"] or "other"})
+    sectors = []
+    for sector, group in sorted(by_sector.items()):
+        inside = sorted((i for i in industries.values() if i["sector"] == sector), key=lambda i: i["name"])
+        sectors.append(entry(sector, pick(group, "overall_rank"), {"industries": inside}))
+    flat = sorted(industries.values(), key=lambda i: i["name"])
+    tabs = [[{"label": label, "href": "?" if value == "top" else f"?side={value}", "active": value == side} for value, label in (("top", "top"), ("bottom", "bottom"))]]
+    return render(request, "leaders.html", {"sectors": sectors, "industries": flat, "side": side, "tab_groups": tabs})
 
 
 GAMES = (

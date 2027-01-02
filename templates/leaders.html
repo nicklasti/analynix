@@ -15,31 +15,78 @@
     <section class="section">
         <div class="row mt-3">
             <div class="col-md-12">
-                {% include "partials/list_tabs.html" %}
-                <div class="table-scroll">
-                <table class="table table-hover stock-list mini-list leaders-list">
+                <div class="tab-row">{% include "partials/list_tabs.html" %}<label class="lead-toggle"><input type="checkbox" id="lead-sectors" checked> sectors</label></div>
+                <div class="table-scroll" id="lead-by-sector">
+                <table class="table stock-list mini-list spot-list leaders-list" data-sortable>
                     <thead>
                         <tr>
-                            <th scope="col">Industry</th>
-                            <th scope="col">{% if side == "bottom" %}Lowest rated{% else %}Top rated{% endif %}</th>
-                            <th scope="col" title="Overall grade">Grade</th>
+                            <th scope="col"><button type="button" data-sort="name" data-first="1" data-way="1" class="active">Sector<span class="sort-mark">&#9650;</span></button></th>
+                            <th scope="col"><button type="button" data-sort="ticker" data-first="1">{% if side == "bottom" %}Lowest rated{% else %}Top rated{% endif %}</button></th>
+                            <th scope="col" title="Overall grade"><button type="button" data-sort="grade" data-first="{% if side == 'bottom' %}-1{% else %}1{% endif %}">Grade</button></th>
                         </tr>
                     </thead>
-                    <tbody>
-                        {% for group in groups %}
-                        <tr class="leaders-sector"><th colspan="3" scope="colgroup">{{group.sector}}</th></tr>
-                        {% for row in group.rows %}
-                        <tr>
-                            <td class="leaders-industry">{{row.industry}} <small class="muted">({{row.industry_count}})</small></td>
-                            <td><a class="stock-link" href="./overview?text={{row.name}}">{% logo row.name 20 %}<span>{{row.name}}</span></a><span class="company-under">{{row.company_name}}</span></td>
+                    {% for sector in sectors %}
+                    <tbody data-sort-item data-name="{{sector.name}}" data-ticker="{{sector.ticker}}" data-grade="{{sector.grade_rank}}">
+                        <tr class="lead-sector-row" aria-expanded="false">
+                            <td><span class="lead-caret">&#9662;</span>{{sector.name}} <small class="muted">({{sector.industries|length}})</small></td>
+                            <td><a class="stock-link" href="./overview?text={{sector.ticker}}">{% logo sector.ticker 20 %}<span>{{sector.ticker}}</span></a></td>
+                            <td>{{sector.grade}}</td>
+                        </tr>
+                        {% for row in sector.industries %}
+                        <tr class="lead-industry-row" data-sort-child data-name="{{row.name}}" data-ticker="{{row.ticker}}" data-grade="{{row.grade_rank}}" hidden>
+                            <td class="leaders-industry">{{row.name}} <small class="muted">({{row.count}})</small></td>
+                            <td><a class="stock-link" href="./overview?text={{row.ticker}}">{% logo row.ticker 20 %}<span>{{row.ticker}}</span></a></td>
                             <td>{{row.grade}}</td>
                         </tr>
                         {% endfor %}
-                        {% empty %}
-                        <tr><td colspan="3" class="list-empty">No grades yet.</td></tr>
+                    </tbody>
+                    {% empty %}
+                    <tbody><tr><td colspan="3" class="list-empty">No grades yet.</td></tr></tbody>
+                    {% endfor %}
+                </table>
+                </div>
+                <div class="table-scroll" id="lead-flat" hidden>
+                <table class="table stock-list mini-list spot-list leaders-list" data-sortable>
+                    <thead>
+                        <tr>
+                            <th scope="col"><button type="button" data-sort="name" data-first="1" data-way="1" class="active">Industry<span class="sort-mark">&#9650;</span></button></th>
+                            <th scope="col"><button type="button" data-sort="ticker" data-first="1">{% if side == "bottom" %}Lowest rated{% else %}Top rated{% endif %}</button></th>
+                            <th scope="col" title="Overall grade"><button type="button" data-sort="grade" data-first="{% if side == 'bottom' %}-1{% else %}1{% endif %}">Grade</button></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in industries %}
+                        <tr data-sort-item data-name="{{row.name}}" data-ticker="{{row.ticker}}" data-grade="{{row.grade_rank}}">
+                            <td class="leaders-industry">{{row.name}} <small class="muted">({{row.count}})</small></td>
+                            <td><a class="stock-link" href="./overview?text={{row.ticker}}">{% logo row.ticker 20 %}<span>{{row.ticker}}</span></a></td>
+                            <td>{{row.grade}}</td>
+                        </tr>
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
+<script>
+(function () {
+    var box = document.getElementById("lead-sectors");
+    function apply() {
+        document.getElementById("lead-by-sector").hidden = !box.checked;
+        document.getElementById("lead-flat").hidden = box.checked;
+        try { sessionStorage.setItem("nx-lead-sectors", box.checked ? "1" : "0"); } catch (e) {}
+    }
+    if (sessionStorage.getItem("nx-lead-sectors") === "0") { box.checked = false; }
+    box.addEventListener("change", apply);
+    apply();
+    // Tap a sector (not its stock) to show its industries.
+    document.getElementById("lead-by-sector").addEventListener("click", function (e) {
+        var row = e.target.closest(".lead-sector-row");
+        if (!row || e.target.closest("a")) { return; }
+        var open = row.getAttribute("aria-expanded") !== "true";
+        row.setAttribute("aria-expanded", open ? "true" : "false");
+        Array.prototype.forEach.call(row.parentNode.querySelectorAll(".lead-industry-row"), function (r) { r.hidden = !open; });
+    });
+})();
+</script>
+<script src="{% static 'list-sort.js' %}"></script>
                 </div>
             </div>
         </div>

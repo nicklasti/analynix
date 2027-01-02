@@ -13,7 +13,16 @@
                     var x = a.dataset[key], y = b.dataset[key];
                     return (isNaN(x) || isNaN(y) ? String(x).localeCompare(y) : x - y) * way;
                 });
-                items.forEach(function (item) { item.parentNode.appendChild(item); });
+                items.forEach(function (item) {
+                    item.parentNode.appendChild(item);
+                    // Rows nested inside an item (industries in a sector) sort the same way.
+                    var kids = Array.prototype.slice.call(item.querySelectorAll("[data-sort-child]"));
+                    kids.sort(function (a, b) {
+                        var x = a.dataset[key], y = b.dataset[key];
+                        return (isNaN(x) || isNaN(y) ? String(x).localeCompare(y) : x - y) * way;
+                    });
+                    kids.forEach(function (kid) { item.appendChild(kid); });
+                });
                 Array.prototype.forEach.call(buttons, function (other) {
                     var on = other.dataset.sort === key;
                     other.classList.toggle("active", on);
