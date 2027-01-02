@@ -108,3 +108,20 @@ class ShuffleTests(TestCase):
         out = shuffle_options(qs)
         self.assertTrue(all(q["options"][q["answer"]] == "right" for q in out))
         self.assertGreater(len({q["answer"] for q in out}), 1)
+
+
+class RankingSortTests(TestCase):
+    def test_tap_order(self):
+        from myapp.views import ranking_sorts, tapped
+
+        chain = tapped([], "quality")
+        self.assertEqual(chain, [("quality", "asc")])
+        chain = tapped(chain, "perf")
+        self.assertEqual(chain, [("quality", "asc"), ("perf", "asc")])
+        self.assertEqual(tapped(chain, "quality"), [("quality", "desc"), ("perf", "asc")])
+        self.assertEqual(tapped([("quality", "desc"), ("perf", "asc")], "quality"), [("perf", "asc")])
+        # A column that can't tie stays last; a new one goes ahead of it.
+        chain = tapped([("cap", "desc")], "quality")
+        self.assertEqual(chain, [("quality", "asc"), ("cap", "desc")])
+        self.assertEqual(ranking_sorts({"by": "quality.asc,perf.desc,bogus.asc"}), [("quality", "asc"), ("perf", "desc")])
+        self.assertEqual(ranking_sorts({"sort": "worst"}), [("rank", "desc")])

@@ -527,42 +527,88 @@ RANKING_COLUMNS = {
 }
 
 
+# Columns where no two stocks match, so a later sort column could never matter.
+UNIQUE_COLUMNS = {"rank", "ticker", "company", "cap"}
+MAX_SORTS = 3
+
+
+def ranking_sorts(query):
+    """The list's sort as [(column, "asc"|"desc")], first = most important.
+    ?by=quality.asc,perf.desc; the older ?order=&dir= and ?sort=worst links still work."""
+    chain = []
+    for part in (query.get("by") or "").split(","):
+        column, _, way = part.partition(".")
+        if column in RANKING_COLUMNS and column not in dict(chain) and way in ("asc", "desc"):
+            chain.append((column, way))
+    if not chain and query.get("order") in RANKING_COLUMNS:
+        way = query.get("dir")
+        chain = [(query["order"], way if way in ("asc", "desc") else RANKING_COLUMNS[query["order"]][2])]
+    if not chain and query.get("sort") == "worst":
+        chain = [("rank", "desc")]
+    return chain[:MAX_SORTS]
+
+
+def tapped(chain, column):
+    """The sort after tapping a header: a new column joins as the next tie-breaker (ahead of
+    a column that can't tie); a picked one flips, then drops out."""
+    ways = dict(chain)
+    if column in ways:
+        first = RANKING_COLUMNS[column][2]
+        if ways[column] == first:
+            return [(c, ("desc" if w == "asc" else "asc") if c == column else w) for c, w in chain]
+        return [(c, w) for c, w in chain if c != column]
+    chain = list(chain)
+    spot = len(chain)
+    if chain and chain[-1][0] in UNIQUE_COLUMNS:
+        spot -= 1
+    if column in UNIQUE_COLUMNS:
+        chain = [(c, w) for c, w in chain if c not in UNIQUE_COLUMNS]
+        spot = len(chain)
+    chain.insert(spot, (column, RANKING_COLUMNS[column][2]))
+    return chain[-MAX_SORTS:] if len(chain) > MAX_SORTS else chain
+
+
 @cached_page
 def rankings(request):
-    """Every rated stock, 100 at a time (more load as you scroll), sorted by any column.
-    ?order=<column>&dir=asc|desc picks the sort; ?sort=worst is the old worst-first link."""
+    """Every rated stock, 100 at a time (more load as you scroll), sorted by up to three
+    columns in the order they were tapped."""
     from django.db.models import Case, IntegerField, Value, When
 
     stocks, filters = _filtered(request, StockSummary.objects.filter(overall_rank__isnull=False))
-    key = request.GET.get("order") if request.GET.get("order") in RANKING_COLUMNS else "rank"
-    natural = RANKING_COLUMNS[key][2]
-    way = request.GET.get("dir")
-    if request.GET.get("sort") == "worst" and "order" not in request.GET:
-        way = "desc"
-    way = way if way in ("asc", "desc") else natural
-    field = RANKING_COLUMNS[key][1]
-    if field.endswith("_grade"):
-        # Grades sort best (A+) to worst; no grade goes last either way.
-        stocks = stocks.annotate(sort_key=Case(*[When(**{field: g}, then=Value(i)) for i, g in enumerate(GRADES)], default=Value(None), output_field=IntegerField()))
-        field = "sort_key"
-    order = F(field).asc(nulls_last=True) if way == "asc" else F(field).desc(nulls_last=True)
-    page_obj = Paginator(stocks.order_by(order, "overall_rank", "name"), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
+    chain = ranking_sorts(request.GET)
+    order = []
+    for column, way in chain or [("rank", "asc")]:
+        field = RANKING_COLUMNS[column][1]
+        if field.endswith("_grade"):
+            # Grades sort best (A+) to worst; no grade goes last either way.
+            name = f"sort_{column}"
+            stocks = stocks.annotate(**{name: Case(*[When(**{field: g}, then=Value(i)) for i, g in enumerate(GRADES)], default=Value(None), output_field=IntegerField())})
+            field = name
+        order.append(F(field).asc(nulls_last=True) if way == "asc" else F(field).desc(nulls_last=True))
+    page_obj = Paginator(stocks.order_by(*order, "overall_rank", "name"), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
     rows = list(page_obj.object_list)
     _add_grade_buttons(rows)
     base = filters["base_query"]
-    current = "&".join(filter(None, [base, f"order={key}&dir={way}"]))
-    filters["hidden"] = [("order", key), ("dir", way)]
-    next_url = f"?{current}&page={page_obj.next_page_number()}&rows=1" if page_obj.has_next() else ""
+
+    def link(sorts):
+        by = ",".join(f"{c}.{w}" for c, w in sorts)
+        return "?" + "&".join(filter(None, [base, f"by={by}" if by else ""]))
+
+    current = link(chain)[1:]
+    filters["hidden"] = [("by", ",".join(f"{c}.{w}" for c, w in chain))] if chain else []
+    next_url = "?" + "&".join(filter(None, [current, f"page={page_obj.next_page_number()}&rows=1"])) if page_obj.has_next() else ""
     if request.GET.get("rows"):
         # Just the next rows, for the list's infinite scroll.
         return render(request, "partials/ranking_rows.html", {"stocks": rows, "next_url": next_url})
+    shown = chain or [("rank", "asc")]
+    spots = {c: (i + 1, w) for i, (c, w) in enumerate(shown)}
     headers = []
     for column, (label, _, first, title, css) in RANKING_COLUMNS.items():
-        active = column == key
-        flip = ("desc" if way == "asc" else "asc") if active else first
-        headers.append({"label": label, "title": title, "css": css, "active": active, "up": way == "asc",
-                        "href": "?" + "&".join(filter(None, [base, f"order={column}&dir={flip}"]))})
-    context = {"stocks": rows, "filters": filters, "headers": headers, "next_url": next_url, "total": page_obj.paginator.count}
+        spot, way = spots.get(column, (None, None))
+        headers.append({"label": label, "title": title, "css": css, "active": spot is not None, "up": way == "asc",
+                        "spot": spot if len(shown) > 1 else None, "href": link([("rank", "desc")] if not chain and column == "rank" else tapped(chain, column))})
+    context = {"stocks": rows, "filters": filters, "headers": headers, "next_url": next_url, "total": page_obj.paginator.count,
+               "reset": link([]) if chain else ""}
     return render(request, "rankings.html", context)
 
 

@@ -2126,3 +2126,4 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .sort-head:hover { color: #5cb85c; text-decoration: none; }
 .sort-head.active { color: #5cb85c; }
 .rank-more td { text-align: center; padding: 14px !important; font-size: 13px; }
+.sort-spot { font-size: 10px; margin-left: 2px; color: #5cb85c; font-weight: bold; }
