@@ -1,0 +1,246 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    {% include "partials/head.html" %}
+</head>
+
+<body class="game-fit candle-page">
+    {% include "partials/nav.html" with compact=True nav_title="games" nav_color="gold" nav_link="./games" %}
+
+<main class="candle-game" id="candle-game">
+    <h1 class="game-title">{% include "partials/game_icon.html" with slug="candle" size=24 %}candle <small class="muted" id="candle-best"></small></h1>
+    <div class="candle-stage" id="candle-stage">
+        <canvas id="candle-canvas" aria-label="candle game: tap to push the price up, don't fall into the holes"></canvas>
+        <div class="candle-card" id="candle-start">
+            <p class="candle-big">tap to pump</p>
+            <p class="muted">keep the candle on the chart and off the holes</p>
+        </div>
+        <div class="candle-card" id="candle-over" hidden>
+            <p class="candle-stamp">delisted</p>
+            <p class="candle-score" id="candle-score"></p>
+            <p class="muted" id="candle-best-line"></p>
+            <button type="button" class="game-share" id="candle-share">share score</button>
+            <p class="word-message" id="candle-message" role="status"></p>
+            <button type="button" class="game-pill main" id="candle-again">play again</button>
+        </div>
+    </div>
+</main>
+
+<script src="{% static 'games/share.js' %}"></script>
+<script>
+(function () {
+    var stage = document.getElementById("candle-stage");
+    var canvas = document.getElementById("candle-canvas");
+    var ctx = canvas.getContext("2d");
+    var el = function (id) { return document.getElementById(id); };
+    var BEST_KEY = "nx-candle-best";
+    var best = localStorage.getItem(BEST_KEY) * 1 || 0;
+    var W = 0, H = 0, dpr = 1;
+
+    // Sizes are in units of the chart's height, so the game plays the same on any screen.
+    var GRAVITY = 2.1, FLAP = -0.62, MAX_FALL = 1.1;   // per second, in chart heights
+    var SPEED0 = 0.38, SPEED_UP = 0.006;               // chart widths... in heights per second
+    var GAP0 = 0.34, GAP_MIN = 0.25, HOLE_W = 0.16, SPACING = 0.62;
+    var CANDLE_X = 0.3;                                 // share of the width
+
+    var state, last = 0, raf = 0;
+
+    function fit() {
+        var box = stage.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 3);
+        W = box.width; H = box.height;
+        canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+        canvas.style.width = W + "px"; canvas.style.height = H + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (state && state.mode !== "play") { draw(); }
+    }
+
+    function reset() {
+        state = { mode: "ready", y: 0.5, vy: 0, t: 0, dist: 0, score: 0, holes: [], trail: [], nextHole: 1.0, fall: null, seed: Math.random() * 1000 };
+        for (var i = 0; i < 160; i++) { state.trail.push({ x: -i * 0.01, y: 0.5 + Math.sin(i / 9) * 0.01 }); }
+        state.trail.reverse();
+        el("candle-start").hidden = false;
+        el("candle-over").hidden = true;
+        showBest();
+        draw();
+    }
+
+    function showBest() { el("candle-best").textContent = best ? "best " + best : ""; }
+
+    function flap() {
+        if (state.mode === "over") { return; }
+        if (state.mode === "ready") { state.mode = "play"; el("candle-start").hidden = true; last = 0; loop(0); }
+        if (state.mode === "play") { state.vy = FLAP; }
+    }
+
+    function addHole(atX) {
+        var gap = Math.max(GAP_MIN, GAP0 - state.score * 0.004);
+        var margin = 0.1;
+        var center = margin + gap / 2 + Math.random() * (1 - 2 * margin - gap);
+        // The hole's torn edge: a few random bumps so it looks ripped out of the chart.
+        var jag = [];
+        for (var i = 0; i <= 8; i++) { jag.push(Math.random() * 0.018); }
+        state.holes.push({ x: atX, top: center - gap / 2, bottom: center + gap / 2, passed: false, jag: jag });
+    }
+
+    function speed() { return SPEED0 + state.score * SPEED_UP; }
+
+    function update(dt) {
+        var s = state;
+        if (s.mode === "play") {
+            s.vy = Math.min(MAX_FALL, s.vy + GRAVITY * dt);
+            s.y += s.vy * dt;
+            var move = speed() * dt;
+            s.dist += move;
+            s.holes.forEach(function (h) { h.x -= move; });
+            s.trail.forEach(function (p) { p.x -= move; });
+            // A point every little step, with a tiny wobble, so the trail looks like a price chart.
+            var tail = s.trail[s.trail.length - 1];
+            if (!tail || -tail.x >= 0.012) { s.trail.push({ x: 0, y: s.y + (Math.random() - 0.5) * 0.014 }); }
+            while (s.trail.length && s.trail[0].x < -CANDLE_X * W / H - 0.05) { s.trail.shift(); }
+            s.holes = s.holes.filter(function (h) { return h.x > -CANDLE_X * W / H - HOLE_W - 0.1; });
+            var ahead = (1 - CANDLE_X) * W / H + 0.1;
+            if (!s.holes.length) { addHole(ahead + 0.35); }  // a moment to get going first
+            else if (s.holes[s.holes.length - 1].x < ahead - SPACING) { addHole(ahead); }
+            // Candle body: a small box around its spot.
+            var halfW = 0.02, halfH = 0.035;
+            if (s.y - halfH < 0 || s.y + halfH > 1) { return crash(null); }
+            for (var i = 0; i < s.holes.length; i++) {
+                var h = s.holes[i];
+                if (h.x - halfW < HOLE_W / 2 && h.x + halfW > -HOLE_W / 2) {
+                    if (s.y - halfH < h.top) { return crash(h, -1); }
+                    if (s.y + halfH > h.bottom) { return crash(h, 1); }
+                }
+                if (!h.passed && h.x + HOLE_W / 2 < -halfW) { h.passed = true; s.score++; }
+            }
+        } else if (s.mode === "falling") {
+            // Sucked into the hole and off the chart.
+            var f = s.fall;
+            f.t += dt;
+            s.vy += GRAVITY * 1.4 * dt * f.dir;
+            s.y += (f.dir > 0 ? Math.abs(s.vy) : -Math.abs(s.vy)) * dt + f.dir * dt * 0.4;
+            f.scale = Math.max(0, 1 - f.t * 1.3);
+            f.spin += dt * 9;
+            if (f.t > 0.85) { over(); }
+        }
+    }
+
+    function crash(hole, dir) {
+        var s = state;
+        s.mode = "falling";
+        s.fall = { t: 0, dir: dir || (s.y > 0.5 ? 1 : -1), scale: 1, spin: 0, hole: hole };
+        s.vy = 0.2;
+        if (navigator.vibrate) { navigator.vibrate(60); }
+    }
+
+    function over() {
+        var s = state;
+        s.mode = "over";
+        if (s.score > best) { best = s.score; localStorage.setItem(BEST_KEY, best); }
+        el("candle-score").textContent = s.score + (s.score === 1 ? " hole cleared" : " holes cleared");
+        el("candle-best-line").textContent = s.score && s.score === best ? "new best" : best ? "best " + best : "";
+        el("candle-message").textContent = "";
+        el("candle-over").hidden = false;
+        showBest();
+    }
+
+    function px(x) { return (CANDLE_X + x * H / W) * W; }   // chart units -> pixels
+    function py(y) { return y * H; }
+
+    function draw() {
+        var s = state;
+        ctx.clearRect(0, 0, W, H);
+        // Grid and price scale.
+        ctx.fillStyle = "#1c2a31"; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = "#263740"; ctx.lineWidth = 1;
+        var step = H / 8, shift = (s.dist * H) % (W / 6);
+        for (var gy = step; gy < H; gy += step) { ctx.beginPath(); ctx.moveTo(0, gy + .5); ctx.lineTo(W, gy + .5); ctx.stroke(); }
+        for (var gx = -shift; gx < W; gx += W / 6) { ctx.beginPath(); ctx.moveTo(gx + .5, 0); ctx.lineTo(gx + .5, H); ctx.stroke(); }
+        ctx.fillStyle = "#5d7483"; ctx.font = "10px verdana, sans-serif"; ctx.textAlign = "right";
+        for (var k = 1; k < 8; k++) { ctx.fillText("$" + Math.round(100 + (8 - k) * 12.5 + s.score * 5), W - 4, k * step - 3); }
+
+        // Holes: torn out of the chart, top and bottom.
+        s.holes.forEach(function (h) {
+            var left = px(h.x - HOLE_W / 2), right = px(h.x + HOLE_W / 2);
+            [["top", 0, h.top], ["bottom", h.bottom, 1]].forEach(function (part) {
+                var y0 = py(part[1]), y1 = py(part[2]), edge = part[0] === "top" ? y1 : y0, sign = part[0] === "top" ? 1 : -1;
+                ctx.beginPath();
+                ctx.moveTo(left, part[0] === "top" ? y0 : y1);
+                ctx.lineTo(left, edge);
+                for (var j = 0; j < h.jag.length; j++) {
+                    ctx.lineTo(left + (right - left) * j / (h.jag.length - 1), edge + sign * h.jag[j] * H);
+                }
+                ctx.lineTo(right, part[0] === "top" ? y0 : y1);
+                ctx.closePath();
+                var grad = ctx.createLinearGradient(left, 0, right, 0);
+                grad.addColorStop(0, "#070b0d"); grad.addColorStop(0.5, "#000"); grad.addColorStop(1, "#070b0d");
+                ctx.fillStyle = grad; ctx.fill();
+                ctx.strokeStyle = "#3a4f5b"; ctx.lineWidth = 1.5; ctx.stroke();
+            });
+        });
+
+        // The price trail the candle leaves behind.
+        ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
+        for (var i = 1; i < s.trail.length; i++) {
+            var a = s.trail[i - 1], b = s.trail[i];
+            ctx.strokeStyle = b.y <= a.y ? "#5cb85c" : "#d9534f";
+            ctx.beginPath(); ctx.moveTo(px(a.x), py(a.y)); ctx.lineTo(px(b.x), py(b.y)); ctx.stroke();
+        }
+
+        // The candle.
+        var scale = s.fall ? s.fall.scale : 1;
+        if (scale > 0) {
+            var up = s.vy < 0, cx = px(0), cy = py(s.y);
+            ctx.save();
+            ctx.translate(cx, cy);
+            if (s.fall) { ctx.rotate(s.fall.spin * (s.fall.dir)); }
+            ctx.scale(scale, scale);
+            var bw = Math.max(9, H * 0.028), bh = Math.max(18, H * 0.06);
+            ctx.strokeStyle = up ? "#7fdc7f" : "#ff7d78"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, -bh * 0.85); ctx.lineTo(0, bh * 0.85); ctx.stroke();
+            ctx.fillStyle = up ? "#5cb85c" : "#d9534f";
+            ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+            ctx.restore();
+        }
+
+        // Score.
+        if (s.mode !== "ready") {
+            ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.font = "bold 34px verdana, sans-serif";
+            ctx.fillText(s.score, W / 2, 48);
+        }
+    }
+
+    function loop(now) {
+        var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+        last = now;
+        update(dt);
+        draw();
+        if (state.mode === "play" || state.mode === "falling") { raf = requestAnimationFrame(loop); }
+    }
+
+    stage.addEventListener("pointerdown", function (e) {
+        if (e.target.closest("button")) { return; }
+        e.preventDefault();
+        flap();
+    });
+    document.addEventListener("keydown", function (e) {
+        if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); if (state.mode === "over") { reset(); } else { flap(); } }
+    });
+    el("candle-again").addEventListener("click", function () { reset(); });
+    el("candle-share").addEventListener("click", function () {
+        var s = state.score;
+        var text = "nixreenr candle \ud83d\udd6f\ufe0f " + s + (s === 1 ? " hole" : " holes") + " before getting delisted" + (best > s ? " (best " + best + ")" : "") + "\nnixreenr.com/candle";
+        window.nxShare(text, el("candle-message"));
+    });
+    window.addEventListener("resize", fit);
+    window.nxCandle = function () { return state; };  // for testing
+    reset();
+    fit();
+})();
+</script>
+
+{% include "pwa/install_prompt.html" %}
+</body>
+</html>

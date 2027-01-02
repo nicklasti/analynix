@@ -2127,3 +2127,17 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .sort-head.active { color: #5cb85c; }
 .rank-more td { text-align: center; padding: 14px !important; font-size: 13px; }
 .sort-spot { font-size: 10px; margin-left: 2px; color: #5cb85c; font-weight: bold; }
+
+/* ---- Candle (arcade) ---- */
+.candle-game { max-width: 560px; margin: 0 auto; padding: 0 10px; text-align: center; }
+.candle-stage { position: relative; width: 100%; height: calc(100dvh - 170px); min-height: 320px; max-height: 720px; border-radius: 14px; overflow: hidden; border: 1px solid #2f424d; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.candle-stage canvas { display: block; }
+.candle-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 18%; gap: 4px; background: rgba(20, 30, 36, .35); pointer-events: none; }
+#candle-over { justify-content: center; padding-bottom: 0; background: rgba(12, 18, 22, .82); }
+.candle-card button { pointer-events: auto; }
+.candle-big { font-size: 26px; font-weight: bold; color: #5cb85c; margin: 0; }
+.candle-stamp { font: 900 44px/1 "Nav Title", verdana, sans-serif; color: #d9534f; border: 4px solid #d9534f; border-radius: 8px; padding: 6px 14px 10px; transform: rotate(-9deg); margin: 0 0 18px; animation: stamp .35s cubic-bezier(.2, 1.6, .5, 1); }
+@keyframes stamp { from { transform: rotate(-9deg) scale(2.2); opacity: 0; } to { transform: rotate(-9deg) scale(1); opacity: 1; } }
+.candle-score { font-size: 22px; font-weight: bold; margin: 0; color: #fff; }
+.candle-card .game-share { margin-top: 12px; }
+.candle-card .game-pill { margin-top: 4px; }

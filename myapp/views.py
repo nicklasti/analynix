@@ -1116,6 +1116,7 @@ GAMES = (
     {"slug": "word", "url": "word", "name": "word", "blurb": "guess the market word in 6 tries"},
     {"slug": "connections", "url": "categories", "name": "categories", "blurb": "find the 4 hidden groups of 4"},
     {"slug": "trivia", "url": "trivia", "name": "trivia", "blurb": "10 timed questions on the latest market news"},
+    {"slug": "candle", "url": "candle", "name": "candle", "blurb": "tap to keep the price flying, don't get delisted"},
 )
 
 
@@ -1144,6 +1145,11 @@ def trivia_game(request):
 
 def games(request):
     return render(request, "games.html", {"games": GAMES})
+
+
+def candle_game(request):
+    """An arcade game: keep the candle on the chart and out of the holes."""
+    return render(request, "candle.html")
 
 
 def word_game(request):
