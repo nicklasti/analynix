@@ -1,12 +1,14 @@
-# Remake today's trivia with the new prompt, then show it.
+# Tidy today's trivia: drop the "x is correct." openers and a made-up ticker.
+import re
 from myapp.models import SiteFact
 from myapp.page_cache import clear_pages
-from myapp.pipeline.daily_games import make_games
 from myapp.pipeline.market import today
-print("CHK made", make_games(force=True, only="trivia"))
-clear_pages()
-q = SiteFact.get(f"game_trivia:{today().isoformat()}") or {}
-print("CHK avoided", len(q.get("retired") or []), "answers at", [x["answer"] for x in q.get("questions", [])])
+key = f"game_trivia:{today().isoformat()}"
+q = SiteFact.get(key) or {}
 for x in q.get("questions", []):
-    print("CHK Q", x["q"], "|", " / ".join(x["options"]), "| right:", x["options"][x["answer"]])
-    print("CHK   ->", x["why"])
+    why = re.sub(r"^.{0,120}? is correct\.\s*", "", x["why"]).replace(" (SKHY)", "")
+    x["why"] = why
+SiteFact.put(key, q)
+clear_pages()
+for x in q.get("questions", []):
+    print("CHK ->", x["why"])
