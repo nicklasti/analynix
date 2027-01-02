@@ -15,14 +15,14 @@
     <section class="section">
         <div class="row mt-3">
             <div class="col-md-12">
-                <div class="tab-row">{% include "partials/list_tabs.html" %}<label class="lead-toggle"><input type="checkbox" id="lead-sectors" checked> sectors</label></div>
+                <div class="tab-row">{% include "partials/list_tabs.html" %}<label class="list-tabs lead-toggle"><input type="checkbox" id="lead-sectors" checked> sectors</label></div>
                 <div class="table-scroll" id="lead-by-sector">
-                <table class="table stock-list mini-list spot-list leaders-list" data-sortable>
+                <table class="table stock-list mini-list spot-list leaders-list" id="lead-sector-table">
                     <thead>
                         <tr>
-                            <th scope="col"><button type="button" data-sort="name" data-first="1" data-way="1" class="active">Sector<span class="sort-mark">&#9650;</span></button></th>
-                            <th scope="col"><button type="button" data-sort="ticker" data-first="1">{% if side == "bottom" %}Lowest rated{% else %}Top rated{% endif %}</button></th>
-                            <th scope="col" title="Overall grade"><button type="button" data-sort="grade" data-first="{% if side == 'bottom' %}-1{% else %}1{% endif %}">Grade</button></th>
+                            <th scope="col">Sector</th>
+                            <th scope="col">{% if side == "bottom" %}Lowest rated{% else %}Top rated{% endif %}</th>
+                            <th scope="col" title="Overall grade">Grade</th>
                         </tr>
                     </thead>
                     {% for sector in sectors %}
@@ -34,7 +34,7 @@
                         </tr>
                         {% for row in sector.industries %}
                         <tr class="lead-industry-row" data-sort-child data-name="{{row.name}}" data-ticker="{{row.ticker}}" data-grade="{{row.grade_rank}}" hidden>
-                            <td class="leaders-industry">{{row.name}} <small class="muted">({{row.count}})</small></td>
+                            <td class="leaders-industry"><a class="lead-industry-link" href="./rankings?industry={{row.name|urlencode}}{% if side == 'bottom' %}&amp;sort=worst{% endif %}">{{row.name}}</a> <small class="muted">({{row.count}})</small></td>
                             <td><a class="stock-link" href="./overview?text={{row.ticker}}">{% logo row.ticker 20 %}<span>{{row.ticker}}</span></a></td>
                             <td>{{row.grade}}</td>
                         </tr>
@@ -57,7 +57,7 @@
                     <tbody>
                         {% for row in industries %}
                         <tr data-sort-item data-name="{{row.name}}" data-ticker="{{row.ticker}}" data-grade="{{row.grade_rank}}">
-                            <td class="leaders-industry">{{row.name}} <small class="muted">({{row.count}})</small></td>
+                            <td class="leaders-industry"><a class="lead-industry-link" href="./rankings?industry={{row.name|urlencode}}{% if side == 'bottom' %}&amp;sort=worst{% endif %}">{{row.name}}</a> <small class="muted">({{row.count}})</small></td>
                             <td><a class="stock-link" href="./overview?text={{row.ticker}}">{% logo row.ticker 20 %}<span>{{row.ticker}}</span></a></td>
                             <td>{{row.grade}}</td>
                         </tr>
@@ -81,8 +81,17 @@
         var row = e.target.closest(".lead-sector-row");
         if (!row || e.target.closest("a")) { return; }
         var open = row.getAttribute("aria-expanded") !== "true";
-        row.setAttribute("aria-expanded", open ? "true" : "false");
-        Array.prototype.forEach.call(row.parentNode.querySelectorAll(".lead-industry-row"), function (r) { r.hidden = !open; });
+        var table = document.getElementById("lead-sector-table");
+        // One sector open at a time; the others fade back so it stands out.
+        Array.prototype.forEach.call(table.querySelectorAll(".lead-sector-row"), function (other) {
+            other.setAttribute("aria-expanded", "false");
+            Array.prototype.forEach.call(other.parentNode.querySelectorAll(".lead-industry-row"), function (r) { r.hidden = true; });
+        });
+        if (open) {
+            row.setAttribute("aria-expanded", "true");
+            Array.prototype.forEach.call(row.parentNode.querySelectorAll(".lead-industry-row"), function (r) { r.hidden = false; });
+        }
+        table.classList.toggle("focused", open);
     });
 })();
 </script>

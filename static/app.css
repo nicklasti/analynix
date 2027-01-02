@@ -2106,7 +2106,7 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .tab-row .list-tabs { margin-left: 0; margin-right: 0; flex: none; }
 .tab-row .list-tab { padding-left: 12px; padding-right: 12px; }
 .trivia-why { font-size: 15px; line-height: 1.5; }
-.lead-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px 4px; color: rgb(179, 197, 210); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.lead-toggle { align-items: center; align-self: stretch; gap: 8px; padding: 4px 16px; color: #dfe8ee; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .lead-toggle input { width: 16px; height: 16px; accent-color: #b5e35c; }
 .lead-sector-row { cursor: pointer; }
 .lead-sector-row td:first-child { color: #dfe8ee; font-weight: bold; font-size: 14px; }
@@ -2116,3 +2116,7 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 .lead-industry-row .leaders-industry { padding-left: 26px !important; }
 .leaders-list .spot-list th button.active, .leaders-list th button.active { color: #b5e35c; }
 .spot-list th button:focus:not(:focus-visible) { outline: none; }
+#lead-sector-table.focused tbody:not(:has(.lead-sector-row[aria-expanded="true"])) { opacity: .3; transition: opacity .2s; }
+#lead-sector-table tbody { transition: opacity .2s; }
+.lead-industry-link { color: #dfe8ee; text-decoration: underline; text-decoration-color: rgba(181, 227, 92, .5); text-underline-offset: 3px; }
+.lead-industry-link:hover { color: #b5e35c; }
