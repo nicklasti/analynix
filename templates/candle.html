@@ -15,7 +15,7 @@
         <canvas id="candle-canvas" aria-label="candle game: tap to push the price up, don't fall into the holes"></canvas>
         <div class="candle-card" id="candle-start">
             <p class="candle-big">tap to pump</p>
-            <p class="muted">keep the candle on the chart and off the holes</p>
+            <p class="muted">keep the candle on the chart and dodge the posts</p>
         </div>
         <div class="candle-card" id="candle-over" hidden>
             <p class="candle-stamp">delisted</p>
@@ -42,7 +42,17 @@
     // Sizes are in units of the chart's height, so the game plays the same on any screen.
     var GRAVITY = 2.1, FLAP = -0.62, MAX_FALL = 1.1;   // per second, in chart heights
     var SPEED0 = 0.38, SPEED_UP = 0.006;               // chart widths... in heights per second
-    var GAP0 = 0.34, GAP_MIN = 0.25, HOLE_W = 0.16, SPACING = 0.62;
+    var GAP0 = 0.34, GAP_MIN = 0.25, HOLE_W = 0.27, SPACING = 0.74;
+    // The obstacles are (parody) market-moving posts, alternating the two styles.
+    var POSTS = [
+        "TARIFFS ARE THE MOST BEAUTIFUL WORD IN THE DICTIONARY!", "THE STOCK MARKET IS GOING UP LIKE NEVER BEFORE!!!",
+        "BIG ANNOUNCEMENT ON TRADE TOMORROW. STAY TUNED!", "THE FED SHOULD CUT RATES. NOW!!!",
+        "THIS IS A GREAT TIME TO BUY!!!", "50% TARIFFS STARTING MONDAY!", "JUST KIDDING. 10%. MAYBE.",
+        "THE DEAL IS DONE. VERY GOOD FOR EVERYONE!", "THE DOW WILL HIT 100,000. WATCH!",
+        "RATES ARE WAY TOO HIGH. SAD!", "NOBODY HAS EVER SEEN NUMBERS LIKE THIS!",
+        "CHINA WANTS A DEAL VERY BADLY!", "TOTAL PAUSE ON TARIFFS! ENJOY!", "TARIFFS ARE BACK!",
+        "MARKETS LOVE ME. RECORD HIGHS!", "CRYPTO IS THE FUTURE. BUY!!!"
+    ];
     var CANDLE_X = 0.3;                                 // share of the width
 
     var state, last = 0, raf = 0;
@@ -82,7 +92,63 @@
         // The hole's torn edge: a few random bumps so it looks ripped out of the chart.
         var jag = [];
         for (var i = 0; i <= 8; i++) { jag.push(Math.random() * 0.018); }
-        state.holes.push({ x: atX, top: center - gap / 2, bottom: center + gap / 2, passed: false, jag: jag });
+        var n = state.holes.length + state.score;
+        state.holes.push({ x: atX, top: center - gap / 2, bottom: center + gap / 2, passed: false, jag: jag,
+            posts: [post(n % 2 ? "x" : "truth"), post(n % 2 ? "truth" : "x")] });
+    }
+
+    function post(kind) {
+        return { kind: kind, text: POSTS[Math.floor(Math.random() * POSTS.length)],
+            likes: (Math.random() * 300 + 20).toFixed(1) + "K", reposts: (Math.random() * 80 + 5).toFixed(1) + "K" };
+    }
+
+    function wrap(text, width) {
+        var words = text.split(" "), lines = [], line = "";
+        words.forEach(function (w) {
+            var test = line ? line + " " + w : w;
+            if (ctx.measureText(test).width > width && line) { lines.push(line); line = w; } else { line = test; }
+        });
+        if (line) { lines.push(line); }
+        return lines;
+    }
+
+    function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+    }
+
+    // One post card filling a column from the chart's edge to the gap. The words sit next
+    // to the gap, where the player looks.
+    function drawPost(p, left, right, y0, y1, atBottom) {
+        var w = right - left, h = y1 - y0, pad = 7;
+        if (h < 8) { return; }
+        var truth = p.kind === "truth";
+        var bg = truth ? "#f4f2fb" : "#000", fg = truth ? "#1a1433" : "#e7e9ea", soft = truth ? "#6b6388" : "#71767b";
+        ctx.save();
+        roundRect(left, y0 - (atBottom ? 0 : 12), w, h + 12, 10);
+        ctx.fillStyle = bg; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = truth ? "#5448c8" : "#2f3336"; ctx.stroke();
+        ctx.clip();
+        ctx.font = "bold 10px verdana, sans-serif";
+        var lines = wrap(p.text, w - pad * 2);
+        var block = 30 + lines.length * 13 + 20;
+        var top = atBottom ? y0 + 6 : y1 - block - 2;
+        // Header: avatar, name, handle and a small "parody" tag.
+        ctx.fillStyle = "#e39a4b"; ctx.beginPath(); ctx.arc(left + pad + 9, top + 12, 9, 0, 7); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 7px verdana, sans-serif"; ctx.textAlign = "center"; ctx.fillText("DJT", left + pad + 9, top + 14.5);
+        ctx.textAlign = "left"; ctx.fillStyle = fg; ctx.font = "bold 9px verdana, sans-serif";
+        ctx.fillText("Donald J. Trump", left + pad + 22, top + 10);
+        ctx.fillStyle = soft; ctx.font = "8px verdana, sans-serif";
+        ctx.fillText("@realDonaldTrump", left + pad + 22, top + 21);
+        // Platform mark, top right.
+        ctx.textAlign = "right"; ctx.font = "bold 11px verdana, sans-serif";
+        ctx.fillStyle = truth ? "#5448c8" : "#e7e9ea"; ctx.fillText(truth ? "T" : "\ud835\udd4f", right - pad, top + 12);
+        ctx.textAlign = "left"; ctx.fillStyle = fg; ctx.font = "bold 10px verdana, sans-serif";
+        lines.forEach(function (line, i) { ctx.fillText(line, left + pad, top + 40 + i * 13); });
+        ctx.fillStyle = soft; ctx.font = "8px verdana, sans-serif";
+        ctx.fillText((truth ? "\u21bb " : "\u21c4 ") + p.reposts + "  \u2661 " + p.likes + "  \u00b7 parody", left + pad, top + 40 + lines.length * 13 + 8);
+        ctx.restore();
     }
 
     function speed() { return SPEED0 + state.score * SPEED_UP; }
@@ -161,24 +227,11 @@
         ctx.fillStyle = "#5d7483"; ctx.font = "10px verdana, sans-serif"; ctx.textAlign = "right";
         for (var k = 1; k < 8; k++) { ctx.fillText("$" + Math.round(100 + (8 - k) * 12.5 + s.score * 5), W - 4, k * step - 3); }
 
-        // Holes: torn out of the chart, top and bottom.
+        // Obstacles: a post hanging from the top and one rising from the bottom.
         s.holes.forEach(function (h) {
             var left = px(h.x - HOLE_W / 2), right = px(h.x + HOLE_W / 2);
-            [["top", 0, h.top], ["bottom", h.bottom, 1]].forEach(function (part) {
-                var y0 = py(part[1]), y1 = py(part[2]), edge = part[0] === "top" ? y1 : y0, sign = part[0] === "top" ? 1 : -1;
-                ctx.beginPath();
-                ctx.moveTo(left, part[0] === "top" ? y0 : y1);
-                ctx.lineTo(left, edge);
-                for (var j = 0; j < h.jag.length; j++) {
-                    ctx.lineTo(left + (right - left) * j / (h.jag.length - 1), edge + sign * h.jag[j] * H);
-                }
-                ctx.lineTo(right, part[0] === "top" ? y0 : y1);
-                ctx.closePath();
-                var grad = ctx.createLinearGradient(left, 0, right, 0);
-                grad.addColorStop(0, "#070b0d"); grad.addColorStop(0.5, "#000"); grad.addColorStop(1, "#070b0d");
-                ctx.fillStyle = grad; ctx.fill();
-                ctx.strokeStyle = "#3a4f5b"; ctx.lineWidth = 1.5; ctx.stroke();
-            });
+            drawPost(h.posts[0], left, right, 0, py(h.top), false);
+            drawPost(h.posts[1], left, right, py(h.bottom), H, true);
         });
 
         // The price trail the candle leaves behind.
