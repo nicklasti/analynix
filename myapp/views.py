@@ -516,22 +516,18 @@ RANKING_ORDERS = (("best", "Best first", "overall_rank"), ("worst", "Worst first
 
 @cached_page
 def rankings(request):
-    """Every rated stock by its overall rank (#1 = best), with the list filters."""
+    """Every rated stock by its overall rank (#1 = best), with the list filters, all on one
+    page; the headers sort it in the browser. ?sort=worst starts it worst first."""
     stocks, filters = _filtered(request, StockSummary.objects.filter(overall_rank__isnull=False))
-    order = next((o for o in RANKING_ORDERS if o[0] == request.GET.get("sort")), RANKING_ORDERS[0])
-    if order[0] != "best":
-        filters["query"] = "&".join(filter(None, [filters["query"], f"sort={order[0]}"]))
-        filters["hidden"] = [("sort", order[0])]
-    base = filters["base_query"]
-    page_obj = Paginator(stocks.order_by(order[2], "name"), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
-    rows = list(page_obj.object_list)
+    worst = request.GET.get("sort") == "worst"
+    if worst:
+        filters["hidden"] = [("sort", "worst")]
+    rows = list(stocks.order_by("-overall_rank" if worst else "overall_rank", "name"))
     _add_grade_buttons(rows)
-    context = {
-        "page_obj": page_obj,
-        "stocks": rows,
-        "filters": filters,
-        "tab_groups": [_tabs(base, {}, "sort", [(v, label) for v, label, _ in RANKING_ORDERS], order[0], "best")],
-    }
+    order = {g: i for i, g in enumerate(GRADES)}
+    for stock in rows:
+        stock.sort_grades = {field: order.get(getattr(stock, field), len(GRADES)) for field in ("quality_grade", "performance_grade", "valuation_grade", "ai_grade")}
+    context = {"stocks": rows, "filters": filters, "worst": worst}
     return render(request, "rankings.html", context)
 
 

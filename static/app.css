@@ -2120,3 +2120,5 @@ a.tape-label, a.tape-label:hover { color: #fff; text-decoration: none; }
 #lead-sector-table tbody { transition: opacity .2s; }
 .lead-industry-link { color: #dfe8ee; text-decoration: underline; text-decoration-color: rgba(181, 227, 92, .5); text-underline-offset: 3px; }
 .lead-industry-link:hover { color: #b5e35c; }
+.list-count { font-size: 13px; margin: 0 0 6px 4px; }
+.rank-list th button.active { color: #5cb85c; }

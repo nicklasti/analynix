@@ -65,6 +65,15 @@ LOGO_URL = "https://financialmodelingprep.com/image-stock/{}.png"
 
 
 @register.simple_tag
+def logo_lite(ticker, size=20):
+    """The same logo for long lists: no inline handler (the list's script turns a failed
+    logo into a letter tile), so each row stays small."""
+    ticker = str(ticker or "")
+    return format_html('<img class="co-logo" src="{}" alt="" width="{}" height="{}" loading="lazy" decoding="async" referrerpolicy="no-referrer">',
+                       LOGO_URL.format(ticker.replace(".", "-")), size, size)
+
+
+@register.simple_tag
 def logo(ticker, size=20):
     """A small company logo for `ticker`, `size` pixels square."""
     ticker = str(ticker or "")
