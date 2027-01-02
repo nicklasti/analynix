@@ -512,22 +512,57 @@ def squeeze_info(stock, facts):
 # Ordered by the rank number itself, so the list always reads #1, #2, #3 (stocks whose
 # scores round to the same number used to come out by name instead).
 RANKING_ORDERS = (("best", "Best first", "overall_rank"), ("worst", "Worst first", "-overall_rank"))
+# Rankings columns: (header, field, first direction, tooltip, css class).
+RANKING_COLUMNS = {
+    "rank": ("Rank", "overall_rank", "asc", "Overall rank among every rated stock", ""),
+    "ticker": ("Stock", "name", "asc", "", ""),
+    "company": ("Company", "company_name", "asc", "", "phone-hide"),
+    "industry": ("Industry", "industry", "asc", "", "phone-hide"),
+    "inind": ("In industry", "industry_rank", "asc", "Rank within its industry", "phone-hide"),
+    "quality": ("Quality", "quality_grade", "asc", "Quality grade: gross profit / assets, return on equity, share count change and asset growth", ""),
+    "perf": ("Perf.", "performance_grade", "asc", "Revenue, growth, earnings and margins compared with similar companies", ""),
+    "val": ("Value", "valuation_grade", "asc", "P/E, PEG, P/S and P/B compared with similar companies (cheaper is better)", ""),
+    "ai": ("AI", "ai_grade", "asc", "The AI analyst's grade", ""),
+    "cap": ("Mkt Cap", "mkt_cap", "desc", "", "phone-hide"),
+}
 
 
 @cached_page
 def rankings(request):
-    """Every rated stock by its overall rank (#1 = best), with the list filters, all on one
-    page; the headers sort it in the browser. ?sort=worst starts it worst first."""
+    """Every rated stock, 100 at a time (more load as you scroll), sorted by any column.
+    ?order=<column>&dir=asc|desc picks the sort; ?sort=worst is the old worst-first link."""
+    from django.db.models import Case, IntegerField, Value, When
+
     stocks, filters = _filtered(request, StockSummary.objects.filter(overall_rank__isnull=False))
-    worst = request.GET.get("sort") == "worst"
-    if worst:
-        filters["hidden"] = [("sort", "worst")]
-    rows = list(stocks.order_by("-overall_rank" if worst else "overall_rank", "name"))
+    key = request.GET.get("order") if request.GET.get("order") in RANKING_COLUMNS else "rank"
+    natural = RANKING_COLUMNS[key][2]
+    way = request.GET.get("dir")
+    if request.GET.get("sort") == "worst" and "order" not in request.GET:
+        way = "desc"
+    way = way if way in ("asc", "desc") else natural
+    field = RANKING_COLUMNS[key][1]
+    if field.endswith("_grade"):
+        # Grades sort best (A+) to worst; no grade goes last either way.
+        stocks = stocks.annotate(sort_key=Case(*[When(**{field: g}, then=Value(i)) for i, g in enumerate(GRADES)], default=Value(None), output_field=IntegerField()))
+        field = "sort_key"
+    order = F(field).asc(nulls_last=True) if way == "asc" else F(field).desc(nulls_last=True)
+    page_obj = Paginator(stocks.order_by(order, "overall_rank", "name"), STOCKS_PER_PAGE).get_page(request.GET.get("page"))
+    rows = list(page_obj.object_list)
     _add_grade_buttons(rows)
-    order = {g: i for i, g in enumerate(GRADES)}
-    for stock in rows:
-        stock.sort_grades = {field: order.get(getattr(stock, field), len(GRADES)) for field in ("quality_grade", "performance_grade", "valuation_grade", "ai_grade")}
-    context = {"stocks": rows, "filters": filters, "worst": worst}
+    base = filters["base_query"]
+    current = "&".join(filter(None, [base, f"order={key}&dir={way}"]))
+    filters["hidden"] = [("order", key), ("dir", way)]
+    next_url = f"?{current}&page={page_obj.next_page_number()}&rows=1" if page_obj.has_next() else ""
+    if request.GET.get("rows"):
+        # Just the next rows, for the list's infinite scroll.
+        return render(request, "partials/ranking_rows.html", {"stocks": rows, "next_url": next_url})
+    headers = []
+    for column, (label, _, first, title, css) in RANKING_COLUMNS.items():
+        active = column == key
+        flip = ("desc" if way == "asc" else "asc") if active else first
+        headers.append({"label": label, "title": title, "css": css, "active": active, "up": way == "asc",
+                        "href": "?" + "&".join(filter(None, [base, f"order={column}&dir={flip}"]))})
+    context = {"stocks": rows, "filters": filters, "headers": headers, "next_url": next_url, "total": page_obj.paginator.count}
     return render(request, "rankings.html", context)
 
 

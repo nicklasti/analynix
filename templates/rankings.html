@@ -16,7 +16,7 @@
         <div class="row mt-3">
             <div class="col-md-12">
                 {% include "partials/list_filters.html" %}
-                <p class="muted list-count">{{stocks|length}} stock{{stocks|length|pluralize}} &middot; tap a column to sort</p>
+                <p class="muted list-count">{{total}} stock{{total|pluralize}} &middot; tap a column to sort</p>
 <script>
 // A logo that fails to load becomes a letter tile (one handler for the whole list).
 document.addEventListener("error", function (e) {
@@ -29,35 +29,44 @@ document.addEventListener("error", function (e) {
 }, true);
 </script>
                 <div class="table-scroll">
-                <table class="table table-hover stock-list spot-list rank-list" data-sortable>
+                <table class="table table-hover stock-list spot-list rank-list">
                     <thead>
                         <tr>
-                            <th scope="col" title="Overall rank among every rated stock"><button type="button" data-sort="rank" data-first="1" data-way="{% if worst %}-1{% else %}1{% endif %}" class="active">Rank<span class="sort-mark">{% if worst %}&#9660;{% else %}&#9650;{% endif %}</span></button></th>
-                            <th scope="col" ><button type="button" data-sort="ticker" data-first="1">Stock</button></th>
-                            <th scope="col" class="phone-hide" ><button type="button" data-sort="company" data-first="1">Company</button></th>
-                            <th scope="col" class="phone-hide" ><button type="button" data-sort="industry" data-first="1">Industry</button></th>
-                            <th scope="col" class="phone-hide" title="Rank within its industry"><button type="button" data-sort="inind" data-first="1">In industry</button></th>
-                            <th scope="col" title="Quality grade: gross profit / assets, return on equity, share count change and asset growth"><button type="button" data-sort="quality" data-first="1">Quality</button></th>
-                            <th scope="col" title="Revenue, growth, earnings and margins compared with similar companies"><button type="button" data-sort="perf" data-first="1">Perf.</button></th>
-                            <th scope="col" title="P/E, PEG, P/S and P/B compared with similar companies (cheaper is better)"><button type="button" data-sort="val" data-first="1">Value</button></th>
-                            <th scope="col" title="The AI analyst's grade"><button type="button" data-sort="ai" data-first="1">AI</button></th>
-                            <th scope="col" class="phone-hide" ><button type="button" data-sort="cap" data-first="-1">Mkt Cap</button></th>
+                            {% for h in headers %}<th scope="col"{% if h.css %} class="{{h.css}}"{% endif %}{% if h.title %} title="{{h.title}}"{% endif %}><a class="sort-head{% if h.active %} active{% endif %}" href="{{h.href}}">{{h.label}}{% if h.active %}<span class="sort-mark">{% if h.up %}&#9650;{% else %}&#9660;{% endif %}</span>{% endif %}</a></th>{% endfor %}
                         </tr>
                     </thead>
-                    <tbody>
-                        {% for stock in stocks %}<tr data-sort-item data-rank="{{stock.overall_rank}}" data-ticker="{{stock.name}}" data-company="{{stock.company_name|lower}}" data-industry="{{stock.industry|lower}}" data-inind="{{stock.industry_rank|default:99999}}" data-quality="{{stock.sort_grades.quality_grade}}" data-perf="{{stock.sort_grades.performance_grade}}" data-val="{{stock.sort_grades.valuation_grade}}" data-ai="{{stock.sort_grades.ai_grade}}" data-cap="{{stock.mkt_cap|default:-1|stringformat:'d'}}"><td>#{{stock.overall_rank}}</td><td><a class="stock-link" href="./overview?text={{stock.name}}">{% logo_lite stock.name 20 %}<span>{{stock.name}}</span></a><span class="phone-only company-under">{{stock.company_name}}</span></td><td class="phone-hide">{{stock.company_name}}</td><td class="phone-hide">{{stock.industry}}</td><td class="phone-hide">{% if stock.industry_rank %}#{{stock.industry_rank}} <small class="muted">of {{stock.industry_count}}</small>{% else %}–{% endif %}</td><td>{{stock.grade_buttons.quality_grade}}</td><td>{{stock.grade_buttons.performance_grade}}</td><td>{{stock.grade_buttons.valuation_grade}}</td><td>{{stock.grade_buttons.ai_grade}}</td><td class="phone-hide">{{stock.mkt_cap_short}}</td></tr>
-                        {% empty %}
-                        <tr><td colspan="10" class="list-empty">No stocks match these filters. <a href="{{request.path}}">Clear filters</a></td></tr>
-                        {% endfor %}
+                    <tbody id="rank-rows">
+                        {% include "partials/ranking_rows.html" %}
+                        {% if not stocks %}<tr><td colspan="10" class="list-empty">No stocks match these filters. <a href="{{request.path}}">Clear filters</a></td></tr>{% endif %}
                     </tbody>
                 </table>
+                </div>
+<script>
+(function () {
+    // Load the next 100 rows well before the bottom, so scrolling doesn't stop.
+    var body = document.getElementById("rank-rows"), busy = false;
+    var watcher = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) { if (entry.isIntersecting) { more(entry.target); } });
+    }, { rootMargin: "2500px 0px" });
+    function watch() { var marker = body.querySelector(".rank-more"); if (marker) { watcher.observe(marker); } }
+    function more(marker) {
+        if (busy) { return; }
+        busy = true;
+        watcher.unobserve(marker);
+        fetch(marker.dataset.next, { credentials: "same-origin" })
+            .then(function (r) { return r.text(); })
+            .then(function (html) { marker.insertAdjacentHTML("afterend", html); marker.remove(); busy = false; watch(); })
+            .catch(function () { busy = false; marker.querySelector("td").textContent = "couldn't load more, tap to retry"; marker.onclick = function () { more(marker); }; });
+    }
+    watch();
+})();
+</script>
                 </div>
             </div>
         </div>
     </section>
 </div>
 
-<script src="{% static 'list-sort.js' %}"></script>
 {% include "pwa/install_prompt.html" %}
     {% include "partials/ad.html" %}
 </body>
