@@ -59,12 +59,17 @@ TRIVIA_PROMPT = (
     "options from the same category. Mix easy and hard. Under 20 words per question, "
     "short options, only one correct. Never invent facts. Whenever you name a company, add "
     "its ticker in parentheses, e.g. Nvidia (NVDA), in the question, the options and the why. "
-    "Write the why without a final period.\n"
+    "Never repeat a question from avoid_questions.\n"
+    "The why teaches: write for someone who only knows the basics of stocks and the "
+    "economy. In 2-3 short sentences, give the answer with its context, spell out any "
+    "acronym and say in plain words what it is (e.g. CPI, the consumer price index, tracks "
+    "what everyday things cost), and end with a takeaway they can use, like why it matters "
+    "for stocks or how to read it. No final period.\n"
     "Writing style: everything lowercase, as if always mid-sentence: no capital at the "
     "start, and names lowercase too (nvidia, the fed, wall street). Only acronyms and "
     "tickers stay in capitals (USD, CPI, IPO, NVDA), and so do abbreviations like M/M, Y/Y, MoM, YoY, QoQ, EPS.\n\n"
     'Reply with a JSON object: {"questions": [{"q": question, "options": [4 strings], '
-    '"answer": index 0-3 of the right option, "why": one short sentence explaining it}, '
+    '"answer": index 0-3 of the right option, "why": the explanation}, '
     "... exactly 10]}."
 )
 
@@ -122,6 +127,18 @@ def clean_trivia(reply):
             continue
         questions.append({"q": str(item["q"]).strip(), "options": options, "answer": answer, "why": str(item.get("why") or "").strip()})
     return questions[:10] if len(questions) >= 8 else None
+
+
+def shuffle_options(questions):
+    """Put each right answer in a random spot (the AI tends to put it first)."""
+    import random
+
+    out = []
+    for q in questions:
+        order = list(range(4))
+        random.Random(q["q"]).shuffle(order)
+        out.append({**q, "options": [q["options"][i] for i in order], "answer": order.index(q["answer"])})
+    return out
 
 
 def recent_titles(on, days=21):
@@ -186,11 +203,16 @@ def make_trivia(client, on):
         "big_company_headlines": news,
         "biggest_stocks_this_week": sorted(moves, key=lambda m: abs(m["week_change_pct"]), reverse=True)[:20],
     }
+    key = f"game_trivia:{on.isoformat()}"
+    old = SiteFact.get(key) or {}
+    # A quiz remade on the same day gets all new questions.
+    retired = (old.get("retired") or []) + [q["q"] for q in old.get("questions") or []]
+    payload["avoid_questions"] = retired
     for _ in range(2):
         questions = clean_trivia(_ask(client, TRIVIA_PROMPT, payload))
         if questions:
-            questions = add_tickers(client, questions)
-            SiteFact.put(f"game_trivia:{on.isoformat()}", {"date": on.isoformat(), "questions": questions})
+            questions = shuffle_options(add_tickers(client, questions))
+            SiteFact.put(key, {"date": on.isoformat(), "questions": questions, "retired": retired})
             return True
     log.warning("Trivia: no usable quiz after 2 tries")
     return False

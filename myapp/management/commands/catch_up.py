@@ -71,6 +71,8 @@ CATCH_UP = {
     "trivia-redo-2027-01": (["make_games --force --only trivia"], []),
     # Candles for the movers charts (1D / 1W / 1M).
     "mover-candles-2027-01": (["update_movers"], []),
+    # 10 new trivia questions with fuller answers and shuffled choices.
+    "trivia-redo-2027-01b": (["make_games --force --only trivia"], []),
     # Jan 1, 2027: the first daily connections puzzle and trivia quiz.
     "games-2027-01": (["make_games"], []),
     # Better puzzle and Spotlight prompts: redo today's games and the Spotlight lists.

@@ -98,3 +98,13 @@ class LoveScoreTests(TestCase):
         self.assertTrue(love["C"] < love["B"] < love["A"])
         self.assertIn("clip-path", heart(0.5, "A"))
         self.assertEqual(love_scores({}), {})
+
+
+class ShuffleTests(TestCase):
+    def test_answer_follows_its_option(self):
+        from myapp.pipeline.daily_games import shuffle_options
+
+        qs = [{"q": f"question {n}", "options": ["right", "b", "c", "d"], "answer": 0, "why": ""} for n in range(20)]
+        out = shuffle_options(qs)
+        self.assertTrue(all(q["options"][q["answer"]] == "right" for q in out))
+        self.assertGreater(len({q["answer"] for q in out}), 1)

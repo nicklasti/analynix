@@ -1,9 +1,13 @@
 import time
-from myapp.models import SiteFact, StockInfo
+from myapp.models import SiteFact
+from myapp.pipeline.market import today
+key = f"game_trivia:{today().isoformat()}"
 for _ in range(40):
-    bars = SiteFact.get("mover_bars") or {}
-    if bars:
+    q = SiteFact.get(key) or {}
+    if q.get("retired"):
         break
     time.sleep(15)
-print("CHK mover bars", {p: len(b) for p, b in bars.items()}, {p: len(next(iter(b.values()), [])) for p, b in bars.items()})
-print("CHK anthropic", list(StockInfo.objects.filter(company_name__icontains="anthropic").values_list("name", "company_name")))
+print("CHK retired", len(q.get("retired") or []), "answers at", [x["answer"] for x in q.get("questions", [])])
+for x in q.get("questions", []):
+    print("CHK Q", x["q"], "|", " / ".join(x["options"]))
+    print("CHK   ->", x["why"])
